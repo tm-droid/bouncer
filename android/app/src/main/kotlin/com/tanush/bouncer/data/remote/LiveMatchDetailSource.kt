@@ -2,6 +2,7 @@ package com.tanush.bouncer.data.remote
 
 import com.tanush.bouncer.utils.BoundedLruCache
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 
 /**
  * Abstraction over the server-backed live match detail feeds consumed by
@@ -80,17 +81,67 @@ interface LiveMatchDetailSource {
 
 private const val FINISHED_FEED_CACHE_SIZE = 8
 
+// Rows kept per live feed: MatchDetailViewModel's own Realtime ceiling (MAX_FEED_ENTRIES).
+private const val LIVE_FEED_CACHE_ROWS = 400
+
+/**
+ * A live match's first feed page. With a [seed] (the rows an earlier screen loaded) it asks [newer]
+ * only for rows past the seed's newest `sort_key` and puts them on top, which bills the rows written
+ * since instead of the 48-row first page. [firstPage], the full read with its fallback ladder,
+ * answers when there is no seed and when the catch-up failed (null). A catch-up that filled a whole
+ * [catchUpLimit] page stands alone: rows behind it may be missing, and the seed would sit across
+ * that gap.
+ */
+internal suspend fun reopenLiveFeed(
+    seed: List<CommentaryEntry>?,
+    newer: suspend (newerThan: Double) -> List<CommentaryEntry>?,
+    firstPage: suspend () -> List<CommentaryEntry>?,
+    catchUpLimit: Int = FEED_LIMIT,
+): List<CommentaryEntry>? {
+    val newest = seed?.mapNotNull { it.sortKey }?.maxOrNull() ?: return firstPage()
+    val missed = newer(newest) ?: return firstPage()
+    return if (missed.size >= catchUpLimit) missed else mergeLiveFeed(seed, missed)
+}
+
+/** [rows] folded into [feed]: newest-first by `sort_key`, one row per key, keyless rows dropped. */
+internal fun mergeLiveFeed(feed: List<CommentaryEntry>?, rows: List<CommentaryEntry>): List<CommentaryEntry> =
+    (rows + feed.orEmpty())
+        .filter { it.sortKey != null }
+        .distinctBy { it.sortKey }
+        .sortedByDescending { it.sortKey }
+        .take(LIVE_FEED_CACHE_ROWS)
+
+// Only into a feed a first page started: a finished match's pages, or a lone Realtime row, are no seed.
+private fun BoundedLruCache<String, List<CommentaryEntry>>.fold(matchId: String, rows: List<CommentaryEntry>) {
+    if (rows.isEmpty()) return
+    synchronized(this) { this[matchId]?.let { feed -> this[matchId] = mergeLiveFeed(feed, rows) } }
+}
+
 /** Production wiring: Appwrite Realtime clients + CricketRepository. */
 object ProductionLiveDetailSource : LiveMatchDetailSource {
 
     override suspend fun getForMatch(matchId: String): LiveDetailSnapshot? =
         AppwriteMatchDetailClient.getForMatch(matchId)
 
+    // Live feeds as their screens loaded them: the first page, pages paged back through, and every
+    // row Realtime or a catch-up delivered. A re-open (a `match/{id}` route popped and pushed again,
+    // or a new activity in a living process) billed the 48-row first page each time; seeded from
+    // here it bills only the rows written since.
+    private val liveFeeds = BoundedLruCache<String, List<CommentaryEntry>>(FINISHED_FEED_CACHE_SIZE)
+
     override suspend fun getCommentaryForMatch(matchId: String): List<CommentaryEntry>? =
-        AppwriteMatchCommentaryClient.getForMatch(matchId)
+        reopenLiveFeed(
+            seed = synchronized(liveFeeds) { liveFeeds[matchId] },
+            newer = { AppwriteMatchCommentaryClient.getNewerThanOrNull(matchId, it) },
+            firstPage = { AppwriteMatchCommentaryClient.getForMatch(matchId) },
+        )?.also { lines ->
+            // Replaced, not folded: a catch-up that stood alone must not keep the seed behind its gap.
+            val keyed = mergeLiveFeed(null, lines)
+            if (keyed.isNotEmpty()) synchronized(liveFeeds) { liveFeeds[matchId] = keyed }
+        }
 
     override suspend fun getOlderCommentary(matchId: String, olderThan: Double): List<CommentaryEntry> =
-        AppwriteMatchCommentaryClient.getOlderThan(matchId, olderThan)
+        AppwriteMatchCommentaryClient.getOlderThan(matchId, olderThan).also { liveFeeds.fold(matchId, it) }
 
     // First pages of finished matches. Reopening one billed its 48 rows every time, for a feed that
     // cannot change. Small: the realistic re-open set is the handful of results on the Recent tab.
@@ -104,7 +155,10 @@ object ProductionLiveDetailSource : LiveMatchDetailSource {
             }
 
     override suspend fun getNewerCommentary(matchId: String, newerThan: Double): List<CommentaryEntry> =
-        AppwriteMatchCommentaryClient.getNewerThan(matchId, newerThan)
+        AppwriteMatchCommentaryClient.getNewerThan(matchId, newerThan).also { rows ->
+            // A full page may sit above a gap: forget the feed rather than seed a re-open across it.
+            if (rows.size >= FEED_LIMIT) synchronized(liveFeeds) { liveFeeds.remove(matchId) } else liveFeeds.fold(matchId, rows)
+        }
 
     override suspend fun getEventCommentary(
         matchId: String,
@@ -122,5 +176,10 @@ object ProductionLiveDetailSource : LiveMatchDetailSource {
         AppwriteMatchDetailClient.observeMatch(matchId)
 
     override fun observeCommentary(matchId: String): Flow<CommentaryEvent> =
-        AppwriteMatchCommentaryClient.observeCommentary(matchId)
+        AppwriteMatchCommentaryClient.observeCommentary(matchId).onEach { ev ->
+            liveFeeds.fold(
+                matchId,
+                listOf(CommentaryEntry(ev.commentary, ev.event, ev.ball, ev.sortKey, ev.runs, ev.extra, ev.innings)),
+            )
+        }
 }

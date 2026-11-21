@@ -139,7 +139,7 @@ internal fun parseCommentaryEvent(raw: String?): TimelineEventType? = when (raw)
 // hold a session, let alone an innings — the tab showed a window narrower than the over groups it
 // was drawing. Reads bill per row returned, and at ~2% of the plan's monthly read budget this is
 // affordable; `olderThan` pages beyond it rather than raising it further.
-private const val FEED_LIMIT = 150
+internal const val FEED_LIMIT = 150
 
 // The FIRST page is deliberately smaller than the ones behind it.
 //
@@ -267,13 +267,19 @@ object AppwriteMatchCommentaryClient : AppwriteTableClient("AppwriteMatchComment
      * would bill all of it. Only the `sort_key` rung: the fallbacks cannot filter on the attribute
      * whose index just failed, and a missed-rows catch-up is not worth an arbitrary window.
      */
-    suspend fun getNewerThan(matchId: String, newerThan: Double): List<CommentaryEntry> {
-        if (!isReady) return emptyList()
+    suspend fun getNewerThan(matchId: String, newerThan: Double): List<CommentaryEntry> =
+        getNewerThanOrNull(matchId, newerThan).orEmpty()
+
+    /**
+     * [getNewerThan], but null when the read failed (not ready, guard blocked, query error) rather
+     * than empty, for a caller that must not take a failure for "nothing new".
+     */
+    suspend fun getNewerThanOrNull(matchId: String, newerThan: Double): List<CommentaryEntry>? {
+        if (!isReady) return null
         return withContext(Dispatchers.IO) {
             runCatching { queryRows(matchId, FeedOrder.SORT_KEY, olderThan = null, newerThan = newerThan) }
                 .onFailure { logSilentFailure("Commentary catch-up fetch failed", it) }
                 .getOrNull()
-                .orEmpty()
         }
     }
 
