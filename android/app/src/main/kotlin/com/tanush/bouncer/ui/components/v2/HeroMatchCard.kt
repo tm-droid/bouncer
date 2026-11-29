@@ -14,8 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,6 +27,7 @@ import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.ui.FeaturedKind
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
+import com.tanush.bouncer.utils.PreferencesHelper
 import kotlinx.coroutines.delay
 
 /**
@@ -48,6 +53,9 @@ fun HeroMatchCard(
     val colors = BouncerThemeV2.colors
     val spacing = BouncerThemeV2.spacing
     val live = kind == FeaturedKind.Live
+    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
     val fetchedMs by produceState(initialValue = if (live) lastFetchedMs() else null, live) {
         while (live) {
             delay(FETCH_STAMP_REREAD_MS)
@@ -59,7 +67,11 @@ fun HeroMatchCard(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.surface)
-            .clickable(onClick = onClick),
+            .clickable {
+                // Same tap feel as a match row below it.
+                if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
     ) {
         Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md)) {
             HeroHeaderRow(match, upcoming = !live)

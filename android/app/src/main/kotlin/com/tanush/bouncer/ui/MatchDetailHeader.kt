@@ -1,6 +1,9 @@
 package com.tanush.bouncer.ui
 
+import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,12 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -51,6 +52,9 @@ import com.tanush.bouncer.R
 import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.MatchStatus
+import com.tanush.bouncer.ui.components.v2.BallEvent
+import com.tanush.bouncer.ui.components.v2.EventMoment
+import com.tanush.bouncer.ui.components.v2.EventMomentV2
 import com.tanush.bouncer.ui.components.v2.HeroLine
 import com.tanush.bouncer.ui.components.v2.HeroSize
 import com.tanush.bouncer.ui.components.v2.MatchHeroV2
@@ -60,14 +64,17 @@ import com.tanush.bouncer.ui.components.v2.StatusBadgeV2
 import com.tanush.bouncer.ui.components.v2.WinProbabilityBarV2
 import com.tanush.bouncer.ui.components.v2.chaseLineFor
 import com.tanush.bouncer.ui.components.v2.collapsedSummary
+import com.tanush.bouncer.ui.components.v2.colorFor
 import com.tanush.bouncer.ui.components.v2.isTestMatch
+import com.tanush.bouncer.ui.components.v2.newBallEvent
 import com.tanush.bouncer.ui.components.v2.testHeroLine
 import com.tanush.bouncer.ui.navigation.LocalOpenRoute
 import com.tanush.bouncer.ui.screens.matchdetail.v2.HeaderCollapseState
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.ui.theme.v2.CricketEventColors
+import com.tanush.bouncer.utils.HapticEvent
 import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.rememberHapticFeedback
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -93,7 +100,9 @@ internal fun MatchDetailHeader(
 ) {
     val colors = BouncerThemeV2.colors
     val barPx = with(LocalDensity.current) { COLLAPSED_BAR_HEIGHT.toPx() }
-    val flashOverlay = rememberEventFlashOverlay(recentBalls)
+    val moment = rememberEventMoment(recentBalls)
+    val flashOverlay = eventTint(moment)
+    val resultJustDecided = rememberResultJustDecided(match)
     val showBar by remember(collapse) { derivedStateOf { collapse.fraction > 0f } }
     // Only an expanded header owns the crests: a collapsed one clips and fades the hero.
     val expanded by remember(collapse) { derivedStateOf { collapse.fraction == 0f } }
@@ -112,6 +121,7 @@ internal fun MatchDetailHeader(
             lastUpdatedMs = lastUpdatedMs,
             recentBalls = recentBalls,
             shareCrests = expanded,
+            resultJustDecided = resultJustDecided,
             modifier = Modifier
                 .then(if (barTouchable) Modifier.clearAndSetSemantics {} else Modifier)
                 .graphicsLayer { alpha = 1f - collapse.fraction }
@@ -125,6 +135,15 @@ internal fun MatchDetailHeader(
                 modifier = Modifier
                     .then(if (barTouchable) Modifier else Modifier.clearAndSetSemantics {})
                     .graphicsLayer { alpha = collapse.fraction },
+            )
+        }
+        // Glyphs are too small to read on the collapsed bar; there the tint alone marks the ball.
+        if (!showBar) {
+            EventMomentV2(
+                moment = moment,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(horizontal = BouncerThemeV2.spacing.lg, vertical = BouncerThemeV2.spacing.md),
             )
         }
     }
@@ -145,6 +164,7 @@ private fun ExpandedHeader(
     lastUpdatedMs: Long?,
     recentBalls: List<String>,
     shareCrests: Boolean,
+    resultJustDecided: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val spacing = BouncerThemeV2.spacing
@@ -162,7 +182,7 @@ private fun ExpandedHeader(
             shareCrests = shareCrests,
             onTeamClick = openRoute?.let { open -> { team: CricketMatch.Team -> teamRoute(team.name)?.let(open) } },
         )
-        HeaderStatus(match, situation)
+        HeaderStatus(match, situation, resultJustDecided)
         if (match.winProbability != null && !match.isCompleted) {
             Spacer(Modifier.height(spacing.md))
             WinProbabilityBarV2(match)
@@ -179,12 +199,16 @@ private fun ExpandedHeader(
  * drawing the requirement. A live hero states "X need N off M" itself, so the sentence appears once.
  */
 @Composable
-private fun HeaderStatus(match: CricketMatch, situation: LiveSituation?) {
+private fun HeaderStatus(match: CricketMatch, situation: LiveSituation?, resultJustDecided: Boolean) {
     if (match.currentStatus.isBlank()) return
     val spacing = BouncerThemeV2.spacing
     if (match.matchStatus == MatchStatus.Completed) {
         Spacer(Modifier.height(spacing.md))
-        MatchResultBanner(match = match)
+        // A match opened already decided shows its result at once; one decided while open enters.
+        val visible = remember { MutableTransitionState(!resultJustDecided) }.apply { targetState = true }
+        AnimatedVisibility(visibleState = visible, enter = BouncerMotion.Transitions.verticalEnter()) {
+            MatchResultBanner(match = match)
+        }
         return
     }
     // A Test keeps its day and session status whatever the hero draws.
@@ -253,51 +277,64 @@ private fun CollapsedScoreBar(
 }
 
 /**
- * Peak moment: a wicket / four / six briefly tints the score header in that
- * event's semantic color and fires one haptic — the update should be felt,
- * not just read. Flash is skipped entirely under reduced motion; haptics
- * follow the user's existing haptic setting.
+ * Peak moment: a wicket / four / six puts [EventMomentV2] over the header, tints it in that event's
+ * colour and fires one haptic — the update should be felt, not just read. Under reduced motion the
+ * chip still shows (it does not move) and the tint is skipped; haptics follow the haptic setting.
+ * Any later ball ends the moment, so a cancelled one never leaves the tint or chip behind.
  */
 @Composable
-private fun rememberEventFlashOverlay(recentBalls: List<String>): Color {
+private fun rememberEventMoment(recentBalls: List<String>): EventMoment? {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberHapticFeedback()
     val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
-    val cricket = BouncerThemeV2.colors.cricket
-    var flashTint by remember { mutableStateOf(Color.Unspecified) }
+    var moment by remember { mutableStateOf<EventMoment?>(null) }
     var prevBalls by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(recentBalls) {
         val prev = prevBalls
         prevBalls = recentBalls
-        if (!isNewBall(prev, recentBalls)) return@LaunchedEffect
-        val ball = recentBalls.last().trim().uppercase()
-        val eventColor = eventFlashColor(ball, cricket) ?: return@LaunchedEffect
-        if (hapticEnabled) {
-            haptic.performHapticFeedback(
-                if (ball.contains("W")) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
-            )
-        }
-        if (!BouncerMotion.reducedMotionEnabled) {
-            flashTint = eventColor
-            delay(EVENT_FLASH_MILLIS)
-            flashTint = Color.Unspecified
-        }
+        moment = null
+        val event = newBallEvent(prev, recentBalls) ?: return@LaunchedEffect
+        if (hapticEnabled) haptics.event(event.haptic)
+        moment = EventMoment(event, SystemClock.uptimeMillis())
+        delay(EVENT_FLASH_MILLIS)
+        moment = null
     }
-    val flashOverlay by animateColorAsState(
-        targetValue = if (flashTint == Color.Unspecified) Color.Transparent else flashTint.copy(alpha = EVENT_FLASH_ALPHA),
-        animationSpec = tween(300),
-        label = "eventFlash",
-    )
-    return flashOverlay
+    return moment
 }
 
-/** prev == null is the first composition — never flash on screen open. */
-private fun isNewBall(prev: List<String>?, current: List<String>): Boolean =
-    prev != null && current.isNotEmpty() && current != prev
+private val BallEvent.haptic: HapticEvent
+    get() = when (this) {
+        BallEvent.Four -> HapticEvent.Four
+        BallEvent.Six -> HapticEvent.Six
+        BallEvent.Wicket -> HapticEvent.Wicket
+    }
 
-private fun eventFlashColor(ball: String, cricket: CricketEventColors): Color? = when {
-    ball.contains("W") && !ball.startsWith("WD") -> cricket.wicket
-    ball == "6" -> cricket.six
-    ball == "4" -> cricket.four
-    else -> null
+@Composable
+private fun eventTint(moment: EventMoment?): Color {
+    val cricket = BouncerThemeV2.colors.cricket
+    val target = if (moment == null || BouncerMotion.reducedMotionEnabled) {
+        Color.Transparent
+    } else {
+        cricket.colorFor(moment.event).copy(alpha = EVENT_FLASH_ALPHA)
+    }
+    val tint by animateColorAsState(target, tween(BouncerMotion.Duration.Measured), label = "eventFlash")
+    return tint
+}
+
+/**
+ * True once a match this screen opened live has been decided, so the result arrives as an event
+ * (one confirm haptic, the banner entering) rather than appearing as if it had always been there.
+ */
+@Composable
+private fun rememberResultJustDecided(match: CricketMatch): Boolean {
+    val context = LocalContext.current
+    val haptics = rememberHapticFeedback()
+    val openedLive = remember(match.id) { match.isLive }
+    val decided = openedLive && match.isCompleted
+    LaunchedEffect(decided) {
+        if (decided && PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true)) {
+            haptics.event(HapticEvent.Result)
+        }
+    }
+    return decided
 }

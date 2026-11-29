@@ -1,5 +1,6 @@
 package com.tanush.bouncer.utils
 
+import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
@@ -48,7 +49,32 @@ class HapticFeedback(private val view: View) {
     fun toggle(turningOn: Boolean) {
         if (turningOn) success() else click()
     }
+
+    /**
+     * A live moment, felt in proportion: a four is a tick, a six a confirm, a wicket the heavy
+     * long-press, a result a confirm. CONFIRM is API 30+, so older devices get a plain click.
+     */
+    fun event(kind: HapticEvent) {
+        val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.CONFIRM
+        } else {
+            HapticFeedbackConstants.VIRTUAL_KEY
+        }
+        val constant = when (kind) {
+            HapticEvent.Four -> HapticFeedbackConstants.CLOCK_TICK
+            HapticEvent.Six, HapticEvent.Result -> confirm
+            HapticEvent.Wicket -> HapticFeedbackConstants.LONG_PRESS
+        }
+        try {
+            view.performHapticFeedback(constant)
+        } catch (e: Exception) {
+            // A haptic is decoration: the update it accompanies must still show.
+            Sentry.captureException(e)
+        }
+    }
 }
+
+enum class HapticEvent { Four, Six, Wicket, Result }
 
 @Composable
 fun rememberHapticFeedback(): HapticFeedback {
