@@ -88,3 +88,6 @@ appwrite/functions/*/node_modules/
 # Python bytecode from tools/
 __pycache__/
 *.pyc
+
+# Codex project config holds MCP API keys; never commit it.
+.codex/config.toml
