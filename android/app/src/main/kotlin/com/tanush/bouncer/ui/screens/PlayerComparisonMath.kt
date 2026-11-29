@@ -77,3 +77,17 @@ private fun lowerIsBetterShare(d1: Double, d2: Double, order: Int): Float = when
 }
 
 private const val EVEN_SHARE = 0.5f
+
+/** The formats a profile can carry, in the order the tabs show them. */
+internal val COMPARISON_FORMATS = listOf("Test", "ODI", "T20I", "IPL")
+
+/**
+ * The tabs worth offering: formats at least one player has a record in. The four were fixed, so a
+ * pair of Test specialists got an IPL tab that could only say there was nothing to compare.
+ */
+internal fun comparableFormats(stats1: Map<String, FormatStats>, stats2: Map<String, FormatStats>): List<String> =
+    COMPARISON_FORMATS.filter { it in stats1 || it in stats2 }
+
+/** The tab to open on: the first format both players have, else the first either has. */
+internal fun defaultFormat(stats1: Map<String, FormatStats>, stats2: Map<String, FormatStats>): String? =
+    COMPARISON_FORMATS.firstOrNull { it in stats1 && it in stats2 } ?: comparableFormats(stats1, stats2).firstOrNull()

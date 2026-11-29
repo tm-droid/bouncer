@@ -311,7 +311,7 @@ private fun NavGraphBuilder.detailDestinations(
             isCaptain = false,
             isWicketKeeper = false,
             onBackClick = { navController.popBackStack() },
-            onCompareClick = { navController.navigateForward(BouncerScreen.PlayerComparison.createRoute(playerId)) },
+            onCompareClick = { navController.navigateForward(BouncerScreen.PlayerComparison.createRoute(playerId, cricbuzzId)) },
             cricbuzzId = cricbuzzId,
             onHistoryCareerClick = { id, name -> navController.navigateToHistoryPlayer(id, name) },
         )

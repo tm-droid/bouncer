@@ -36,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -59,7 +58,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tanush.bouncer.network.PlayerProfileScraper
+import com.tanush.bouncer.viewmodels.ComparisonSlot
 import com.tanush.bouncer.viewmodels.PlayerComparisonViewModel
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material3.TextButton
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,39 +73,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import com.tanush.bouncer.models.FormatStats
 import com.tanush.bouncer.models.PlayerProfile
 import com.tanush.bouncer.network.PlayerSearchResult
+import com.tanush.bouncer.ui.components.v2.BouncerCard
 import com.tanush.bouncer.ui.components.v2.BouncerTopBarV2
 import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import kotlinx.coroutines.delay
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerComparisonScreen(
     onBackClick: () -> Unit,
     firstPlayer: String? = null,
+    firstPlayerId: String? = null,
     viewModel: PlayerComparisonViewModel = viewModel(),
 ) {
     val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
     val spacing = BouncerThemeV2.spacing
 
-    val formats = remember { listOf("Test", "ODI", "T20I", "IPL") }
-    var selectedFormat by rememberSaveable { mutableStateOf("Test") }
+    // Null until the reader picks a tab; until then the first format both players have opens.
+    var selectedFormat by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val player1 by viewModel.player1.collectAsStateWithLifecycle()
-    val player2 by viewModel.player2.collectAsStateWithLifecycle()
-    val loadingPlayer1 by viewModel.loadingPlayer1.collectAsStateWithLifecycle()
-    val loadingPlayer2 by viewModel.loadingPlayer2.collectAsStateWithLifecycle()
+    val slot1 by viewModel.slot1.collectAsStateWithLifecycle()
+    val slot2 by viewModel.slot2.collectAsStateWithLifecycle()
 
     // Opened from a player's page: that player is the first of the two, not a blank slot to search.
+    // Seeded once: a rotation after the reader cleared slot 1 must not put the player back.
+    var seeded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(firstPlayer) {
-        if (!firstPlayer.isNullOrBlank() && viewModel.player1.value == null) {
-            viewModel.setPlayer(1, PlayerProfile(id = "", name = firstPlayer, country = "", role = ""))
+        if (seeded) return@LaunchedEffect
+        seeded = true
+        if (!firstPlayer.isNullOrBlank() && viewModel.slot1.value == ComparisonSlot.Empty) {
+            viewModel.setPlayer(
+                1,
+                PlayerProfile(id = firstPlayerId.orEmpty(), name = firstPlayer, country = "", role = ""),
+            )
         }
     }
 
@@ -126,13 +130,11 @@ fun PlayerComparisonScreen(
             verticalArrangement = Arrangement.spacedBy(spacing.lg),
         ) {
             playerPickerSection(
-                player1 = player1,
-                player2 = player2,
-                loadingPlayer1 = loadingPlayer1,
-                loadingPlayer2 = loadingPlayer2,
+                slots = slot1 to slot2,
                 activePickerSlot = activePickerSlot,
                 onSlotChange = { activePickerSlot = it },
-                onClearPlayer = { viewModel.clearPlayer(it) },
+                onClearPlayer = viewModel::clearPlayer,
+                onRetry = viewModel::retry,
                 onPlayerSelected = { result ->
                     val slot = activePickerSlot
                     activePickerSlot = 0
@@ -146,25 +148,21 @@ fun PlayerComparisonScreen(
                 },
             )
 
-            // Format selector + stat comparison (when both players are loaded)
-            val p1 = player1
-            val p2 = player2
-            if (p1 != null && p2 != null && !loadingPlayer1 && !loadingPlayer2) {
-                comparisonStatsSection(p1, p2, formats, selectedFormat) { selectedFormat = it }
+            val p1 = (slot1 as? ComparisonSlot.Loaded)?.profile
+            val p2 = (slot2 as? ComparisonSlot.Loaded)?.profile
+            if (p1 != null && p2 != null) {
+                comparisonStatsSection(p1, p2, selectedFormat) { selectedFormat = it }
             }
         }
     }
-
 }
 
 private fun LazyListScope.playerPickerSection(
-    player1: PlayerProfile?,
-    player2: PlayerProfile?,
-    loadingPlayer1: Boolean,
-    loadingPlayer2: Boolean,
+    slots: Pair<ComparisonSlot, ComparisonSlot>,
     activePickerSlot: Int,
     onSlotChange: (Int) -> Unit,
     onClearPlayer: (Int) -> Unit,
+    onRetry: (Int) -> Unit,
     onPlayerSelected: (PlayerSearchResult) -> Unit,
 ) {
     item(key = "pickers") {
@@ -172,24 +170,18 @@ private fun LazyListScope.playerPickerSection(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(BouncerThemeV2.spacing.md),
         ) {
-            PlayerPickerCard(
-                player = player1,
-                loading = loadingPlayer1,
-                label = stringResource(R.string.player_player_1),
-                isActive = activePickerSlot == 1,
-                onTap = { onSlotChange(if (activePickerSlot == 1) 0 else 1) },
-                onClear = { onClearPlayer(1) },
-                modifier = Modifier.weight(1f),
-            )
-            PlayerPickerCard(
-                player = player2,
-                loading = loadingPlayer2,
-                label = stringResource(R.string.player_player_2),
-                isActive = activePickerSlot == 2,
-                onTap = { onSlotChange(if (activePickerSlot == 2) 0 else 2) },
-                onClear = { onClearPlayer(2) },
-                modifier = Modifier.weight(1f),
-            )
+            listOf(slots.first, slots.second).forEachIndexed { index, slot ->
+                val number = index + 1
+                PlayerPickerCard(
+                    slot = slot,
+                    label = stringResource(if (number == 1) R.string.player_player_1 else R.string.player_player_2),
+                    isActive = activePickerSlot == number,
+                    onTap = { onSlotChange(if (activePickerSlot == number) 0 else number) },
+                    onClear = { onClearPlayer(number) },
+                    onRetry = { onRetry(number) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 
@@ -203,24 +195,36 @@ private fun LazyListScope.playerPickerSection(
 private fun LazyListScope.comparisonStatsSection(
     player1: PlayerProfile,
     player2: PlayerProfile,
-    formats: List<String>,
-    selectedFormat: String,
+    selectedFormat: String?,
     onFormatSelected: (String) -> Unit,
 ) {
+    val formats = comparableFormats(player1.stats, player2.stats)
+    val format = selectedFormat?.takeIf { it in formats } ?: defaultFormat(player1.stats, player2.stats)
+    if (format == null) {
+        item(key = "no_stats") {
+            EmptyStateV2(
+                title = stringResource(R.string.compare_no_stats_title),
+                subtitle = stringResource(R.string.compare_no_stats_cause),
+                icon = Icons.Outlined.BarChart,
+            )
+        }
+        return
+    }
+
     item(key = "format") {
         TextTabBarV2(
             tabs = formats,
-            selectedIndex = formats.indexOf(selectedFormat).coerceAtLeast(0),
+            selectedIndex = formats.indexOf(format),
             onSelect = { onFormatSelected(formats[it]) },
         )
     }
 
-    val stats1 = player1.stats[selectedFormat]
-    val stats2 = player2.stats[selectedFormat]
+    val stats1 = player1.stats[format]
+    val stats2 = player2.stats[format]
 
     if (stats1 != null && stats2 != null) {
         item(key = "comparison_header") {
-            SectionHeaderV2("$selectedFormat comparison")
+            SectionHeaderV2(stringResource(R.string.compare_format_heading, format))
         }
 
         val comparisonRows = buildComparisonRows(stats1, stats2)
@@ -236,18 +240,14 @@ private fun LazyListScope.comparisonStatsSection(
             Column { comparisonRows.forEach { row -> ComparisonRow(row, color1, color2) } }
         }
     } else {
-        item(key = "no_stats") {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(BouncerThemeV2.spacing.xl),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "No $selectedFormat stats available for comparison",
-                    style = BouncerThemeV2.typography.bodyMedium,
-                    color = BouncerThemeV2.colors.textSecondary,
-                    textAlign = TextAlign.Center,
-                )
-            }
+        // The tab exists because one of them has the format, so this names the one who does not.
+        val missing = if (stats1 == null) player1.name else player2.name
+        item(key = "no_record") {
+            EmptyStateV2(
+                title = stringResource(R.string.compare_no_record_title, missing, format),
+                subtitle = stringResource(R.string.compare_no_record_cause),
+                icon = Icons.Outlined.BarChart,
+            )
         }
     }
 }
@@ -256,17 +256,15 @@ private fun LazyListScope.comparisonStatsSection(
 
 @Composable
 private fun PlayerPickerCard(
-    player: PlayerProfile?,
-    loading: Boolean,
+    slot: ComparisonSlot,
     label: String,
     isActive: Boolean,
     onTap: () -> Unit,
     onClear: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
 
     // The slot being filled is outlined in the interactive gold; neither slot is raised.
     Card(
@@ -276,51 +274,84 @@ private fun PlayerPickerCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(spacing.lg),
+            modifier = Modifier.fillMaxWidth().padding(BouncerThemeV2.spacing.lg),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (loading) {
-                ShimmerBox(modifier = Modifier.width(40.dp), height = 40.dp)
-                Spacer(Modifier.height(spacing.sm))
-                ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f), height = 12.dp)
-            } else if (player != null && player.stats.isNotEmpty()) {
-                // Player loaded with stats
-                PersonAvatar(name = player.name, imageUrl = player.imageUrl, size = 56.dp)
-                Spacer(Modifier.height(spacing.sm))
-                Text(
-                    player.name, style = typography.titleSmall,
-                    fontWeight = FontWeight.Bold, color = colors.onSurface,
-                    textAlign = TextAlign.Center, maxLines = 2,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TeamCrest(teamName = player.country, size = 16.dp)
-                    Spacer(Modifier.width(4.dp))
-                    Text(player.country, style = typography.bodySmall, color = colors.textSecondary, maxLines = 1)
+            when (slot) {
+                is ComparisonSlot.Loading -> {
+                    ShimmerBox(modifier = Modifier.width(40.dp), height = 40.dp)
+                    Spacer(Modifier.height(BouncerThemeV2.spacing.sm))
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f), height = 12.dp)
                 }
-                // Clear button
-                Spacer(Modifier.height(spacing.xs))
-                // 48dp touch target overflowing the 24dp layout slot.
-                IconButton(onClick = onClear, modifier = Modifier.size(24.dp).requiredSize(48.dp)) {
-                    Icon(Icons.Default.Close, "Clear", Modifier.size(14.dp), tint = colors.textSecondary)
-                }
-            } else if (player != null) {
-                // Player selected but still placeholder (no stats yet / loading)
-                Text(player.name, style = typography.labelMedium, fontWeight = FontWeight.Bold, color = colors.onSurface)
-                Text(stringResource(R.string.player_tap_to_search), style = typography.labelSmall, color = colors.textSecondary)
-            } else {
-                // Empty slot
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(colors.surfaceVariant),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Default.Search, label, Modifier.size(20.dp), tint = colors.textSecondary)
-                }
-                Spacer(Modifier.height(spacing.xs))
-                Text(label, style = typography.labelMedium, color = colors.textSecondary)
-                Text(stringResource(R.string.player_tap_to_search), style = typography.labelSmall, color = colors.textSecondary)
+                is ComparisonSlot.Loaded -> LoadedSlot(slot.profile, onClear)
+                is ComparisonSlot.Failed -> FailedSlot(slot.stub.name, onRetry)
+                ComparisonSlot.Empty -> EmptySlot(label)
             }
         }
     }
+}
+
+@Composable
+private fun LoadedSlot(player: PlayerProfile, onClear: () -> Unit) {
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
+    PersonAvatar(name = player.name, imageUrl = player.imageUrl, size = 56.dp)
+    Spacer(Modifier.height(BouncerThemeV2.spacing.sm))
+    Text(
+        player.name, style = typography.titleSmall,
+        fontWeight = FontWeight.Bold, color = colors.onSurface,
+        textAlign = TextAlign.Center, maxLines = 2,
+    )
+    if (player.country.isNotBlank()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TeamCrest(teamName = player.country, size = 16.dp)
+            Spacer(Modifier.width(4.dp))
+            Text(player.country, style = typography.bodySmall, color = colors.textSecondary, maxLines = 1)
+        }
+    }
+    Spacer(Modifier.height(BouncerThemeV2.spacing.xs))
+    // 48dp touch target overflowing the 24dp layout slot.
+    IconButton(onClick = onClear, modifier = Modifier.size(24.dp).requiredSize(48.dp)) {
+        Icon(
+            Icons.Default.Close,
+            stringResource(R.string.compare_clear_player, player.name),
+            Modifier.size(14.dp),
+            tint = colors.textSecondary,
+        )
+    }
+}
+
+/** The lookup failed: say so and offer a retry. It used to show the name over "Tap to search". */
+@Composable
+private fun FailedSlot(name: String, onRetry: () -> Unit) {
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
+    Text(
+        name, style = typography.titleSmall, fontWeight = FontWeight.Bold,
+        color = colors.onSurface, textAlign = TextAlign.Center, maxLines = 2,
+    )
+    Text(
+        stringResource(R.string.compare_stats_unavailable),
+        style = typography.bodySmall, color = colors.textSecondary, textAlign = TextAlign.Center,
+    )
+    TextButton(onClick = onRetry) {
+        Text(stringResource(R.string.action_retry), style = typography.labelLarge, color = colors.primaryText)
+    }
+}
+
+@Composable
+private fun EmptySlot(label: String) {
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(colors.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Default.Search, label, Modifier.size(20.dp), tint = colors.textSecondary)
+    }
+    Spacer(Modifier.height(BouncerThemeV2.spacing.xs))
+    Text(label, style = typography.labelMedium, color = colors.textSecondary)
+    Text(stringResource(R.string.player_tap_to_search), style = typography.labelSmall, color = colors.textSecondary)
 }
 
 // ── Player Search Box ───────────────────────────────────────────────────────────
@@ -402,10 +433,8 @@ private fun PlayerSearchBox(
 
         if (results.isNotEmpty()) {
             Spacer(Modifier.height(spacing.sm))
-            Card(
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = BouncerThemeV2.elevation.card),
-            ) {
+            // One group of rows on a hairline card; it was the screen's one raised surface.
+            BouncerCard {
                 Column {
                     results.forEachIndexed { index, result ->
                         Row(

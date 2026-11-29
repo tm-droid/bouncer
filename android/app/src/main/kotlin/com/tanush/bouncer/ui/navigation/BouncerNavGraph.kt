@@ -90,18 +90,24 @@ sealed class BouncerScreen(val route: String) {
     data object PlayerComparison : BouncerScreen("compare-players") {
         /** The player whose page Compare was tapped on, already in the first slot. */
         const val ARG_FIRST = "first"
-        const val ROUTE_PATTERN = "compare-players?first={first}"
 
-        fun createRoute(first: String?): String =
-            if (first.isNullOrBlank()) route else "$route?first=${first.encodeUrlSafe()}"
+        /** That player's Cricbuzz id, so the slot loads them and not a namesake. */
+        const val ARG_FIRST_ID = "firstId"
+        const val ROUTE_PATTERN = "compare-players?first={first}&firstId={firstId}"
 
-        val arguments = listOf(
-            navArgument(ARG_FIRST) {
+        fun createRoute(first: String?, firstId: String? = null): String {
+            if (first.isNullOrBlank()) return route
+            val id = firstId?.takeIf { it.isNotBlank() }?.let { "&firstId=${it.encodeUrlSafe()}" }.orEmpty()
+            return "$route?first=${first.encodeUrlSafe()}$id"
+        }
+
+        val arguments = listOf(ARG_FIRST, ARG_FIRST_ID).map { name ->
+            navArgument(name) {
                 type = NavType.StringType
                 nullable = true
                 defaultValue = null
-            },
-        )
+            }
+        }
     }
 
     /** In-app notification inbox */

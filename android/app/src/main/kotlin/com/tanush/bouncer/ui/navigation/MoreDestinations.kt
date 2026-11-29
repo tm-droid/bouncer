@@ -79,6 +79,7 @@ internal fun NavGraphBuilder.sharedDestinations(
         PlayerComparisonScreen(
             onBackClick = { navController.popBackStack() },
             firstPlayer = backStackEntry.arguments?.getString(BouncerScreen.PlayerComparison.ARG_FIRST)?.decodeUrlSafe(),
+            firstPlayerId = backStackEntry.arguments?.getString(BouncerScreen.PlayerComparison.ARG_FIRST_ID)?.decodeUrlSafe(),
         )
     }
 

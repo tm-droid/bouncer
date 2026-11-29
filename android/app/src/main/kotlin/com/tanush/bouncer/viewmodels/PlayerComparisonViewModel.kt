@@ -8,55 +8,57 @@ import com.tanush.bouncer.network.PlayerProfileScraper
 import com.tanush.bouncer.services.PlayerCacheWorker
 import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/**
+ * One side of the comparison. A failed lookup used to keep the search stub, which has no stats, so
+ * the slot showed the player's name over "Tap to search" with no error and no retry.
+ */
+sealed interface ComparisonSlot {
+    data object Empty : ComparisonSlot
+    data class Loading(val stub: PlayerProfile) : ComparisonSlot
+    data class Loaded(val profile: PlayerProfile) : ComparisonSlot
+    data class Failed(val stub: PlayerProfile) : ComparisonSlot
+}
+
 class PlayerComparisonViewModel(application: Application) : AndroidViewModel(application) {
-    private val _player1 = MutableStateFlow<PlayerProfile?>(null)
-    val player1: StateFlow<PlayerProfile?> = _player1.asStateFlow()
+    private val slots = listOf(
+        MutableStateFlow<ComparisonSlot>(ComparisonSlot.Empty),
+        MutableStateFlow<ComparisonSlot>(ComparisonSlot.Empty),
+    )
+    private val jobs = arrayOfNulls<Job>(2)
 
-    private val _player2 = MutableStateFlow<PlayerProfile?>(null)
-    val player2: StateFlow<PlayerProfile?> = _player2.asStateFlow()
+    val slot1: StateFlow<ComparisonSlot> = slots[0].asStateFlow()
+    val slot2: StateFlow<ComparisonSlot> = slots[1].asStateFlow()
 
-    private val _loadingPlayer1 = MutableStateFlow(false)
-    val loadingPlayer1: StateFlow<Boolean> = _loadingPlayer1.asStateFlow()
+    fun setPlayer(slot: Int, stub: PlayerProfile) = load(slot - 1, stub)
 
-    private val _loadingPlayer2 = MutableStateFlow(false)
-    val loadingPlayer2: StateFlow<Boolean> = _loadingPlayer2.asStateFlow()
-
-    fun setPlayer(slot: Int, stub: PlayerProfile) {
-        when (slot) {
-            1 -> { _player1.value = stub; loadFullProfile(1, stub) }
-            2 -> { _player2.value = stub; loadFullProfile(2, stub) }
-        }
+    fun retry(slot: Int) {
+        val failed = slots[slot - 1].value as? ComparisonSlot.Failed ?: return
+        load(slot - 1, failed.stub)
     }
 
     fun clearPlayer(slot: Int) {
-        when (slot) {
-            1 -> _player1.value = null
-            2 -> _player2.value = null
-        }
+        jobs[slot - 1]?.cancel()
+        slots[slot - 1].value = ComparisonSlot.Empty
     }
 
-    private fun loadFullProfile(slot: Int, stub: PlayerProfile) {
-        viewModelScope.launch {
-            if (slot == 1) _loadingPlayer1.value = true else _loadingPlayer2.value = true
-            try {
-                // Cache first, exactly as the profile screen and PlayerCacheWorker do. Two
-                // players compared meant two Cricbuzz page loads per open, for profiles the
-                // shared table usually already holds.
-                val full = fullProfile(stub.name)
-                when (slot) {
-                    1 -> _player1.value = full ?: stub
-                    2 -> _player2.value = full ?: stub
-                }
+    private fun load(index: Int, stub: PlayerProfile) {
+        // A slot re-picked mid-load must not be overwritten by the earlier player's answer.
+        jobs[index]?.cancel()
+        slots[index].value = ComparisonSlot.Loading(stub)
+        jobs[index] = viewModelScope.launch {
+            slots[index].value = try {
+                // Null is NotFound or a scrape that ran out of retries; the scraper reports the latter.
+                fullProfile(stub)?.let { ComparisonSlot.Loaded(it) } ?: ComparisonSlot.Failed(stub)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Sentry.captureException(e)
-            } finally {
-                if (slot == 1) _loadingPlayer1.value = false else _loadingPlayer2.value = false
+                ComparisonSlot.Failed(stub)
             }
         }
     }
@@ -65,9 +67,11 @@ class PlayerComparisonViewModel(application: Application) : AndroidViewModel(app
 /**
  * Room, then the shared Appwrite table, then Cricbuzz — the order `PlayerCacheWorker` already
  * uses. Two players compared meant two Cricbuzz page loads per open, for profiles the shared table
- * usually already holds.
- *
- * Top-level to keep [PlayerComparisonViewModel.loadFullProfile] under detekt's complexity cap.
+ * usually already holds. The Cricbuzz id (from search, or the player page Compare was opened on)
+ * picks the right player: a lookup by name alone could load a namesake.
  */
-private suspend fun PlayerComparisonViewModel.fullProfile(name: String): PlayerProfile? =
-    PlayerCacheWorker.cachedProfile(getApplication(), name) ?: PlayerProfileScraper.scrapeProfile(name)
+private suspend fun PlayerComparisonViewModel.fullProfile(stub: PlayerProfile): PlayerProfile? {
+    val cricbuzzId = stub.id.takeIf { it.isNotBlank() }
+    return PlayerCacheWorker.cachedProfile(getApplication(), stub.name, cricbuzzId)
+        ?: PlayerProfileScraper.scrapeProfile(stub.name, cricbuzzId)
+}

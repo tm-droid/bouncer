@@ -389,6 +389,13 @@
     <string name="player_player_2">Player 2</string>
     <string name="player_search_player">Search player…</string>
     <string name="player_tap_to_search">Tap to search</string>
+    <string name="compare_stats_unavailable">Couldn\'t load stats</string>
+    <string name="compare_clear_player">Remove %1$s</string>
+    <string name="compare_format_heading">%1$s comparison</string>
+    <string name="compare_no_record_title">%1$s has no %2$s record</string>
+    <string name="compare_no_record_cause">Pick another format above to compare them.</string>
+    <string name="compare_no_stats_title">No career stats to compare</string>
+    <string name="compare_no_stats_cause">Cricbuzz lists no career figures for these players yet.</string>
     <string name="player_couldn_t_load">Couldn\'t load %1$s</string>
     <string name="player_the_profile_isn_t_available_right">The profile isn\'t available right now. Check your connection and try again.</string>
     <string name="points_no_standings_available">No standings available</string>
