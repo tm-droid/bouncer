@@ -8,8 +8,8 @@ import com.tanush.bouncer.services.backoffDelayMs
 import com.tanush.bouncer.utils.sentryCaptureThrottled
 import io.appwrite.services.Realtime
 import io.appwrite.services.TablesDB
-import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,7 +19,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -95,7 +97,7 @@ abstract class AppwriteTableClient(private val tag: String) {
         @Volatile var handle: Any? = null // RealtimeSubscription
         /** Written from the Realtime callback thread, read from the heartbeat coroutine. */
         @Volatile var lastEventAt = 0L
-        var failureCount = 0
+        @Volatile var failureCount = 0
         var job: Job? = null
         var lingerJob: Job? = null
 
@@ -116,26 +118,36 @@ abstract class AppwriteTableClient(private val tag: String) {
                     try {
                         val client = AppwriteClient.client ?: break
                         val realtime = Realtime(client)
+                        installRealtimeErrorHook(realtime)
                         (handle as? java.io.Closeable)?.close()
                         handle = null
-                        // Armed before subscribing so a subscription that never delivers anything
-                        // is still measured from a real instant.
-                        lastEventAt = SystemClock.elapsedRealtime()
-                        @Suppress("UNCHECKED_CAST")
-                        handle = realtime.subscribe(channel) { response ->
+                        val serverError = CompletableDeferred<Throwable>()
+                        val errorSink: (Throwable) -> Unit = { serverError.complete(it) }
+                        realtimeErrorSinks.add(errorSink)
+                        try {
+                            // Armed before subscribing so a subscription that never delivers
+                            // anything is still measured from a real instant.
                             lastEventAt = SystemClock.elapsedRealtime()
-                            @Suppress("UNCHECKED_CAST")
-                            val typed = response as io.appwrite.models.RealtimeResponseEvent<Map<String, Any>>
-                            AppwriteUsageTracker.recordRealtimeMessage(approxSizeOf(typed.payload))
-                            // One listener throwing must not starve the others.
-                            listeners.forEach { listener ->
-                                runCatching { listener(typed) }.onFailure {
-                                    Log.w(tag, "Realtime listener failed on $channel: ${it.message}")
+                            handle = realtime.subscribe(channel) { response ->
+                                lastEventAt = SystemClock.elapsedRealtime()
+                                // Reset on a delivered event, not on subscribe: subscribe returns
+                                // before the server answers, so an error frame right after it
+                                // would otherwise never grow the backoff.
+                                failureCount = 0
+                                @Suppress("UNCHECKED_CAST")
+                                val typed = response as io.appwrite.models.RealtimeResponseEvent<Map<String, Any>>
+                                AppwriteUsageTracker.recordRealtimeMessage(approxSizeOf(typed.payload))
+                                // One listener throwing must not starve the others.
+                                listeners.forEach { listener ->
+                                    runCatching { listener(typed) }.onFailure {
+                                        Log.w(tag, "Realtime listener failed on $channel: ${it.message}")
+                                    }
                                 }
                             }
+                            awaitEventsOrStaleness(serverError)
+                        } finally {
+                            realtimeErrorSinks.remove(errorSink)
                         }
-                        failureCount = 0
-                        awaitEventsOrStaleness()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -147,7 +159,16 @@ abstract class AppwriteTableClient(private val tag: String) {
                             CacheConfig.REALTIME_RECONNECT_MAX_MS,
                         )
                         Log.w(tag, "Realtime $channel lost (#$failureCount), reconnecting in ${backoffMs}ms: ${e.message}")
-                        if (failureCount % 3 == 0) Sentry.captureException(e)
+                        // Once per client per window, not per failure: a paused or over-limit
+                        // project fails every channel on every device for days.
+                        if (failureCount >= REPORT_AFTER_FAILURES) {
+                            sentryCaptureThrottled(
+                                key = "appwrite.realtime.$tag",
+                                message = "$tag: Realtime keeps failing — ${e.javaClass.simpleName}: ${e.message}",
+                                windowMs = REALTIME_REPORT_WINDOW_MS,
+                                data = mapOf("realtime" to mapOf("channel" to channel, "failures" to failureCount)),
+                            )
+                        }
                         delay(backoffMs)
                     }
                 }
@@ -174,10 +195,18 @@ abstract class AppwriteTableClient(private val tag: String) {
          *
          * Silence is genuinely ambiguous — a channel with no live match is quiet for good reasons —
          * so the timeout is deliberately generous and a false positive costs only a handshake.
+         *
+         * A server error frame (e.g. `project_paused`, ANDROID-5Y) completes [serverError] and is
+         * rethrown here, so it takes the caller's backoff-and-resubscribe path at once.
          */
-        private suspend fun awaitEventsOrStaleness() {
+        private suspend fun awaitEventsOrStaleness(serverError: CompletableDeferred<Throwable>) {
             while (currentCoroutineContext().isActive) {
-                delay(CacheConfig.REALTIME_HEARTBEAT_MS)
+                val error = withTimeoutOrNull(CacheConfig.REALTIME_HEARTBEAT_MS) { serverError.await() }
+                if (error != null) {
+                    (handle as? java.io.Closeable)?.close()
+                    handle = null
+                    throw error as? Exception ?: IOException("Realtime error on $channel", error)
+                }
                 val stale = isSubscriptionStale(
                     lastEventAt,
                     SystemClock.elapsedRealtime(),
@@ -356,5 +385,30 @@ abstract class AppwriteTableClient(private val tag: String) {
         channels.values.forEach { it.close() }
         channels.clear()
         subscriptionStarted.set(false)
+    }
+
+    private companion object {
+        /** Channels currently waiting on a subscription; each gets every server error frame. */
+        val realtimeErrorSinks = java.util.concurrent.CopyOnWriteArrayList<(Throwable) -> Unit>()
+        private val realtimeErrorHookInstalled = AtomicBoolean(false)
+        const val REPORT_AFTER_FAILURES = 3
+        const val REALTIME_REPORT_WINDOW_MS = 6 * 60 * 60_000L
+
+        /**
+         * Route the SDK's Realtime error frames to [realtimeErrorSinks].
+         *
+         * SDK 25.1.0 threw an error frame from an unhandled coroutine and killed the process on
+         * launch while the project was paused (ANDROID-5Y). 27.1.0 hands it to `onError` instead,
+         * but keeps those callbacks in one process-wide list with no way to remove one, so this
+         * registers exactly once rather than once per `Realtime` instance.
+         */
+        fun installRealtimeErrorHook(realtime: Realtime) {
+            if (realtimeErrorHookInstalled.compareAndSet(false, true)) {
+                realtime.onError { error, code ->
+                    val cause = error ?: IOException("Realtime error frame, code $code")
+                    realtimeErrorSinks.forEach { it(cause) }
+                }
+            }
+        }
     }
 }

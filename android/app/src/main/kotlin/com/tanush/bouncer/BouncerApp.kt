@@ -91,12 +91,12 @@ class BouncerApp : Application() {
         Diagnostics.start(this)
 
         // ── Install global uncaught-exception handler ────────────────────
+        // Logs only. The handler it wraps is Sentry's, which records the crash as a fatal,
+        // unhandled event. Capturing here as well sent it first as a *handled* error, so the
+        // launch crash ANDROID-5Y never showed as a crash and the crash-free rate stayed clean.
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                Sentry.captureException(throwable)
-                Log.e(TAG, "Uncaught exception on thread ${thread.name}", throwable)
-            } catch (_: Exception) { /* Sentry itself failed, don't recurse */ }
+            Log.e(TAG, "Uncaught exception on thread ${thread.name}", throwable)
             defaultHandler?.uncaughtException(thread, throwable)
         }
 

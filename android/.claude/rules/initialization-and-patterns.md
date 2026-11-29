@@ -10,7 +10,7 @@ paths:
 Order matters for dependency + error isolation:
 
 0. **Diagnostics.start()** — starts Sentry unless the user has switched diagnostics off
-1. **Global exception handler** — Installed before anything else. Captures all uncaught exceptions to Sentry, then delegates to default handler
+1. **Global exception handler** — Installed after Sentry. Logs the crash, then delegates to the previous handler (Sentry's), which records it as a fatal, unhandled event. It must not call `Sentry.captureException`: that sent every crash as a handled error first (ANDROID-5Y never looked like a crash)
 2. **TeamLogoManager.initialize()** — Team branding assets
 3. **TeamAcronymManager.initialize()** — Team shorthand text
 4. **FavouriteTeamsManager.initialize()** — Restore persisted user favorites
@@ -39,7 +39,7 @@ Each step wrapped in `initializeSafely()` block (try-catch + Sentry breadcrumb).
 
 **MCP integration:** none. `mcp/` held a 13-line stub returning `"Echo: $message"` against `http://localhost:8080/mcp`, fronted by a DevTools screen that shipped in release; it was deleted rather than implemented. Do not recreate it as a placeholder.
 
-**Global exception handler:** Prevents silent crashes. All exceptions → Sentry breadcrumb + normal exception flow
+**Global exception handler:** logs, then hands off to Sentry's handler; crashes appear in Sentry as `level:fatal`, unhandled
 
 ## Why This Order
 

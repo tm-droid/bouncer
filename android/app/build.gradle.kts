@@ -437,6 +437,8 @@ dependencies {
     // Real org.json impl so unit tests don't hit the mocked Android stub
     testImplementation(libs.json)
     testImplementation(libs.mockk)
+    // Local websocket server for the Realtime error-frame test (ANDROID-5Y)
+    testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.room.testing)
