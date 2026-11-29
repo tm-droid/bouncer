@@ -178,17 +178,32 @@ jobs:
           # appwrite/tools/archive is the match archiver (publish-archiver.yml); its suite keeps raw
           # Cricbuzz text out of a public site and its classifier identical to match-sync's.
           #
-          # The suites are independent, so they run side by side; each one's output is printed in its
-          # own group once all have finished, and any failure fails the step.
+          # The suites run side by side; each one's output is printed in its own group once all have
+          # finished, and any failure fails the step. Every install finishes before any suite starts:
+          # archive's suite imports match-sync's sources, which resolve match-sync's node_modules, and
+          # a parallel install raced it (cheerio not found).
           logs=$(mktemp -d)
           pids=()
           dirs=()
           for dir in appwrite/functions/*/ appwrite/tools/history/ appwrite/tools/archive/; do
             grep -q '"test"' "$dir/package.json" 2>/dev/null || continue
-            log="${logs}/$(echo "$dir" | tr '/' '_').log"
-            (cd "$dir" && npm ci --ignore-scripts --no-audit --no-fund && npm test) > "$log" 2>&1 &
-            pids+=($!)
             dirs+=("$dir")
+          done
+          for dir in "${dirs[@]}"; do
+            (cd "$dir" && npm ci --ignore-scripts --no-audit --no-fund) > "${logs}/install_$(echo "$dir" | tr '/' '_').log" 2>&1 &
+            pids+=($!)
+          done
+          for i in "${!pids[@]}"; do
+            wait "${pids[$i]}" && continue
+            echo "::error::npm ci failed in ${dirs[$i]}"
+            cat "${logs}/install_$(echo "${dirs[$i]}" | tr '/' '_').log"
+            exit 1
+          done
+          pids=()
+          for dir in "${dirs[@]}"; do
+            log="${logs}/$(echo "$dir" | tr '/' '_').log"
+            (cd "$dir" && npm test) > "$log" 2>&1 &
+            pids+=($!)
           done
           failed=0
           for i in "${!pids[@]}"; do
