@@ -11,6 +11,7 @@ import com.tanush.bouncer.utils.sentryBreadcrumb
 import io.appwrite.exceptions.AppwriteException
 import io.sentry.Sentry
 import io.sentry.SentryLevel
+import kotlinx.coroutines.CancellationException
 import java.util.EnumMap
 
 /**
@@ -294,9 +295,14 @@ object AppwriteReadGuard {
      * - A 429 is short-term abuse protection, not a budget: it pauses, it never latches.
      * - Anything else is not budget evidence and leaves breaker state unchanged (a failed probe
      *   simply allows the next probe when due).
+     * - A [CancellationException] is the same: no evidence either way. Funnels must still report
+     *   one, because clearing the in-flight probe here is the only thing that re-arms it. They used
+     *   to skip cancellations, so a screen closed mid-probe left that quota blocked until the
+     *   process died.
      */
     fun recordFailure(name: String, e: Throwable, quota: Quota = Quota.DB_READ): Unit = synchronized(lock) {
         breakers.getValue(quota).probeInFlight = false
+        if (e is CancellationException) return
         if (Appwrite402Classifier.isRateLimited(e)) {
             val b = breakers.getValue(quota)
             b.rateCapUntilMs = nowMs() + CacheConfig.READ_GUARD_RATE_CAP_PAUSE_MS

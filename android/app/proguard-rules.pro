@@ -28,11 +28,11 @@
 -dontwarn sun.misc.**
 
 # ── Appwrite SDK ──────────────────────────────────────────────────────────────
-# The SDK deserializes with reflective Gson — every Realtime frame goes through
+# The SDK used to deserialize with reflective Gson — every Realtime frame went through
 # `Gson.fromJson` in `io.appwrite.services.Realtime$AppwriteWebSocketListener.onMessage` — and
-# sdk-for-android 25.1.0 ships **no consumer ProGuard rules** (verified: the AAR contains no
-# proguard.txt). R8 therefore sees no constructor call for the model classes, makes them abstract,
-# and the first Realtime message kills the process:
+# sdk-for-android 25.1.0 shipped **no consumer ProGuard rules** (verified: the AAR contained no
+# proguard.txt). R8 therefore saw no constructor call for the model classes, made them abstract,
+# and the first Realtime message killed the process:
 #
 #   Abstract classes can't be instantiated! ... Class name: io.appwrite.models.RealtimeResponse
 #
@@ -41,24 +41,21 @@
 # opening the app. No rule for `io.appwrite` has ever existed here, so this is not fallout from
 # dropping the app's own Gson keeps — the app has no reflective Gson left at all.
 #
-# Enums are kept alongside the models because Gson matches enum constants by field name, which R8
-# renames.
+# Since 29.0.0 the SDK builds Realtime frames and response models from parsed maps
+# (`RealtimeResponse.from`, `Row.from`, …) rather than reflective Gson, and its changelog says
+# Realtime events and errors now arrive under R8. It still ships no keep for its models (32.0.0's
+# proguard.txt covers only its shaded MQTT client), and the changelog does not say every model is
+# reflection-free, so this keep stays until a minified build proves otherwise. Enums are kept
+# alongside the models because Gson matches enum constants by field name, which R8 renames.
 -keep class io.appwrite.models.** { *; }
 -keep class io.appwrite.enums.** { *; }
 
-# `Query` and `Operator` serialise THEMSELVES with the same reflective Gson: `Query.toString()` is
-# `JsonExtensionsKt.toJson(this)` over the private fields `method`, `attribute`, `values`, and that
-# string is what goes on the wire. R8 renames those fields, so a minified build sent
-# `{"a":"orderDesc",...}` and Appwrite answered
-#
-#   Invalid query method:
-#
-# — with the method name empty, because there was no `method` key to read. Every query in the app
-# failed at once (commentary ordered, its unordered retry, and highlights, in the same second) and
-# each caller swallowed it into its own fallback, so the app looked slow rather than broken.
-# They are outside `io.appwrite.models`, so the keep above does not reach them.
--keep class io.appwrite.Query { *; }
--keep class io.appwrite.Operator { *; }
+# `Query` and `Operator` used to serialise THEMSELVES with the same reflective Gson over their
+# private fields, so a minified build sent `{"a":"orderDesc",...}` and every query failed with
+# `Invalid query method:`. The keeps that patched it are gone: since 29.0.0 both serialise through
+# `toMap()` — `toJson()` is `toMap().toJson()` over string keys, verified in the 32.0.0 sources —
+# and the changelog lists "Query and Operator serialize correctly under R8". Verify on the next
+# minified build that a query still reaches Appwrite with its `method` key.
 
 # ── Jsoup ─────────────────────────────────────────────────────────────────────
 # Jsoup takes no reflection: the one thing it needs is its entity tables, loaded as resources

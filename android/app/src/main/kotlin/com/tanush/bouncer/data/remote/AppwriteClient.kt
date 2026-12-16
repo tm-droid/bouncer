@@ -194,6 +194,9 @@ object AppwriteClient {
             AppwriteUsageTracker.recordFunctionExecution(functionId)
             responseOrReport(functionId, execution)
         } catch (e: kotlinx.coroutines.CancellationException) {
+            // Not budget evidence, but a cancelled probe must free the probe slot or EXECUTIONS
+            // stays latched for the rest of the process.
+            AppwriteReadGuard.recordFailure("fn.$functionId", e, AppwriteReadGuard.Quota.EXECUTIONS)
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "executeFunction $functionId error: ${e.message}", e)
@@ -246,6 +249,8 @@ object AppwriteClient {
                 )
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
+            // As in executeFunctionDetailed: a cancelled probe must not wedge BANDWIDTH.
+            AppwriteReadGuard.recordFailure("storage.$fileId", e, AppwriteReadGuard.Quota.BANDWIDTH)
             throw e
         } catch (e: Exception) {
             Log.d(TAG, "downloadFile $bucketId/$fileId failed: ${e.message}")

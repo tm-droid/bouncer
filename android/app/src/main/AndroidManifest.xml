@@ -119,6 +119,27 @@
             android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity"
             tools:node="remove" />
 
+        <!-- sdk-for-android 29.0.0+ merges in the components of its MQTT Push service. Bouncer
+             never calls Push (its pushes are FCM), so they are removed: the exported boot
+             receiver would otherwise start this app's process on every boot and every update just
+             to run an empty Push tick, and the remoteMessaging foreground service would be an
+             entry point with nothing behind it. Drop a line only if Push is adopted. -->
+        <activity
+            android:name="io.appwrite.services.PushOpenActivity"
+            tools:node="remove" />
+        <service
+            android:name="io.appwrite.services.PushService"
+            tools:node="remove" />
+        <service
+            android:name="io.appwrite.services.PushJobService"
+            tools:node="remove" />
+        <receiver
+            android:name="io.appwrite.services.PushAlarmReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name="io.appwrite.services.PushBootReceiver"
+            tools:node="remove" />
+
         <!-- Widget Configuration Activity -->
         <activity
             android:name=".ui.widgets.WidgetConfigurationActivity"
