@@ -19,7 +19,7 @@ object CacheConfig {
 
     // In-memory TTLs for the raw match-list response (MatchesResponseCache), checked BEFORE the
     // Appwrite Storage download rather than after it. Both sit above the backend cron's 1-minute
-    // write cadence, so the Live tab's 6s poll stops re-downloading bytes it already has.
+    // write cadence, so a caller asking more often than that stops re-downloading bytes it has.
     const val MATCHES_RESPONSE_TTL_LIVE_MS = 30_000L
     const val MATCHES_RESPONSE_TTL_STATIC_MS = 600_000L // upcoming/recent change a few times a day
 

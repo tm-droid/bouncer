@@ -40,7 +40,7 @@ Read-only from Android via `AppwriteClient.downloadFile(bucketId, fileId)`; writ
 |---|---|---|
 | `team-stats`, `h2h-stats` | `train-win-probability` | the last **v5** model, no longer rewritten (the fallback when there is no manifest); `h2h-stats` is T20-only H2H for 1,700+ pairs, **no longer read by the device** (head-to-head comes from Cricsheet's `s/h2h`, `H2HRepository`) |
 | `active-series` | match-list poll | active **and archived** series, read by `SeriesSyncWorker` |
-| `live-matches`, `recent-matches`, `upcoming-matches`, `live-count`, `poll-state` | match-list poll | the lists `match-sync` runs off, plus its cursor/hash state |
+| `live-matches`, `recent-matches`, `upcoming-matches`, `poll-state` | match-list poll | the lists `match-sync` runs off (Home's Live tab reads `live-matches` directly), plus its cursor/hash state |
 | `live-winprob`, `slow-sync-state`, `rewrite-backlog` | `match-sync` | published probabilities; the per-match slow-tier clock; deliveries held until a line passes the checker |
 | `mc-{matchId}` | `match-sync` | one match's context: sides, ground, record, elevens, forecast, preview, summary. Read by the device (Info and Summary tabs). Pruned after 14 days by `pruneContexts`, selected by `startsWith("$id", "mc-")` |
 | `wpe-{matchId}` | `match-sync` | one finished match's evaluation log. Not read by the device. Pruned after 60 days by `pruneEvalLogs` |
@@ -52,6 +52,7 @@ Read-only from Android via `AppwriteClient.downloadFile(bucketId, fileId)`; writ
 | `active-viewers` | `match-presence` | `{matchId: epochMs}`, the viewer gate |
 | `player-index` | `player-search` | name → Cricbuzz profile id |
 | `news-cache`, `news-body-{storyId}` | `news-sync` | headline index (4h TTL); one article body per opened story |
+| `live-count` | — | legacy: it fed the retired `cricket-live-updates` broadcast and nothing writes it now. Only the archive repo's `appwrite-alive.yml` probe still downloads it, so do not delete it |
 | `rate-limit-offenders` | — | legacy, unread |
 
 **Select deletions by `startsWith("$id", …)`, never by `search`.** Storage search is fuzzy: `search=news-body` also returns **`news-cache`**, while `startsWith($id, "news-body-")` returns exactly the bodies. `bouncer-news-sync` prunes `news-body-*` past `BODY_RETENTION_MS` (14 days) on its **headline-refresh path only** (already capped at ~6 runs/day by the 4h TTL) and re-checks the prefix on every candidate before deleting.

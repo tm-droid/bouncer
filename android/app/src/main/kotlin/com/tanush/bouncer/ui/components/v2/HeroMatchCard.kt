@@ -107,5 +107,5 @@ private fun HeroHeaderRow(match: CricketMatch, upcoming: Boolean) {
     }
 }
 
-/** Home polls every ~6 s; re-reading the stamp at this pace keeps "updated N min ago" honest. */
+/** Home polls once a minute; re-reading the stamp between polls keeps "updated N min ago" honest. */
 private const val FETCH_STAMP_REREAD_MS = 10_000L

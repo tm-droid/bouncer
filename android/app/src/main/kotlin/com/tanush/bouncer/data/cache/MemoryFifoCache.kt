@@ -19,7 +19,7 @@ import kotlin.concurrent.write
  * [com.tanush.bouncer.utils.BoundedLruCache] for the real LRU.
  *
  * TTL is resolved per key via [ttlResolver], so a caller whose expiry varies by key
- * (e.g. MatchCacheService: 6s for Live, 60s for Upcoming/Recent) configures it here
+ * (e.g. MatchCacheService's per-status TTL) configures it here
  * instead of re-deriving entry age itself. This is deliberate: entry timestamps are
  * stamped from [SystemClock.elapsedRealtime] and are meaningless against wall-clock
  * epoch, so no timestamp is exposed to callers at all — see [peek] and [isValid].

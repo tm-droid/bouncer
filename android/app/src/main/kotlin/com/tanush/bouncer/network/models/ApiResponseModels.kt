@@ -124,8 +124,8 @@ data class SanwebMatchesListResponse(
  * Everything below [status] was added when that function stopped reading a separately-hosted
  * scraper and began parsing Cricbuzz itself. The old shape was `{id, title, status}` and nothing
  * else, which is why every server-fed surface was a degraded copy of the phone UI: the widget
- * split [title] on " vs " to name the sides, Android Auto had no score to show, and nothing
- * carried Cricbuzz's team ids — the only key a live payload can be aligned on.
+ * split [title] on " vs " to name the sides, and nothing carried Cricbuzz's team ids — the only key
+ * a live payload can be aligned on.
  *
  * Every added field has a default, so a file written by an older deployment still parses. An
  * absent [teams] is "this file predates the change", not "this match has no teams", and a caller

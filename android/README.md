@@ -46,9 +46,6 @@ A live cricket Android app with AI-powered ball commentary, machine learning win
 **Match Highlights**
 - Video highlights sourced via Highlightly API, fuzzy-matched to matches by team name
 
-**Android Auto**
-- Match info on car displays via Android CarApp library
-
 **Offline-Capable**
 - Room SQLite with 7 entity types: matches, commentary, highlights, AI cache, series, player profiles, historical data
 - WorkManager background sync: series sync (24 h), score polling, player cache, ML model training

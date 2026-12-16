@@ -51,8 +51,10 @@ On-demand; fetches Cricbuzz news via RapidAPI and caches to `cricket-stats` (`ne
 
 Was the `bouncer-poll-live-matches` function; merged into `match-sync` on 2026-09-30. The old function is **disabled with its schedule cleared**, not deleted, and is gone from `appwrite.config.json`.
 
-- Runs at the **top of every match-sync run, ahead of every early return**: a latched read-budget 402 or a broken smoke probe must not stop the lists (the poll spends no DB reads). The live list is handed over in memory; a failed poll, or an empty live parse that kept the previous file, falls back to downloading `live-matches`.
-- **Parses the Cricbuzz list pages itself** (`src/matchlist.js` over the flight payload, `src/matchstate.js` for which tab a match belongs on) and writes `live-matches`, `recent-matches`, `upcoming-matches`. It used to read `${VERCEL_API_BASE}/matches?type=…`, a separately-hosted scraper answering `{id, title, status}` — which is why the widget split the title on " vs ", Android Auto showed no score, and nothing downstream carried team ids.
+**One match-sync run at a time** (`src/runLease.js`, taken in `handleRun` before the poll): a run that finds another in flight, in its container or (through the `match-sync-lease` file, 150 s expiry) in any container, returns `{skipped: true}` and counts as a healthy run. A lease that cannot be read or written lets the run go ahead unguarded across containers, reported once an hour as `[RUN-LEASE]`.
+
+- Runs at the **top of every match-sync run, ahead of every early return** but the run-lease skip (the run holding the lease polls): a latched read-budget 402 or a broken smoke probe must not stop the lists (the poll spends no DB reads). The live list is handed over in memory; a failed poll, or an empty live parse that kept the previous file, falls back to downloading `live-matches`.
+- **Parses the Cricbuzz list pages itself** (`src/matchlist.js` over the flight payload, `src/matchstate.js` for which tab a match belongs on) and writes `live-matches`, `recent-matches`, `upcoming-matches`. It used to read `${VERCEL_API_BASE}/matches?type=…`, a separately-hosted scraper answering `{id, title, status}` — which is why the widget split the title on " vs " and nothing downstream carried team ids.
 - The summary carries `state`, `matchFormat`, `seriesId`, `startDate` and a `teams` array (id, name, score, overs, isBatting); every added field has a device default so an older file still parses.
 - **An empty parse never overwrites a good file.**
 - Owns `active-series`, a **superset of active plus archived** series: it walks `cricket-scorecard-archives/{year}` two pages per run, resuming from an `archiveCursor` stored in the file. Active-only meant an out-of-season competition ("World Cup") matched nothing in the app. A `CricbuzzBlockedError` aborts the walk, keeps the previous file and does not advance the cursor.
@@ -68,14 +70,17 @@ On-demand; resolves a player name to a **Cricbuzz** profile id for `PlayerProfil
 - **A search never rebuilds an index it can answer from** (`indexPlan`). The rebuild runs from `bouncer-api`'s schedule (04:15 every third day, detected by `x-appwrite-trigger: schedule`, a header Appwrite refuses from callers); a search serves whatever index exists, however old. Only a search that finds no index builds inline. An inline rebuild is ~15 s against the **10 s read timeout of the Android SDK's OkHttp client** (it sets none of its own), so that search drew "Online player search is unavailable" and reported nothing (`SocketTimeoutException` is filtered as connectivity). That 10 s bounds every synchronous function call the app makes.
 - **A rebuild merges, it does not replace** (`mergePlayers`, the "merge, never shrink" rule `tools/update_logos.py` follows): a failed squad page used to remove its whole team, and a dropped player became unfindable though his profile exists. The walk stays a full one — Cricbuzz has no change feed.
 
-## `match-presence`
+## `match-presence` (`/presence` route of `bouncer-api`, `src/presence/`)
 
 On-demand; the server half of the viewer gate. Env: `APPWRITE_API_KEY`, `MATCH_CACHE_BUCKET_ID`.
 
-- `MatchPresenceReporter.ping` posts `{matchId}` every 90s from an open match screen; `pingAll` posts `{matchIds: [...]}` (≤10) every 90s from `LiveUpdateService` for every followed match.
-- It read-modify-writes an `active-viewers` map (`{matchId: epochMs}`) in `cricket-stats` and prunes entries older than `PRESENCE_TTL_MS` (4 min). That TTL must stay **≥ match-sync's `VIEWER_TTL_MS`**.
+- `MatchPresenceReporter.ping` posts `{matchId}` every 90s from an open match screen; `pingAll` posts `{matchIds: [...]}` (≤10, `MAX_IDS_PER_PING`) every 90s from `LiveUpdateService` for every followed match.
+- **It stamps only ids on match-sync's own `live-matches` or `upcoming-matches` list** (`createMatchIdSource`, memoised a minute per container). Any other id is rejected: before, a script naming any id steered match-sync's fast tier and could crowd real viewers out of its cap. If neither list can be read it answers **503 `match_lists_unavailable`** and stamps nothing.
+- The answer carries `accepted` and `rejected` id lists; `ok: false, reason: "not_live"` (a 200) when nothing named is listed. The device (`MatchPresenceReporter.acceptedIds`) counts an id as stamped only when the body says `ok: true` and lists it in `accepted`; a 2xx alone is not acceptance.
+- It read-modify-writes an `active-viewers` map (`{matchId: epochMs}`) in `cricket-stats` and prunes entries older than `PRESENCE_TTL_MS` (4 min). That TTL must stay **≥ match-sync's `VIEWER_TTL_MS`**. A failed read of an existing map (an Appwrite error status other than 404) answers **503** rather than overwriting it with an empty map.
 - Concurrent pings race on the read-modify-write (last write wins) — accepted; the next heartbeat heals it.
-- A ping that finds its match stamped under 60s ago returns without writing (`FRESH_SKIP_MS`): N viewers cost ~1 write a minute, and staleness is unchanged.
+- A ping that finds every accepted match stamped under 60s ago returns without writing (`FRESH_SKIP_MS`, `skipped: true`): N viewers cost ~1 write a minute, and staleness is unchanged.
+- **A failed write answers 503 `presence_write_failed`**, never a 200: the ping stamped nothing, and the next heartbeat retries.
 
 ## `prune` (match-commentary, end of each billing cycle)
 
