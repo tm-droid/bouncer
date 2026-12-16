@@ -15,8 +15,8 @@ import com.tanush.bouncer.ui.theme.BouncerFontFamily
  * Hierarchy is carried by size and weight, never by colour or by wrapping something in a box.
  *
  * Anything that re-renders with new digits in place — scores, overs, run rates, stats — must use
- * a [TABULAR] style. Proportional digits are different widths, so a live score repolling every
- * ~6s reflows its whole row on each tick (a `1` narrowing to a `4` visibly shifts the overs and
+ * a [TABULAR] style. Proportional digits are different widths, so a live score that updates in
+ * place reflows its whole row on each tick (a `1` narrowing to a `4` visibly shifts the overs and
  * the win-probability labels beside it). Tabular figures pin every digit to one advance width.
  */
 

@@ -40,7 +40,6 @@ app/src/main/kotlin/com/tanush/bouncer/
 │                       # `train-win-probability` workflow fits. Do not add a model here.
 ├── liveactivity/       # Android Live Updates: LiveUpdateContent/Progress/Score (pure, tested),
 │                       # LiveUpdateNotifier (the promoted notification), LiveUpdateSources
-├── auto/               # Android Auto (BouncerCarAppService)
 └── utils/              # WorkerLogger.enqueued/failed (Workers) + sentryBreadcrumb() (SentryBreadcrumbs.kt)
                         # — use these instead of raw Breadcrumb().apply boilerplate
 ```
@@ -60,7 +59,7 @@ Endpoint/projectId are auto-injected by the runtime — only `APPWRITE_API_KEY` 
 
 **Navigation:** Single `BouncerNavHost` with Compose Navigation. Deep link entry via `app://bouncer/match/{matchId}` — scheme `app`, host `bouncer`, as registered in `AndroidManifest.xml` and parsed by `handleExternalDeepLink` in `ui/MainAppContainer.kt`. A `bouncer://` URI does not resolve.
 
-**Live data flow:** score polling (`ScorePollingWorker` + FCM, `LiveActivityViewModel` on the Live tab) → UI via StateFlow. Commentary is written server-side by `bouncer-match-sync` to `match-commentary` and read through `AppwriteMatchCommentaryClient` (match detail); no commentary is generated on the device. `AICacheService` warms cache from Appwrite Realtime events.
+**Live data flow:** Home's Live tab (`LiveActivityViewModel`, `LiveListLoader`) reads the `live-matches` file `match-sync` publishes, once a minute while visible, and scrapes Cricbuzz on the device only when that file is missing or stale; Upcoming and Recent are still scraped. `ScorePollingWorker` polls only while a followed match is live and a widget is placed. There is no global FCM topic any more (`cricket-live-updates` is retired; installs leave it once via `LegacyLiveTopic`): FCM carries per-match alerts on `match_{id}` topics. ViewModels reach the UI via StateFlow. Commentary is written server-side by `bouncer-match-sync` to `match-commentary` and read through `AppwriteMatchCommentaryClient` (match detail); no commentary is generated on the device. `AICacheService` warms cache from Appwrite Realtime events.
 
 **Cross-language rules are pinned, not commented.** `ContextMathVendorParityTest` (contextmath.js, match-sync and the trainer),
 `NextFlightVendorParityTest` (nextflight.js),
@@ -92,7 +91,6 @@ the check never runs. Prove a new guard bites by mutating one rule and watching 
 - **Room + Paging 3**: Offline cache + paginated queries
 - **OkHttp**: every HTTP call (there is no Retrofit); **Jsoup**: HTML scraping for Cricbuzz
 - **Kotlin Symbol Processing (KSP)**: Code generation for Room
-- **Android Auto**: `BouncerCarAppService` for car display
 - **Appwrite Android SDK** (`io.appwrite:sdk-for-android`): Realtime subscriptions, TablesDB sync — endpoint `https://sgp.cloud.appwrite.io/v1`, project `6a02f7f3000e6e100b19`
 
 ## Detailed Specs

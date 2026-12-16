@@ -20,18 +20,19 @@ import kotlinx.coroutines.CancellationException
  * WorkManager persists its queue in a local DB; any future process start
  * (reboot, FCM, user re-open) resumes pending work automatically.
  *
- * The fallback polling interval comes from the user's Refresh Interval setting. FCM push
- * notifications (topic: cricket-live-updates) are the primary fast path; polling is offline
- * resilience only, which is why the interval does not vary with live state.
+ * The polling interval comes from the user's Refresh Interval setting and does not vary with live
+ * state. No server push refreshes the widgets any more: the global `cricket-live-updates` topic is
+ * retired (see `LegacyLiveTopic`), and a match topic's alerts do not redraw them. This chain and
+ * `ScorePollingWorker` keep them current, plus a tap on the widget.
  * Uses self-rescheduling one-time workers to avoid the 15-min minimum
  * of PeriodicWorkRequest, so sub-15-minute intervals are actually reachable.
  */
 object WidgetUpdateWorker {
 
     /**
-     * Floor on the fallback interval. FCM is the fast path, so polling more often than this buys
-     * nothing and costs battery; it also keeps a self-rescheduling one-time chain from becoming a
-     * busy loop.
+     * Floor on the interval. The server rewrites the match files once a minute, so polling much
+     * more often costs battery for little; it also keeps a self-rescheduling one-time chain from
+     * becoming a busy loop.
      */
     internal const val MIN_INTERVAL_MIN = 5
 
@@ -128,8 +129,8 @@ object WidgetUpdateWorker {
     /**
      * Whether any widget this worker renders is on a home or lock screen.
      *
-     * Every install subscribes to the `cricket-live-updates` topic and runs `ScorePollingWorker`,
-     * and both trigger this worker. Before this check it refreshed the snapshot — a billed
+     * `ScorePollingWorker` runs on every install and triggers this worker (as the retired
+     * `cricket-live-updates` broadcast also did). Before this check it refreshed the snapshot — a billed
      * `match-live-detail` read or a `live-matches` download — and re-armed its 30-minute chain on
      * every device, widget or not, so the cost scaled with installs rather than with widgets.
      * Fails open: an error reading the ids keeps the old behaviour rather than silently stopping a
