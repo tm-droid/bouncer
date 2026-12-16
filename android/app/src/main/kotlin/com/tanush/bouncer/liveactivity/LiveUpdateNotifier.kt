@@ -19,6 +19,7 @@ import com.tanush.bouncer.ui.screens.NotificationPrefsManager
 import com.tanush.bouncer.ui.theme.TeamColorRegistry
 import com.tanush.bouncer.ui.theme.TeamColors
 import com.tanush.bouncer.ui.widgets.WidgetRemoteViewsColors
+import com.tanush.bouncer.utils.NotificationHelper
 import com.tanush.bouncer.utils.NotificationPermission
 
 /**
@@ -196,7 +197,9 @@ class LiveUpdateNotifier(private val context: Context) {
     private fun openMatchIntent(matchId: String): PendingIntent = PendingIntent.getActivity(
         context,
         requestCode(matchId, REQUEST_OPEN),
-        Intent(Intent.ACTION_VIEW, "app://bouncer/match/$matchId".toUri()).setPackage(context.packageName),
+        Intent(Intent.ACTION_VIEW, "app://bouncer/match/$matchId".toUri())
+            .setPackage(context.packageName)
+            .addFlags(NotificationHelper.TAP_FLAGS),
         PENDING_INTENT_FLAGS,
     )
 

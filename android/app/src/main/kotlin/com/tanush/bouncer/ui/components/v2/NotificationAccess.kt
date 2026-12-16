@@ -1,7 +1,9 @@
 package com.tanush.bouncer.ui.components.v2
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,17 +29,20 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
+import com.tanush.bouncer.utils.NotificationAsk
+import com.tanush.bouncer.utils.NotificationPermission
+import com.tanush.bouncer.utils.nextNotificationAsk
 
 /**
  * Whether this app's notifications reach the user, and the one way to turn them on.
@@ -48,7 +54,11 @@ import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 @Stable
 class NotificationAccess internal constructor(
     val enabled: Boolean,
-    /** Asks for the permission once; after that, or below API 33, opens the app's notification settings. */
+    /**
+     * Asks for the permission the first time; after one refusal says why before asking again;
+     * after a second (or below API 33, or with the app's switch off) opens the app's notification
+     * settings, the only place left that can change it.
+     */
     val turnOn: () -> Unit,
 )
 
@@ -56,8 +66,7 @@ class NotificationAccess internal constructor(
 fun rememberNotificationAccess(): NotificationAccess {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(notificationsEnabled(context)) }
-    // A second refusal stops the system showing the dialog at all, so a second tap goes to Settings.
-    var asked by rememberSaveable { mutableStateOf(false) }
+    var explaining by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         enabled = notificationsEnabled(context)
     }
@@ -66,14 +75,60 @@ fun rememberNotificationAccess(): NotificationAccess {
         enabled = notificationsEnabled(context)
         onPauseOrDispose { }
     }
-    return NotificationAccess(enabled) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !asked) {
-            asked = true
+    // The "asked" flag used to be per-screen saveable state, so after a permanent refusal the first
+    // tap on every new screen launched a dialog the system no longer shows, and nothing happened.
+    val request = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            NotificationPermission.markRequested(context)
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            context.openAppNotificationSettings()
         }
     }
+    if (explaining) {
+        NotificationRationaleDialog(
+            onAllow = {
+                explaining = false
+                request()
+            },
+            onDismiss = { explaining = false },
+        )
+    }
+    return NotificationAccess(enabled) {
+        when (nextAsk(context)) {
+            NotificationAsk.REQUEST -> request()
+            NotificationAsk.RATIONALE -> explaining = true
+            NotificationAsk.OPEN_SETTINGS -> context.openAppNotificationSettings()
+        }
+    }
+}
+
+private fun nextAsk(context: Context): NotificationAsk {
+    val activity = context.findActivity()
+    val showRationale = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activity != null &&
+        ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+    return nextNotificationAsk(
+        runtimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        granted = NotificationPermission.isGranted(context),
+        requestedBefore = NotificationPermission.wasRequested(context),
+        showRationale = showRationale,
+    )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Shown before a second system dialog, which is the last one Android will show. */
+@Composable
+private fun NotificationRationaleDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.notifications_rationale_title)) },
+        text = { Text(stringResource(R.string.notifications_rationale_body)) },
+        confirmButton = { TextButton(onClick = onAllow) { Text(stringResource(R.string.notifications_turn_on)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notifications_rationale_not_now)) } },
+    )
 }
 
 /** Covers both the API 33 runtime grant and the app-level switch every release has. */

@@ -50,6 +50,7 @@
         <activity
             android:name=".BouncerActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:theme="@style/Theme.Bouncer.Splash">
             <intent-filter>

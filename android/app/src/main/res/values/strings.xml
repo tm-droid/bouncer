@@ -439,17 +439,17 @@
     <string name="series_series_detail">Series Detail</string>
     <string name="settings_about_bouncer">About Bouncer</string>
     <string name="settings_boundary_alerts">Boundary Alerts</string>
-    <string name="settings_celebrate_every_four_and_six">Celebrate every four and six</string>
+    <string name="settings_celebrate_every_four_and_six">Fours and sixes, for matches whose bell has them on. Off here wins</string>
     <string name="settings_clear">Clear</string>
     <string name="settings_clear_app_cache">Clear App Cache</string>
     <string name="settings_clear_cache">Clear Cache?</string>
     <string name="settings_feel_the_game_with_vibrations">Feel the game with vibrations</string>
-    <string name="settings_get_notified_when_your_favorite_team">Alerts for the matches you follow</string>
+    <string name="settings_get_notified_when_your_favorite_team">Off here mutes every match, whatever its bell says</string>
     <string name="settings_haptic_feedback">Haptic Feedback</string>
     <string name="settings_share_diagnostics">Share diagnostics</string>
     <string name="settings_share_diagnostics_detail">Crash reports and usage data, sent to Sentry. Takes effect at once.</string>
     <string name="settings_live_match_alerts">Live Match Alerts</string>
-    <string name="settings_never_miss_a_crucial_wicket">Never miss a crucial wicket</string>
+    <string name="settings_never_miss_a_crucial_wicket">Wickets, for matches whose bell has them on. Off here wins</string>
     <string name="settings_re_run_the_onboarding_flow_to">Re-run the onboarding flow to update your teams and preferences</string>
     <string name="settings_redo_setup">Redo Setup</string>
     <string name="settings_reduced_motion">Reduced Motion</string>
@@ -483,7 +483,7 @@
     <string name="reminder_option_60">1 hour before</string>
     <string name="reminder_option_120">2 hours before</string>
     <string name="reminder_option_start">At match start</string>
-    <string name="reminder_saved_unconfirmed">Reminder saved. We\'ll notify you when times are confirmed</string>
+    <string name="reminder_saved_unconfirmed">Reminder saved. It\'s set once the start time is confirmed</string>
     <string name="reminder_time_passed">This time has already passed</string>
     <string name="reminder_set_at_start">Reminder set for the match start</string>
     <string name="reminder_set_before">Reminder set: %1$d min before</string>
@@ -638,7 +638,7 @@
     <string name="settings_redo_setup_confirm">Go through setup again to update your teams and preferences?</string>
     <string name="settings_redo_setup_action">Redo</string>
     <string name="settings_quiet_hours">Quiet hours</string>
-    <string name="settings_quiet_hours_subtitle">Mute match alerts during these hours</string>
+    <string name="settings_quiet_hours_subtitle">Alerts in these hours make no sound and wait in your inbox</string>
     <string name="settings_quiet_from">From</string>
     <string name="settings_quiet_until">Until</string>
     <string name="settings_quiet_live_card">Keep live score card pinned</string>
@@ -661,4 +661,11 @@
     <string name="about_share_message">Follow live cricket scores with Bouncer: %1$s</string>
     <string name="series_stats_sort_by">Sort by %1$s</string>
     <string name="search_suggestion_click_label">Search for %1$s</string>
+    <!-- Workstream D: alerts, reminders, follows and notification UX -->
+    <string name="settings_team_match_alerts">Your teams\' matches</string>
+    <string name="settings_team_match_alerts_subtitle">Follow every match your favourite teams play: wickets, milestones, start and result</string>
+    <string name="notifications_rationale_title">Turn on notifications?</string>
+    <string name="notifications_rationale_body">Bouncer only notifies you about the matches and teams you follow and the reminders you set. Android asks once more; after that, notifications can only be turned on in Settings.</string>
+    <string name="notifications_rationale_not_now">Not now</string>
+    <!-- End workstream D -->
 </resources>

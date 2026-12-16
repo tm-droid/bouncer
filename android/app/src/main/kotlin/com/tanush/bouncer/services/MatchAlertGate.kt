@@ -2,7 +2,12 @@ package com.tanush.bouncer.services
 
 import com.tanush.bouncer.managers.MatchAlertPrefs
 
-/** The global switches in Settings → Notifications. Each defaults to on. */
+/**
+ * The global switches in Settings → Notifications. Each defaults to on, and each can only veto:
+ * a match alerts for a type when its own bell has it on **and** the switch here allows it, so off
+ * here wins over every match. That is what the Settings copy says. Settings reads its defaults from
+ * this class, so the screen and the gate cannot disagree about a switch the user never touched.
+ */
 data class GlobalAlertSwitches(
     val matchAlerts: Boolean = true,
     val wickets: Boolean = true,
@@ -24,6 +29,31 @@ fun shouldShowMatchAlert(
 ): Boolean {
     if (quietHours || !global.matchAlerts) return false
     return matchWants(type, prefs) && globalAllows(type, global)
+}
+
+/** Where a match push goes. */
+enum class AlertDelivery {
+    DROP,
+
+    /** Quiet hours: recorded in the in-app inbox, with no system notification. */
+    INBOX_ONLY,
+    NOTIFY,
+}
+
+/**
+ * [shouldShowMatchAlert] with quiet hours meaning "muted", as the setting says, rather than
+ * "deleted": an alert that would have shown still reaches the inbox. A result at 23:30 used to be
+ * dropped before the inbox ever saw it.
+ */
+fun matchAlertDelivery(
+    type: String,
+    prefs: MatchAlertPrefs,
+    global: GlobalAlertSwitches,
+    quietHours: Boolean,
+): AlertDelivery = when {
+    !shouldShowMatchAlert(type, prefs, global, quietHours = false) -> AlertDelivery.DROP
+    quietHours -> AlertDelivery.INBOX_ONLY
+    else -> AlertDelivery.NOTIFY
 }
 
 private fun matchWants(type: String, prefs: MatchAlertPrefs): Boolean = when (type) {

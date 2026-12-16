@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MotionPhotosOff
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -35,6 +36,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tanush.bouncer.Diagnostics
 import com.tanush.bouncer.R
 import com.tanush.bouncer.data.MatchesResponseCache
+import com.tanush.bouncer.managers.FavouriteTeamFollows
+import com.tanush.bouncer.managers.FixtureFollowUps
+import com.tanush.bouncer.services.GlobalAlertSwitches
 import com.tanush.bouncer.services.MatchCacheService
 import com.tanush.bouncer.ui.components.v2.NotificationsOffNotice
 import com.tanush.bouncer.ui.components.v2.SettingsItemV2
@@ -54,6 +58,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun NotificationSettingsGroup() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     NotificationsOffNotice(rememberNotificationAccess(), Modifier.padding(vertical = BouncerThemeV2.spacing.xs))
     SettingsItemV2(
         icon = Icons.Default.NotificationsActive,
@@ -62,17 +67,30 @@ internal fun NotificationSettingsGroup() {
         trailing = SettingsTrailing.Navigation,
         onClick = { context.openPromotedNotificationSettings() },
     )
+    // Each switch below vetoes; a match's own bell picks. The subtitles say so, and the defaults
+    // come from the gate that reads them (GlobalAlertSwitches), so the two cannot drift.
+    val defaults = GlobalAlertSwitches()
     PrefToggle(
         Icons.Default.Notifications, R.string.settings_live_match_alerts,
         R.string.settings_get_notified_when_your_favorite_team, PreferencesHelper.KEY_LIVE_NOTIFICATIONS,
+        default = defaults.matchAlerts,
+    )
+    PrefToggle(
+        Icons.Default.Favorite, R.string.settings_team_match_alerts,
+        R.string.settings_team_match_alerts_subtitle, FavouriteTeamFollows.KEY_TEAM_ALERTS,
+        default = FavouriteTeamFollows.TEAM_ALERTS_DEFAULT,
+        // Applied now rather than at the next list load, so switching it off stops the alerts.
+        onChange = { scope.launch(Dispatchers.IO) { FixtureFollowUps.onFixtures(context, emptyList()) } },
     )
     PrefToggle(
         Icons.Default.SportsCricket, R.string.settings_boundary_alerts,
         R.string.settings_celebrate_every_four_and_six, PreferencesHelper.KEY_BOUNDARY_ALERTS,
+        default = defaults.boundaries,
     )
     PrefToggle(
         Icons.Default.Sports, R.string.settings_wicket_alerts,
         R.string.settings_never_miss_a_crucial_wicket, PreferencesHelper.KEY_WICKET_ALERTS,
+        default = defaults.wickets,
     )
     SettingsItemV2(
         icon = Icons.Default.Vibration,
@@ -107,7 +125,14 @@ internal fun DataSettingsGroup() {
 }
 
 @Composable
-private fun PrefToggle(icon: ImageVector, title: Int, subtitle: Int, key: String, default: Boolean = true) {
+private fun PrefToggle(
+    icon: ImageVector,
+    title: Int,
+    subtitle: Int,
+    key: String,
+    default: Boolean = true,
+    onChange: () -> Unit = {},
+) {
     val context = LocalContext.current
     var on by remember { mutableStateOf(PreferencesHelper.getBoolean(context, key, default)) }
     SettingsItemV2(
@@ -118,6 +143,7 @@ private fun PrefToggle(icon: ImageVector, title: Int, subtitle: Int, key: String
         onClick = {
             on = !on
             PreferencesHelper.setBoolean(context, key, on)
+            onChange()
         },
     )
 }
