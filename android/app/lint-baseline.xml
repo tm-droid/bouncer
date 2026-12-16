@@ -348,17 +348,6 @@
         errorLine1="    modifier: Modifier = Modifier"
         errorLine2="    ~~~~~~~~">
         <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/components/BowlingPerformanceCard.kt"
-            line="69"
-            column="5"/>
-    </issue>
-
-    <issue
-        id="ModifierParameter"
-        message="Modifier parameter should be the first optional parameter"
-        errorLine1="    modifier: Modifier = Modifier"
-        errorLine2="    ~~~~~~~~">
-        <location
             file="src/main/kotlin/com/tanush/bouncer/ui/components/FallOfWicketsCard.kt"
             line="73"
             column="5"/>
@@ -472,17 +461,6 @@
             file="src/main/AndroidManifest.xml"
             line="145"
             column="10"/>
-    </issue>
-
-    <issue
-        id="ObsoleteSdkInt"
-        message="Unnecessary; `SDK_INT` is always >= 26"
-        errorLine1="            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {"
-        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/accessibility/InteractionAccessibility.kt"
-            line="437"
-            column="17"/>
     </issue>
 
     <issue
@@ -995,28 +973,6 @@
             file="src/main/kotlin/com/tanush/bouncer/managers/FavouriteTeamsManager.kt"
             line="204"
             column="13"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        prefs.edit().putStringSet(&quot;favorites&quot;, favorites).apply()"
-        errorLine2="        ~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="91"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="UseKtx"
-        message="Use the KTX extension function `SharedPreferences.edit` instead?"
-        errorLine1="        prefs.edit().putStringSet(&quot;muted&quot;, mutedMatches).apply()"
-        errorLine2="        ~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="108"
-            column="9"/>
     </issue>
 
     <issue
@@ -1814,74 +1770,4 @@
             column="13"/>
     </issue>
 
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="                text = &quot;${String.format(&quot;%.1f&quot;, currentOvers)}/${totalOvers.toInt()}&quot;,"
-        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="330"
-            column="27"/>
-    </issue>
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="            text = String.format(&quot;%.1f&quot;, overs),"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="434"
-            column="20"/>
-    </issue>
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="                text = String.format(&quot;%.2f&quot;, currentRunRate),"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="1128"
-            column="24"/>
-    </issue>
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="                    text = String.format(&quot;%.2f&quot;, rrr),"
-        errorLine2="                           ~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="1155"
-            column="28"/>
-    </issue>
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="            text = String.format(&quot;%02d&quot;, value),"
-        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="1231"
-            column="20"/>
-    </issue>
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="            text = &quot;$score (${String.format(&quot;%.1f&quot;, overs)})&quot;,"
-        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="1346"
-            column="31"/>
-    </issue>
-    <issue
-        id="DefaultLocale"
-        message="Implicitly using the default locale is a common source of bugs: Use `String.format(Locale, ...)` instead"
-        errorLine1="                text = &quot;${String.format(&quot;%.1f&quot;, oversInPhase)}/${totalOversInPhase.toInt()}&quot;,"
-        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/ui/widgets/InteractiveWidgetComponents.kt"
-            line="1608"
-            column="27"/>
-    </issue>
 </issues>

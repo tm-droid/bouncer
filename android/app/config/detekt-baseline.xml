@@ -8,7 +8,6 @@
     <ID>CognitiveComplexMethod:BatsmanMilestoneCard.kt$@Composable fun BatsmanMilestoneCard( milestoneInfo: BatsmanMilestoneInfo, modifier: Modifier = Modifier, onShare: (() -&gt; Unit)? = null, )</ID>
     <ID>CognitiveComplexMethod:BatsmanMilestoneCard.kt$@Composable private fun RunCompositionBar( totalRuns: Int, fours: Int, sixes: Int )</ID>
     <ID>CognitiveComplexMethod:BouncerGlanceWidget.kt$BouncerGlanceWidget$@Composable private fun LiveMatchLayout( team1Name: String, team1Score: String, team2Name: String, team2Score: String, matchStatus: String, isLive: Boolean, winProbability: Float, recentBallsRaw: String?, battingPairRaw: String?, currentBowlerRaw: String?, showRichData: Boolean, showBattingData: Boolean )</ID>
-    <ID>CognitiveComplexMethod:BowlingPerformanceCard.kt$@Composable private fun BowlerRow( bowler: BowlerPerformance, teamColor: Color )</ID>
     <ID>CognitiveComplexMethod:CommentaryScorer.kt$CommentaryScorer$fun compare( snippet1: String, snippet2: String, keyNames: List&lt;String&gt;, recentHistory: List&lt;String&gt;, threshold: Double = 2.0, // Increased threshold to favor fusion requireBallByBall: Boolean = true ): ComparisonResult</ID>
     <ID>CognitiveComplexMethod:CountdownWidget.kt$CountdownWidget$@Composable private fun CountdownLayout( team1Name: String, team2Name: String, matchTitle: String, venue: String, timeRemainingMillis: Long, matchType: String )</ID>
     <ID>CognitiveComplexMethod:CricBuzzScraper.kt$CricBuzzScraper$suspend fun fetchBallByBallAndBatsmen(matchId: String): ScrapedMatchDetails</ID>
@@ -24,7 +23,6 @@
     <ID>CognitiveComplexMethod:HomeScreenV2.kt$@Composable fun HomeScreenV2( viewModel: LiveActivityViewModel, onMatchClick: (CricketMatch) -&gt; Unit, onMoreMatchesClick: () -&gt; Unit, onAchievementsClick: () -&gt; Unit, onSettingsClick: () -&gt; Unit = {}, onNewsClick: () -&gt; Unit = {}, onSearchClick: () -&gt; Unit = {}, onNotificationsClick: () -&gt; Unit = {}, )</ID>
     <ID>CognitiveComplexMethod:InfoTabV2.kt$@Composable fun InfoTabV2( match: CricketMatch, preMatchData: PreMatchData? = null, )</ID>
     <ID>CognitiveComplexMethod:InfoTabV2.kt$private fun buildPitchFromText(text: String): PitchCondition</ID>
-    <ID>CognitiveComplexMethod:KeyMomentsCard.kt$@Composable fun FeaturedMomentCard( moment: HighlightMoment, modifier: Modifier = Modifier, onLike: (() -&gt; Unit)? = null, onShare: (() -&gt; Unit)? = null )</ID>
     <ID>CognitiveComplexMethod:LiveMatchWidgetProvider.kt$LiveMatchWidgetProvider$private suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int)</ID>
     <ID>CognitiveComplexMethod:LiveScoringGraphCard.kt$@Composable fun LiveScoringGraphCard( scoringData: LiveScoringData, modifier: Modifier = Modifier, )</ID>
     <ID>CognitiveComplexMethod:MatchContextMenuSheet.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun MatchContextMenuSheet( match: CricketMatch, onDismiss: () -&gt; Unit, onSetReminder: () -&gt; Unit = {}, )</ID>
@@ -77,8 +75,6 @@
     <ID>CyclomaticComplexMethod:CricBuzzScraper.kt$CricBuzzScraper$private fun parseMatchScoreFields(obj: JsonObject, info: JsonObject): MatchScoreFields</ID>
     <ID>CyclomaticComplexMethod:CricBuzzScraper.kt$private fun findMatchingParenEnd(html: String, openParenIdx: Int): Int</ID>
     <ID>CyclomaticComplexMethod:CricInfoScraper.kt$CricInfoScraper$private fun parsePreMatchData(doc: Document): PreMatchData?</ID>
-    <ID>CyclomaticComplexMethod:DynamicTheming.kt$TeamThemeProvider$fun getTeamColors(teamName: String): TeamColorScheme</ID>
-    <ID>CyclomaticComplexMethod:DynamicTheming.kt$TeamThemeProvider$suspend fun extractColorsFromBitmap(bitmap: Bitmap): TeamColorScheme</ID>
     <ID>CyclomaticComplexMethod:DynamicTheming.kt$fun getTeamNotificationColor(teamName: String): Int</ID>
     <ID>CyclomaticComplexMethod:FavoritesScreen.kt$@Composable fun FavoritesScreen( onBackClick: () -&gt; Unit, onTeamClick: (String) -&gt; Unit )</ID>
     <ID>CyclomaticComplexMethod:HeroMatchCard.kt$@Composable fun HeroMatchCard( match: CricketMatch, onClick: () -&gt; Unit, modifier: Modifier = Modifier, onFavourite: (() -&gt; Unit)? = null, )</ID>
@@ -88,9 +84,6 @@
     <ID>CyclomaticComplexMethod:HomeScreenV2.kt$@Composable fun HomeScreenV2( viewModel: LiveActivityViewModel, onMatchClick: (CricketMatch) -&gt; Unit, onMoreMatchesClick: () -&gt; Unit, onAchievementsClick: () -&gt; Unit, onSettingsClick: () -&gt; Unit = {}, onNewsClick: () -&gt; Unit = {}, onSearchClick: () -&gt; Unit = {}, onNotificationsClick: () -&gt; Unit = {}, )</ID>
     <ID>CyclomaticComplexMethod:InfoTabV2.kt$@Composable fun InfoTabV2( match: CricketMatch, preMatchData: PreMatchData? = null, )</ID>
     <ID>CyclomaticComplexMethod:InfoTabV2.kt$private fun buildPitchFromText(text: String): PitchCondition</ID>
-    <ID>CyclomaticComplexMethod:InteractionAccessibility.kt$HapticController$fun execute(pattern: HapticPattern)</ID>
-    <ID>CyclomaticComplexMethod:InteractiveWidgetComponents.kt$@Composable fun MatchStatusChip( modifier: GlanceModifier = GlanceModifier, status: MatchStatus, customText: String? = null )</ID>
-    <ID>CyclomaticComplexMethod:InteractiveWidgetComponents.kt$@Composable fun PowerplayIndicator( modifier: GlanceModifier = GlanceModifier, currentPowerplay: PowerplayPhase, oversInPhase: Float, totalOversInPhase: Float )</ID>
     <ID>CyclomaticComplexMethod:LiveMatchWidgetProvider.kt$LiveMatchWidgetProvider$private suspend fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int)</ID>
     <ID>CyclomaticComplexMethod:LiveScoringGraphCard.kt$@Composable fun LiveScoringGraphCard( scoringData: LiveScoringData, modifier: Modifier = Modifier, )</ID>
     <ID>CyclomaticComplexMethod:MainAppContainer.kt$private fun handleExternalDeepLink( deepLinkUri: String, navController: NavHostController, availableMatches: List&lt;CricketMatch&gt;, onMatchClick: (CricketMatch) -&gt; Unit ): Boolean</ID>
@@ -126,26 +119,14 @@
     <ID>CyclomaticComplexMethod:StatusBadge.kt$fun determineMatchStatus(match: CricketMatch): MatchStatusType</ID>
     <ID>CyclomaticComplexMethod:TeamRow.kt$@Composable fun TeamRowV2( teamName: String, teamAcronym: String, score: String, overs: String, isBatting: Boolean, logoUrl: String?, modifier: Modifier = Modifier, teamColor: Color? = null, )</ID>
     <ID>CyclomaticComplexMethod:TimelineEventExtractor.kt$TimelineEventExtractor$fun extract(commentary: List&lt;String&gt;): List&lt;TimelineEvent&gt;</ID>
-    <ID>CyclomaticComplexMethod:VisualAccessibility.kt$@Composable fun getAccessibleColor( mode: ColorBlindMode, colorType: AccessibleColorType ): Color</ID>
     <ID>CyclomaticComplexMethod:WidgetConfigurationActivity.kt$WidgetConfigurationActivity$private fun loadAvailableMatches(): List&lt;WidgetMatchData&gt;</ID>
     <ID>CyclomaticComplexMethod:WidgetManager.kt$WidgetManager$private fun updateGlanceHomeWidget( context: Context, match: CricketMatch, team1: CricketMatch.Team, team2: CricketMatch.Team, winProbability: Float? )</ID>
-    <ID>ExceptionRaisedInUnexpectedLocation:InteractionAccessibility.kt$HapticPattern.Custom$override fun equals(other: Any?): Boolean</ID>
-    <ID>ExceptionRaisedInUnexpectedLocation:InteractionAccessibility.kt$HapticPattern.Custom$override fun hashCode(): Int</ID>
     <ID>ForEachOnRange:FallOfWicketsCard.kt$1..10</ID>
     <ID>ForEachOnRange:RunRateComparisonCard.kt$1..overData.size step interval</ID>
     <ID>FunctionNaming:ColorUtils.kt$fun Color.meetsWCAG_AA(background: Color): Boolean</ID>
     <ID>FunctionNaming:ColorUtils.kt$fun Color.meetsWCAG_AAA(background: Color): Boolean</ID>
     <ID>FunctionNaming:ColorUtils.kt$fun Color.meetsWCAG_AA_Large(background: Color): Boolean</ID>
     <ID>ImplicitDefaultLocale:BatsmanMilestoneCard.kt$String.format("%.1f", milestoneInfo.strikeRate)</ID>
-    <ID>ImplicitDefaultLocale:BowlingPerformanceCard.kt$String.format("%.1f", bowler.economy)</ID>
-    <ID>ImplicitDefaultLocale:BowlingPerformanceCard.kt$String.format("%.2f", animatedEconomy)</ID>
-    <ID>ImplicitDefaultLocale:BowlingPerformanceCard.kt$String.format("%.2f", teamEconomy)</ID>
-    <ID>ImplicitDefaultLocale:InteractiveWidgetComponents.kt$String.format("%.1f", currentOvers)</ID>
-    <ID>ImplicitDefaultLocale:InteractiveWidgetComponents.kt$String.format("%.1f", overs)</ID>
-    <ID>ImplicitDefaultLocale:InteractiveWidgetComponents.kt$String.format("%.1f", oversInPhase)</ID>
-    <ID>ImplicitDefaultLocale:InteractiveWidgetComponents.kt$String.format("%.2f", currentRunRate)</ID>
-    <ID>ImplicitDefaultLocale:InteractiveWidgetComponents.kt$String.format("%.2f", rrr)</ID>
-    <ID>ImplicitDefaultLocale:InteractiveWidgetComponents.kt$String.format("%02d", value)</ID>
     <ID>ImplicitDefaultLocale:LiveScoringGraphCard.kt$String.format("%.2f", rrr)</ID>
     <ID>ImplicitDefaultLocale:PartnershipBreakdownCard.kt$String.format("%.2f", best.runRate)</ID>
     <ID>ImplicitDefaultLocale:PlayerFormCard.kt$String.format("%.1f", batter.average)</ID>
@@ -169,10 +150,6 @@
     <ID>LongMethod:BouncerLockScreenWidget.kt$BouncerLockScreenWidget$@Composable private fun CompactMatchView( team1Abbr: String, team1Score: String, team2Abbr: String, team2Score: String, isLive: Boolean )</ID>
     <ID>LongMethod:BouncerNavHost.kt$private fun NavGraphBuilder.moreChildDestinations( navController: NavHostController, liveActivityViewModel: LiveActivityViewModel, newsViewModel: NewsViewModel, onMatchClick: (CricketMatch) -&gt; Unit, themeMode: ThemeModeV2, onThemeModeChanged: (ThemeModeV2) -&gt; Unit )</ID>
     <ID>LongMethod:BouncerNavHost.kt$private fun NavGraphBuilder.primaryTabDestinations( navController: NavHostController, liveActivityViewModel: LiveActivityViewModel, newsViewModel: NewsViewModel, onMatchClick: (CricketMatch) -&gt; Unit )</ID>
-    <ID>LongMethod:BowlingPerformanceCard.kt$@Composable fun BowlingPerformanceCard( bowlers: List&lt;BowlerPerformance&gt;, teamName: String, teamColor: Color = StatusInfo, modifier: Modifier = Modifier )</ID>
-    <ID>LongMethod:BowlingPerformanceCard.kt$@Composable private fun BowlerRow( bowler: BowlerPerformance, teamColor: Color )</ID>
-    <ID>LongMethod:BowlingPerformanceCard.kt$@Composable private fun BowlingSummary(bowlers: List&lt;BowlerPerformance&gt;, teamColor: Color)</ID>
-    <ID>LongMethod:BowlingPerformanceCard.kt$@Composable private fun EconomyGauge( economy: Float, category: EconomyCategory, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:ColorHierarchy.kt$fun buildColorHierarchy( teamPrimary: Color, teamSecondary: Color, teamSurface: Color, teamOnPrimary: Color, teamOnSurface: Color, palette: VariantColorPalette ): ColorHierarchy</ID>
     <ID>LongMethod:CommentaryTabV2.kt$@Composable private fun OverSeparatorCard(overNumber: Int, balls: List&lt;ParsedBall&gt;)</ID>
     <ID>LongMethod:CommentaryTabV2.kt$@OptIn(ExperimentalFoundationApi::class) @Composable private fun CommentaryLine(ball: ParsedBall, modifier: Modifier = Modifier)</ID>
@@ -185,7 +162,6 @@
     <ID>LongMethod:EliteShareCard.kt$@Composable private fun WinProbabilityShareBar( probability: Float, team1Name: String, team2Name: String )</ID>
     <ID>LongMethod:EliteShareCard.kt$ShareCardGenerator$fun generatePlayerInningsCard( playerName: String, teamName: String, runs: String, balls: String, fours: String, sixes: String, strikeRate: String, dismissal: String, matchTitle: String, format: ShareCardFormat = ShareCardFormat.INSTAGRAM_POST ): Bitmap</ID>
     <ID>LongMethod:EliteShareCard.kt$ShareCardGenerator$fun generateShareBitmap( data: ShareCardData, format: ShareCardFormat = ShareCardFormat.INSTAGRAM_STORY ): Bitmap</ID>
-    <ID>LongMethod:EnhancedWidgetStyles.kt$@Composable fun ExtraLargeWidgetLayout( modifier: GlanceModifier = GlanceModifier, backgroundColor: GlanceColorProvider = WidgetColorScheme.background, header: @Composable () -&gt; Unit, scoreboard: @Composable () -&gt; Unit, battingCard: @Composable (() -&gt; Unit)? = null, bowlingCard: @Composable (() -&gt; Unit)? = null, statsRow: @Composable (() -&gt; Unit)? = null, footer: @Composable () -&gt; Unit )</ID>
     <ID>LongMethod:FallOfWicketsCard.kt$@Composable fun FallOfWicketsCard( wickets: List&lt;FallOfWicket&gt;, teamName: String, currentScore: Int, currentOvers: Float, teamColor: Color = GoldPrimary, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:FallOfWicketsCard.kt$@Composable private fun WicketCard( wicket: FallOfWicket, isLatest: Boolean, teamColor: Color )</ID>
     <ID>LongMethod:FallOfWicketsCard.kt$@Composable private fun WicketTimeline( wickets: List&lt;FallOfWicket&gt;, currentScore: Int, currentOvers: Float, teamColor: Color )</ID>
@@ -203,9 +179,6 @@
     <ID>LongMethod:HistoricalStatsCard.kt$@Composable private fun WinRatioBar( team1Wins: Int, team2Wins: Int, noResults: Int, totalMatches: Int, team1Name: String, team2Name: String, modifier: Modifier = Modifier )</ID>
     <ID>LongMethod:HomeScreenV2.kt$@Composable fun HomeScreenV2( viewModel: LiveActivityViewModel, onMatchClick: (CricketMatch) -&gt; Unit, onMoreMatchesClick: () -&gt; Unit, onAchievementsClick: () -&gt; Unit, onSettingsClick: () -&gt; Unit = {}, onNewsClick: () -&gt; Unit = {}, onSearchClick: () -&gt; Unit = {}, onNotificationsClick: () -&gt; Unit = {}, )</ID>
     <ID>LongMethod:InfoTabV2.kt$@Composable fun InfoTabV2( match: CricketMatch, preMatchData: PreMatchData? = null, )</ID>
-    <ID>LongMethod:InteractiveWidgetComponents.kt$@Composable fun ExpandedMatchDetails( modifier: GlanceModifier = GlanceModifier, team1Name: String, team1Score: String, team2Name: String, team2Score: String?, currentOvers: Float, totalOvers: Float, status: String, venue: String, matchType: String, striker: BatsmanInfo? = null, nonStriker: BatsmanInfo? = null, currentBowler: BowlerInfo? = null, recentBalls: List&lt;String&gt; = emptyList(), winProbability: Float? = null, matchId: String, onTap: Action = actionStartActivity&lt;BouncerActivity&gt;() )</ID>
-    <ID>LongMethod:InteractiveWidgetComponents.kt$@Composable fun WidgetRefreshButton( modifier: GlanceModifier = GlanceModifier, style: RefreshButtonStyle = RefreshButtonStyle.ICON )</ID>
-    <ID>LongMethod:KeyMomentsCard.kt$@Composable fun FeaturedMomentCard( moment: HighlightMoment, modifier: Modifier = Modifier, onLike: (() -&gt; Unit)? = null, onShare: (() -&gt; Unit)? = null )</ID>
     <ID>LongMethod:KeyMomentsCard.kt$@Composable fun HighlightMomentsCard( moments: List&lt;HighlightMoment&gt;, modifier: Modifier = Modifier, onMomentClick: ((HighlightMoment) -&gt; Unit)? = null )</ID>
     <ID>LongMethod:KeyMomentsCard.kt$@Composable private fun ImpactIndicator(impact: Float)</ID>
     <ID>LongMethod:KeyMomentsCard.kt$@Composable private fun MomentRow( moment: HighlightMoment, onClick: () -&gt; Unit )</ID>
@@ -271,7 +244,6 @@
     <ID>MaxLineLength:BouncerDatabase.kt$BouncerDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE TRIGGER IF NOT EXISTS series_cache_bd BEFORE DELETE ON series_cache BEGIN DELETE FROM series_fts WHERE docid=old.rowid; END")</ID>
     <ID>MaxLineLength:BouncerDatabase.kt$BouncerDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE TRIGGER IF NOT EXISTS series_cache_bu BEFORE UPDATE ON series_cache BEGIN DELETE FROM series_fts WHERE docid=old.rowid; END")</ID>
     <ID>MaxLineLength:BouncerDatabase.kt$BouncerDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS historical_match_fts USING fts4(matchId, matchTitle, teams, venue, city, season, matchType, playerOfMatch)")</ID>
-    <ID>MaxLineLength:BowlingPerformanceCard.kt$color = if (teamEconomy &lt; 7) colors.statusSuccess else if (teamEconomy &lt; 9) colors.statusWarning else colors.statusLive</ID>
     <ID>MaxLineLength:CommentaryFusionService.kt$CommentaryFusionService.Companion$"HALLUCINATION RULES: Use ONLY player names and match facts present in the input. Never invent runs, wickets, boundaries, or events not stated in the input. The atmosphere is yours — the facts are not.\n"</ID>
     <ID>MaxLineLength:CommentaryFusionService.kt$CommentaryFusionService.Companion$"STRICT FORMAT: Begin with the ball number exactly as given in the input, followed by a colon. Never invent, guess or alter it; if the input has no ball number, begin with the action instead. One sentence only. No ellipsis at the end.\n"</ID>
     <ID>MaxLineLength:ConditionsCard.kt$PitchCharacteristicRow(label = "BOUNCE", value = pitch.bounce, progress = animatedProgress.value, color = colors.statusSuccess)</ID>
@@ -335,7 +307,6 @@
     <ID>NewLineAtEndOfFile:ScreenBackgroundV2.kt$com.tanush.bouncer.ui.theme.v2.ScreenBackgroundV2.kt</ID>
     <ID>PrintStackTrace:DevToolsUtils.kt$CrashDumper$t</ID>
     <ID>RethrowCaughtException:SeriesScraper.kt$SeriesScraper$throw e</ID>
-    <ID>SwallowedException:DynamicTheming.kt$TeamThemeProvider$e: Exception</ID>
     <ID>SwallowedException:InteractionAccessibility.kt$ReducedMotionDetector$e: Exception</ID>
     <ID>SwallowedException:TeamLogoManagerTest.kt$TeamLogoManagerTest$e: NullPointerException</ID>
     <ID>ThrowsCount:RetryPolicy.kt$suspend fun &lt;T&gt; RetryPolicy.withRetry( isRetryable: (Throwable) -&gt; Boolean = { it !is Error }, onRetry: (attempt: Int, delayMs: Long, cause: Throwable) -&gt; Unit = { _, _, _ -&gt; }, block: suspend () -&gt; T ): T</ID>
@@ -346,10 +317,7 @@
     <ID>TooManyFunctions:CricBuzzParser.kt$com.tanush.bouncer.network.CricBuzzParser.kt</ID>
     <ID>TooManyFunctions:CricBuzzScraper.kt$CricBuzzScraper</ID>
     <ID>TooManyFunctions:CricInfoScraper.kt$CricInfoScraper</ID>
-    <ID>TooManyFunctions:EnhancedWidgetStyles.kt$com.tanush.bouncer.ui.widgets.EnhancedWidgetStyles.kt</ID>
     <ID>TooManyFunctions:FavoritesScreen.kt$com.tanush.bouncer.ui.screens.FavoritesScreen.kt</ID>
-    <ID>TooManyFunctions:InteractionAccessibility.kt$com.tanush.bouncer.ui.accessibility.InteractionAccessibility.kt</ID>
-    <ID>TooManyFunctions:InteractiveWidgetComponents.kt$com.tanush.bouncer.ui.widgets.InteractiveWidgetComponents.kt</ID>
     <ID>TooManyFunctions:PlayerProfileScraper.kt$PlayerProfileScraper</ID>
     <ID>TooManyFunctions:RichNotificationBuilder.kt$RichNotificationBuilder</ID>
     <ID>TooManyFunctions:SearchRepository.kt$SearchRepository</ID>
@@ -357,7 +325,6 @@
     <ID>UnusedParameter:BackgroundSkins.kt$skin: BackgroundSkin.PureBlack</ID>
     <ID>UnusedParameter:BouncerGlanceWidget.kt$BouncerGlanceWidget.Companion$context: Context</ID>
     <ID>UnusedParameter:BouncerTheme.kt$darkTheme: Boolean = true</ID>
-    <ID>UnusedParameter:EnhancedWidgetStyles.kt$onRetry: (() -&gt; Unit)? = null</ID>
     <ID>UnusedParameter:FallOfWicketsCard.kt$currentOvers: Float</ID>
     <ID>UnusedParameter:FallOfWicketsCard.kt$currentScore: Int</ID>
     <ID>UnusedParameter:FallOfWicketsCard.kt$teamColor: Color</ID>
@@ -367,12 +334,6 @@
     <ID>UnusedParameter:HistoricalStatsCard.kt$team2Name: String</ID>
     <ID>UnusedParameter:HomeScreenV2.kt$onAchievementsClick: () -&gt; Unit</ID>
     <ID>UnusedParameter:HomeScreenV2.kt$onNewsClick: () -&gt; Unit = {}</ID>
-    <ID>UnusedParameter:InteractiveWidgetComponents.kt$contentDescription: String</ID>
-    <ID>UnusedParameter:InteractiveWidgetComponents.kt$currentOvers: Float</ID>
-    <ID>UnusedParameter:InteractiveWidgetComponents.kt$dismissalType: String</ID>
-    <ID>UnusedParameter:InteractiveWidgetComponents.kt$matchId: String</ID>
-    <ID>UnusedParameter:InteractiveWidgetComponents.kt$modifier: GlanceModifier = GlanceModifier</ID>
-    <ID>UnusedParameter:InteractiveWidgetComponents.kt$originalTarget: Int</ID>
     <ID>UnusedParameter:MainAppContainer.kt$availableMatches: List&lt;CricketMatch&gt;</ID>
     <ID>UnusedParameter:MainAppContainer.kt$onMatchClick: (CricketMatch) -&gt; Unit</ID>
     <ID>UnusedParameter:MatchPhasesCard.kt$phaseNumber: Int</ID>

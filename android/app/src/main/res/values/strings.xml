@@ -285,12 +285,6 @@
     <string name="appearance_dark">Dark</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_system">System</string>
-    <string name="bowling_bowling">BOWLING</string>
-    <string name="bowling_dot_balls">Dot Balls</string>
-    <string name="bowling_dots">Dots</string>
-    <string name="bowling_economy">Economy</string>
-    <string name="bowling_extras">Extras</string>
-    <string name="bowling_team_bowling">TEAM BOWLING</string>
     <string name="commentary_maiden">MAIDEN</string>
     <string name="common_about">About</string>
     <string name="common_appearance">Appearance</string>
@@ -317,7 +311,6 @@
     <string name="common_set_reminder">Set Reminder</string>
     <string name="common_share">Share</string>
     <string name="common_undo">Undo</string>
-    <string name="common_wickets">Wickets</string>
     <string name="common_win_probability">Win probability</string>
     <string name="drs_review_in_progress">REVIEW IN PROGRESS</string>
     <string name="share_key_performer">KEY PERFORMER</string>
@@ -342,8 +335,6 @@
     <string name="historical_recent_meetings">RECENT MEETINGS</string>
     <string name="moments_impact">IMPACT</string>
     <string name="moments_title">Key Moments</string>
-    <string name="moments_like">Like</string>
-    <string name="moments_moment_of_the_match">MOMENT OF THE MATCH</string>
     <string name="moments_overs">overs</string>
     <string name="live_current_score">Current Score</string>
     <string name="live_required_rr">Required RR</string>
@@ -465,16 +456,9 @@
     <string name="widget_check_the_app_for_schedule">Check the app for schedule</string>
     <string name="widget_choose_which_match_to_display_on">Choose which match to display on this widget</string>
     <string name="widget_confirm_selection">Confirm Selection</string>
-    <string name="widget_live">● LIVE</string>
-    <string name="widget_loading">Loading&#8230;</string>
     <string name="widget_no_matches_available">No Matches Available</string>
     <string name="widget_no_upcoming_matches">No upcoming matches</string>
-    <string name="widget_overs">Overs:</string>
-    <string name="widget_partnership">Partnership:</string>
-    <string name="widget_refresh">Refresh</string>
     <string name="widget_select_match">Select Match</string>
-    <string name="widget_tap_to_open_app">Tap to open app</string>
-    <string name="widget_until_match_starts">until match starts</string>
     <string name="widget_use_default">Use Default</string>
     <string name="notifications_off_notice">Notifications are off, so alerts and reminders won\'t arrive.</string>
     <string name="notifications_turn_on">Turn on</string>

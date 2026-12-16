@@ -421,6 +421,11 @@ dependencies {
     implementation(platform(libs.firebase.bom.lib))
     implementation(libs.firebase.messaging)
 
+    // Sentry: the runtime SDK and its integrations are added by the plugin's autoInstallation
+    // (the `sentry {}` block below), at the catalog's version. The BOM pins every io.sentry
+    // artifact to that same version, including any an integration pulls in transitively.
+    implementation(platform(libs.sentry.bom))
+
     // Car App (Android Auto)
     implementation(libs.car.app)
 
@@ -519,7 +524,8 @@ sentry {
     // ── Auto-install Sentry SDK + integrations ──────────────────────────
     autoInstallation {
         enabled.set(true)
-        // Keep runtime SDK current for Session Replay / Logs / Metrics feature parity.
-        sentryVersion.set("8.43.2")
+        // From the version catalog (`sentry-android`), where Dependabot can bump it. A string
+        // here was invisible to it and fell 25 releases behind.
+        sentryVersion.set(libs.versions.sentry.android)
     }
 }

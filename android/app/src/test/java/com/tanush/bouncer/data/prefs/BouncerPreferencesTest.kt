@@ -14,8 +14,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -108,6 +110,27 @@ class BouncerPreferencesTest {
         assertEquals("from disk", BouncerPreferences.getString("seeded", "default"))
     }
 
+    @Test
+    fun `the first read happens off the caller - awaitHydrated waits for it without blocking`() = runBlocking {
+        // BouncerApp.onCreate no longer blocks the main thread on this read. install() starts it on
+        // Dispatchers.IO; whatever needs the stored values suspends here instead.
+        store.edit { it[stringPreferencesKey("seeded")] = "from disk" }
+        PreferenceStore.install(store)
+
+        withTimeout(TEN_SECONDS_MS) { PreferenceStore.awaitHydrated() }
+
+        assertTrue(PreferenceStore.hydratedState.value)
+        assertEquals("from disk", BouncerPreferences.getString("seeded", "default"))
+    }
+
+    @Test
+    fun `hydration starts at install, before anything reads`() = runBlocking {
+        PreferenceStore.install(store)
+        // No read, no awaitHydrated: the state flow alone turns true once the background read lands.
+        withTimeout(TEN_SECONDS_MS) { PreferenceStore.hydratedState.first { it } }
+        assertTrue(PreferenceStore.hydratedState.value)
+    }
+
     private suspend fun <T> awaitStored(key: Preferences.Key<T>): T? {
         repeat(RETRIES) {
             store.data.first()[key]?.let { return it }
@@ -123,5 +146,6 @@ class BouncerPreferencesTest {
         // value lands, so a healthy run is no slower.
         const val RETRIES = 500
         const val POLL_MS = 20L
+        const val TEN_SECONDS_MS = 10_000L
     }
 }

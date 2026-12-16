@@ -5,11 +5,13 @@ import android.content.ComponentName
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.work.*
+import com.tanush.bouncer.services.cappedRetry
 import com.tanush.bouncer.utils.PreferencesHelper
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 /**
  * WorkManager-based Widget Updater
@@ -140,6 +142,8 @@ object WidgetUpdateWorker {
             AppWidgetManager.getInstance(context)
                 .getAppWidgetIds(ComponentName(context, LiveMatchWidgetProvider::class.java))
                 .isNotEmpty()
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         Sentry.captureException(e)
         true
@@ -200,15 +204,17 @@ class WidgetUpdateWorkManagerWorker(
 
             WidgetUpdateWorker.scheduleAdaptiveUpdate(context)
             Result.success()
+        } catch (e: CancellationException) {
+            // WorkManager stopping the run. Reporting it and answering retry() made a stop look like
+            // a failure; the stop itself decides whether WorkManager runs it again.
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
-            // Cap retries to prevent unbounded hammering on persistent Glance/OS failures.
-            // On final failure, re-arm the self-scheduling loop so widgets recover on next trigger.
-            return if (runAttemptCount < 3) {
-                Result.retry()
-            } else {
+            // Capped by the shared limit (it was a literal 3 here) so persistent Glance/OS failures
+            // are not hammered. On final failure, re-arm the self-scheduling loop so widgets recover
+            // on the next trigger.
+            return cappedRetry(runAttemptCount) {
                 WidgetUpdateWorker.scheduleAdaptiveUpdate(context)
-                Result.failure()
             }
         }
     }
@@ -219,6 +225,8 @@ class WidgetUpdateWorkManagerWorker(
             glanceManager.getGlanceIds(BouncerGlanceWidget::class.java).forEach { id ->
                 BouncerGlanceWidget().update(context, id)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
         }
@@ -230,6 +238,8 @@ class WidgetUpdateWorkManagerWorker(
             glanceManager.getGlanceIds(BouncerLockScreenWidget::class.java).forEach { id ->
                 BouncerLockScreenWidget().update(context, id)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
         }

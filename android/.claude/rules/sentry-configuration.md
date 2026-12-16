@@ -23,7 +23,7 @@ paths:
 - OKHTTP (network timing)
 - COMPOSE disabled: causes duplicate-class DEX errors with androidx.activity.compose.R (AGP 9 + activity-compose 1.12.x conflict)
 
-**Sentry version:** Auto-installed at 8.43.2 (kept current for Session Replay / Logs / Metrics features)
+**Sentry version:** auto-installed at the catalog's `sentry-android` version (`gradle/libs.versions.toml`), with `io.sentry:sentry-bom` aligning every io.sentry artifact. Bump it there, never as a string in the `sentry {}` block, which Dependabot cannot see.
 
 ## Runtime Initialization (BouncerApp.kt)
 
@@ -42,7 +42,6 @@ paths:
 
 **Metrics tracked:**
 - `app_start`: Count of app initializations
-- `app_init_components`: Gauge of initialized components
 
 ## Breadcrumb & Logging
 
