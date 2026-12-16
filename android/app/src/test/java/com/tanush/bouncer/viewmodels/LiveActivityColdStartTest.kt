@@ -52,7 +52,7 @@ class LiveActivityColdStartTest {
 
     @Test
     fun `the saved list is on screen before any request has answered`() = runBlocking {
-        val vm = LiveActivityViewModel(Repo { awaitCancellation() })
+        val vm = LiveActivityViewModel(Repo { awaitCancellation() }, readPublishedLive = { null })
         try {
             val shown = withTimeout(TIMEOUT_MS) { vm.currentMatches.first { it.isNotEmpty() } }
             assertEquals(listOf("a", "b"), shown.map { it.id })
@@ -66,6 +66,8 @@ class LiveActivityColdStartTest {
     fun `a fetch that fails keeps the saved list, on screen and in the cache`() = runBlocking {
         val vm = LiveActivityViewModel(
             Repo { throw MatchListUnavailableException("No internet connection", UnknownHostException()) },
+            // No server list either: the device is offline, so the fallback scrape is what fails.
+            readPublishedLive = { null },
         )
         try {
             val state = withTimeout(TIMEOUT_MS) { vm.loadingState.first { it is LoadingState.Error } }

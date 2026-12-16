@@ -89,13 +89,23 @@ sealed class LoadingState {
     data class Error(val message: String, val kind: FailureKind = FailureKind.Unknown) : LoadingState()
 }
 
+/**
+ * @param readPublishedLive the server's Live list. Home reads it instead of scraping Cricbuzz; the
+ *   scrape through [matchRepository] is the fallback when it is missing or stale (see
+ *   [LiveListLoader]). Upcoming and Recent are still scraped, once a minute at most.
+ */
 class LiveActivityViewModel(
     private val matchRepository: MatchRepository = CricBuzzMatchRepository(),
+    readPublishedLive: suspend () -> PublishedLiveList? = { readPublishedLiveList() },
+    nowMs: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
+
     companion object {
         private const val TAG = "LiveActivityViewModel"
         private const val MIN_MANUAL_REFRESH_INTERVAL_MS = 10_000L
-        private const val LIVE_POLL_INTERVAL_MS = 6_000L
+        // The server writes the Live list once a minute, so polling it faster re-reads the same
+        // file. This was 6 s when every poll scraped Cricbuzz's whole page on the phone.
+        private const val LIVE_POLL_INTERVAL_MS = 60_000L
         private const val SLOW_POLL_INTERVAL_MS = 60_000L
         private const val DEFAULT_POLL_INTERVAL_MS = 30_000L
         private const val MAX_BACKOFF_MULTIPLIER = 4
@@ -156,6 +166,14 @@ class LiveActivityViewModel(
     private var initialFetchJob: Job? = null
     private val consecutiveFailures = mutableMapOf<String, Int>()
 
+    private val liveListLoader = LiveListLoader(
+        readPublished = readPublishedLive,
+        scrape = {
+            matchRepository.fetchLiveMatches(CricBuzzUrls.urlForStatus(MatchCacheService.LIVE), MatchCacheService.LIVE)
+        },
+        nowMs = nowMs,
+    )
+
     init {
         startPolling(forceInitialFetch = true)
     }
@@ -174,9 +192,8 @@ class LiveActivityViewModel(
         })
     }
 
-    // Whether a list of live scores is on screen. Off it — a news article, a series, Settings, an
-    // open match — the Live list is still kept current, but once a minute rather than every 6 s:
-    // that was ten page downloads and parses a minute for a list nobody could see.
+    // Whether a list of live scores is on screen. Becoming visible fetches at once rather than
+    // waiting out the current tick; off screen the list is still kept current once a minute.
     private var liveListVisible = true
 
     fun setLiveListVisible(visible: Boolean) {
@@ -486,7 +503,14 @@ class LiveActivityViewModel(
         }
     }
 
-    private suspend fun fetchListFor(status: String): List<CricketMatch> {
+    /** Null when nothing newer than the list already held is available (see [LiveListLoader.load]). */
+    private suspend fun fetchListFor(status: String): List<CricketMatch>? {
+        if (status == MatchCacheService.LIVE) {
+            val holdsList = cachedMatches[status] != null
+            val live = liveListLoader.load(knownMatchesById(), holdsList)?.distinctBy { it.id } ?: return null
+            Sentry.metrics().gauge("live.matches.count", live.size.toDouble())
+            return live
+        }
         val fetched = matchRepository.fetchLiveMatches(CricBuzzUrls.urlForStatus(status), status).distinctBy { it.id }
         Sentry.metrics().gauge("live.matches.count", fetched.size.toDouble())
         if (status != MatchCacheService.UPCOMING || fetched.isNotEmpty()) return fetched
@@ -497,8 +521,19 @@ class LiveActivityViewModel(
         }
     }
 
+    /** Every match held for any status, by id, preferring a copy that names its ground. */
+    private fun knownMatchesById(): Map<String, CricketMatch> =
+        cachedMatches.values.flatten()
+            .groupBy { it.id }
+            .mapValues { (_, copies) -> copies.firstOrNull { it.venue.isNotBlank() } ?: copies.first() }
+
     private suspend fun updateMatches(status: String) {
-        val distinctMatches = fetchListFor(status)
+        val distinctMatches = fetchListFor(status) ?: run {
+            // The Live loader has nothing new: no server list, and the fallback scrape ran under a
+            // minute ago. What is held stays; with nothing held this is a failure like any other.
+            if (cachedMatches[status] != null) return
+            throw MatchListUnavailableException("No match list available yet for $status", null)
+        }
         Sentry.metrics().count("live.poll.success", 1.0)
 
         // Win probability is computed server-side by bouncer-match-sync and published as one

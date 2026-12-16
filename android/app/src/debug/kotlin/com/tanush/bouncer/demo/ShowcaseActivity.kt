@@ -59,7 +59,10 @@ internal class ShowcaseActivity : ComponentActivity() {
         val fakeRepo = FakeMatchRepository(elapsed)
         val fakeLive = FakeLiveDetailSource(elapsed)
 
-        val liveVm = ViewModelProvider(this, factoryFor { LiveActivityViewModel(fakeRepo) })[LiveActivityViewModel::class.java]
+        val liveVm = ViewModelProvider(this, factoryFor {
+                // No server list: the scripted matches reach Home through the scrape fallback.
+                LiveActivityViewModel(fakeRepo, readPublishedLive = { null })
+            })[LiveActivityViewModel::class.java]
 
         // Pre-seed the detail ViewModel under the same key MatchDetailViewV2 uses
         // (match.id), so its internal viewModel() lookup returns this fake-backed
