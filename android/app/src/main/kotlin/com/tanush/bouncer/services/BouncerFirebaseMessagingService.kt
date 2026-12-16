@@ -16,6 +16,7 @@ import com.tanush.bouncer.managers.NotificationInboxManager
 import com.tanush.bouncer.managers.NotificationItem
 import com.tanush.bouncer.ui.notifications.RichNotificationBuilder.CricketNotificationChannel
 import com.tanush.bouncer.ui.screens.NotificationPrefsManager
+import com.tanush.bouncer.utils.NotificationHelper
 import com.tanush.bouncer.utils.PreferencesHelper
 import com.tanush.bouncer.ui.widgets.WidgetSnapshotStore
 import com.tanush.bouncer.ui.widgets.WidgetUpdateWorker
@@ -142,7 +143,7 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
         // subscribed, but the preferences may have changed since, and the global switches and quiet
         // hours are never known server-side — so the decision is made here, every time.
         MatchSubscriptionManager.initialize(applicationContext)
-        val show = shouldShowMatchAlert(
+        val delivery = matchAlertDelivery(
             type = type,
             prefs = MatchSubscriptionManager.alertsFor(matchId),
             global = GlobalAlertSwitches(
@@ -156,7 +157,7 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
             // Nothing follows a result, so the topic is left whatever the user chose to see.
             MatchSubscriptionManager.setAlerts(matchId, MatchAlertPrefs.NONE)
         }
-        if (!show) {
+        if (delivery == AlertDelivery.DROP) {
             Log.d(TAG, "Alert not shown: type=$type matchId=$matchId")
             return
         }
@@ -173,6 +174,10 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
                 type = inboxType(type, data[KEY_EVENT]),
             )
         )
+        if (delivery == AlertDelivery.INBOX_ONLY) {
+            Log.d(TAG, "Quiet hours: alert kept in the inbox only, type=$type matchId=$matchId")
+            return
+        }
 
         showNotification(
             tag = notificationTag(matchId),
@@ -225,7 +230,7 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
         // Tap → open match in BouncerActivity
         val contentIntent = Intent(this, BouncerActivity::class.java).apply {
             data = android.net.Uri.parse("app://bouncer/match/$matchId")
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = NotificationHelper.TAP_FLAGS
         }
         val contentPendingIntent = PendingIntent.getActivity(
             this, requestBase, contentIntent, pendingIntentFlags

@@ -31,10 +31,23 @@ object PrefsRegistry {
     object MatchSubscriptions {
         const val SUBSCRIBED_IDS = "subscribed_match_ids"
         const val ALERT_PREFS = "match_alert_prefs"
+
+        // Matches followed because a favourite team plays in them, and the alerts that set, so
+        // removing the team can undo exactly those and nothing the user chose in the bell sheet.
+        const val TEAM_FOLLOWS = "team_follows"
+
+        // Matches whose alerts the user has set themselves; following a team never overrides them.
+        const val USER_OWNED_ALERTS = "user_owned_alerts"
     }
 
     object Reminders {
+        // Written by the reminder sheet before it scheduled anything for a match with no start
+        // time, and never read. Only removed now; see PENDING_PREFIX.
         const val REMINDER_PREFIX = "reminder_"
+
+        // A reminder for a match whose start time is not confirmed yet: minutes before the start.
+        // Scheduled and removed once a match list gives that match a start time.
+        const val PENDING_PREFIX = "pending_reminder_"
     }
 
     object Highlights {

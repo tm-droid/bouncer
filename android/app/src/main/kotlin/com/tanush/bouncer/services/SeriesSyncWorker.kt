@@ -7,6 +7,7 @@ import com.tanush.bouncer.data.CacheConfig
 import com.tanush.bouncer.data.local.BouncerDatabase
 import com.tanush.bouncer.data.local.entities.SeriesCacheEntity
 import com.tanush.bouncer.data.remote.AppwriteClient
+import com.tanush.bouncer.managers.FixtureFollowUps
 import com.tanush.bouncer.network.SeriesScraper
 import com.tanush.bouncer.utils.WorkerLogger
 import io.sentry.Sentry
@@ -28,6 +29,7 @@ class SeriesSyncWorker(
 
     override suspend fun doWork(): Result {
         sentryBreadcrumb("series_sync", "SeriesSyncWorker started (attempt $runAttemptCount)")
+        followFavouriteFixtures()
 
         return try {
             val db = BouncerDatabase.getInstance(context)
@@ -77,6 +79,21 @@ class SeriesSyncWorker(
             Log.e(TAG, "Unexpected error in SeriesSyncWorker", e)
             Sentry.captureException(e)
             Result.failure()
+        }
+    }
+
+    /**
+     * The daily background pass of [FixtureFollowUps]: a favourite team's fixture is followed for
+     * alerts before it starts even when the app is not opened. Independent of the series sync, so
+     * neither one's failure costs the other.
+     */
+    private suspend fun followFavouriteFixtures() {
+        try {
+            FixtureFollowUps.refreshFromStorage(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Sentry.captureException(e)
         }
     }
 

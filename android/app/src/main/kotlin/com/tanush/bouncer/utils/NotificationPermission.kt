@@ -24,6 +24,13 @@ import androidx.core.content.ContextCompat
  */
 object NotificationPermission {
 
+    /** Set once the app has shown the system's permission dialog itself; never cleared. */
+    private const val KEY_REQUESTED = "notification_permission_requested"
+
+    fun wasRequested(context: Context): Boolean = PreferencesHelper.getBoolean(context, KEY_REQUESTED, false)
+
+    fun markRequested(context: Context) = PreferencesHelper.setBoolean(context, KEY_REQUESTED, true)
+
     /** True when notifications may be posted. Always true below API 33, where there is no runtime grant. */
     fun isGranted(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
@@ -50,4 +57,34 @@ object NotificationPermission {
         NotificationManagerCompat.from(context).notify(tag, id, notification)
         return true
     }
+}
+
+/** What turning notifications on does from here. */
+enum class NotificationAsk {
+    /** Show the system dialog: it has not been asked for, or was dismissed without an answer. */
+    REQUEST,
+
+    /** Say why first, then show the system dialog: the user has said no once. */
+    RATIONALE,
+
+    /** Only the app's notification settings can change it: below API 33, a second no, or the app switch off. */
+    OPEN_SETTINGS,
+}
+
+/**
+ * The next step when the user asks for notifications. [showRationale] is the platform's
+ * `shouldShowRequestPermissionRationale`, true after exactly one refusal; after a second the system
+ * stops showing the dialog at all, which [requestedBefore] (persisted, unlike the per-screen flag it
+ * replaced) tells apart from never having asked.
+ */
+fun nextNotificationAsk(
+    runtimePermission: Boolean,
+    granted: Boolean,
+    requestedBefore: Boolean,
+    showRationale: Boolean,
+): NotificationAsk = when {
+    !runtimePermission || granted -> NotificationAsk.OPEN_SETTINGS
+    showRationale -> NotificationAsk.RATIONALE
+    !requestedBefore -> NotificationAsk.REQUEST
+    else -> NotificationAsk.OPEN_SETTINGS
 }

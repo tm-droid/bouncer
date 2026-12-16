@@ -15,6 +15,14 @@ import io.sentry.SentryLevel
 import androidx.core.net.toUri
 
 object NotificationHelper {
+    /**
+     * How every notification tap opens the app. With `BouncerActivity` single-top, an app already
+     * open receives the tap in `onNewIntent` and keeps its back stack and tab; CLEAR_TOP without
+     * SINGLE_TOP finished the running activity and started a fresh one, and a tap with no flags
+     * (the Live Update) could stack a second copy of the app on the first.
+     */
+    const val TAP_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+
     private const val CHANNEL_ID = "live_match_events"
     private const val CHANNEL_NAME = "Live Match Events"
 
@@ -56,14 +64,11 @@ object NotificationHelper {
             
             createNotificationChannel(context)
 
-            // A reminder for a match opens that match, the same link a match alert carries.
+            // A reminder for a match opens that match, the same link a match alert carries. One
+            // without a match only brings the app forward; it used to CLEAR_TASK, wiping the reader's place.
             val intent = Intent(context, BouncerActivity::class.java).apply {
-                if (matchId != null) {
-                    data = "app://bouncer/match/$matchId".toUri()
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                } else {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
+                if (matchId != null) data = "app://bouncer/match/$matchId".toUri()
+                flags = TAP_FLAGS
             }
             val pendingIntent = PendingIntent.getActivity(
                 context,

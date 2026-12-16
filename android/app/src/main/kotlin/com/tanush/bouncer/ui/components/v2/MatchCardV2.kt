@@ -69,7 +69,6 @@ fun MatchCardV2(
     isFollowing: Boolean = false,
     /** Shows the bell. Its tap opens [MatchFollowSheet]. */
     followable: Boolean = false,
-    onSetReminder: () -> Unit = {},
     isFavouriteTeam: Boolean = false,
     /** Home rows only: the crests morph into the match header's when this match opens. */
     shareCrests: Boolean = false,
@@ -132,12 +131,16 @@ fun MatchCardV2(
         showFollowSheet = showFollowSheet,
         onDismissContextMenu = { showContextMenu = false },
         onDismissFollowSheet = { showFollowSheet = false },
-        onSetReminder = onSetReminder,
         isFollowing = isFollowing,
         openFollow = openFollow,
     )
 }
 
+/**
+ * The row's sheets. "Set reminder" used to call an `onSetReminder` parameter that no caller passed,
+ * so on every list in the app it closed the menu and did nothing. The row owns the reminder sheet
+ * now, the same one the match screen opens, and offers it only before the match starts.
+ */
 @Composable
 private fun MatchCardSheets(
     match: CricketMatch,
@@ -145,21 +148,30 @@ private fun MatchCardSheets(
     showFollowSheet: Boolean,
     onDismissContextMenu: () -> Unit,
     onDismissFollowSheet: () -> Unit,
-    onSetReminder: () -> Unit,
     isFollowing: Boolean,
     openFollow: (() -> Unit)?,
 ) {
+    var showReminderSheet by remember { mutableStateOf(false) }
     if (showContextMenu) {
         MatchContextMenuSheet(
             match = match,
             onDismiss = onDismissContextMenu,
-            onSetReminder = onSetReminder,
+            // Only before the start; one with no confirmed time yet keeps the reminder until it has one.
+            onSetReminder = { showReminderSheet = true }.takeIf { match.isUpcoming },
             isSubscribed = isFollowing,
             onSubscribeToggle = openFollow,
         )
     }
     if (showFollowSheet) {
         MatchFollowSheet(matchId = match.id, matchTitle = match.matchTitle, onDismiss = onDismissFollowSheet)
+    }
+    if (showReminderSheet) {
+        ReminderBottomSheet(
+            matchId = match.id,
+            matchTitle = match.matchTitle,
+            matchStartTime = match.startDateMs ?: 0L,
+            onDismiss = { showReminderSheet = false },
+        )
     }
 }
 

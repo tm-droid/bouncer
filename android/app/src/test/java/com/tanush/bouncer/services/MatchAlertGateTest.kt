@@ -1,6 +1,7 @@
 package com.tanush.bouncer.services
 
 import com.tanush.bouncer.managers.MatchAlertPrefs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,5 +75,24 @@ class MatchAlertGateTest {
         assertTrue(isAlertStale(MatchAlertType.MATCH_END, now - 7 * 60 * 60_000, now))
         // FCM reports 0 when it has no send time. Unknown is not old.
         assertFalse(isAlertStale(MatchAlertType.WICKET, 0, now))
+    }
+
+    @Test
+    fun `quiet hours keep an alert in the inbox instead of dropping it`() {
+        assertEquals(AlertDelivery.INBOX_ONLY, matchAlertDelivery(MatchAlertType.MATCH_END, all, on, quietHours = true))
+        assertEquals(AlertDelivery.NOTIFY, matchAlertDelivery(MatchAlertType.MATCH_END, all, on, quietHours = false))
+        // Quiet hours never let through what the match or the switches would not.
+        assertEquals(AlertDelivery.DROP, matchAlertDelivery(MatchAlertType.WICKET, MatchAlertPrefs.NONE, on, quietHours = true))
+        assertEquals(AlertDelivery.DROP, matchAlertDelivery(MatchAlertType.WICKET, all, on.copy(wickets = false), quietHours = true))
+    }
+
+    @Test
+    fun `the global switches allow by default, so a match's own bell decides`() {
+        // Settings reads its defaults from GlobalAlertSwitches; a fresh install must not veto the
+        // fours and sixes a user turns on for one match.
+        assertTrue(GlobalAlertSwitches().matchAlerts)
+        assertTrue(GlobalAlertSwitches().wickets)
+        assertTrue(GlobalAlertSwitches().boundaries)
+        assertTrue(shouldShowMatchAlert(MatchAlertType.BOUNDARY, MatchAlertPrefs(boundaries = true), GlobalAlertSwitches(), false))
     }
 }
