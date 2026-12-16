@@ -26,6 +26,7 @@ import com.tanush.bouncer.models.ScrapedBatsman
 import com.tanush.bouncer.models.ScrapedBowler
 import com.tanush.bouncer.models.BatsmanStats
 import com.tanush.bouncer.ui.components.v2.AnimatedScoreText
+import com.tanush.bouncer.ui.components.v2.spokenBowlingFigures
 import com.tanush.bouncer.network.CricBuzzUrls
 import com.tanush.bouncer.ui.components.premium.playerLink
 import com.tanush.bouncer.ui.components.v2.BouncerCard
@@ -179,6 +180,7 @@ internal fun BowlerStatCard(name: String, figures: String, econ: String?, profil
                         style = typography.scoreMedium,
                         color = colors.onSurface,
                         fontWeight = FontWeight.Bold,
+                        spokenText = spokenBowlingFigures(figures),
                     )
                 }
                 if (econ != null) {

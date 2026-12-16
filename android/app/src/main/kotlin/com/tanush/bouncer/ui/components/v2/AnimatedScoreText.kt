@@ -16,10 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +41,10 @@ fun scoreRollSplit(old: String, new: String): ScoreRollSplit {
  * at most 200 ms, no counting). With the system animator scale at 0 it snaps.
  *
  * Set [describedByParent] when an enclosing [scoreSemantics] container speaks the full sentence;
- * the digits then add no semantics of their own, so TalkBack reads the score once.
+ * the digits then add no semantics of their own, so TalkBack reads the score once. Otherwise
+ * [spokenText] (or the text itself) is read when focused. This is never a live region: the screen
+ * keeps a single one, set through [scoreSemantics], so a ball does not trigger several announcements
+ * of numbers with no context.
  */
 @Composable
 fun AnimatedScoreText(
@@ -53,6 +54,7 @@ fun AnimatedScoreText(
     modifier: Modifier = Modifier,
     fontWeight: FontWeight? = null,
     describedByParent: Boolean = false,
+    spokenText: String? = null,
 ) {
     // The split is fixed per text so an unrelated recomposition cannot turn the prefix into the
     // whole string and re-roll nothing.
@@ -61,10 +63,7 @@ fun AnimatedScoreText(
     val semanticsModifier = if (describedByParent) {
         Modifier.clearAndSetSemantics { }
     } else {
-        Modifier.semantics {
-            liveRegion = LiveRegionMode.Polite
-            contentDescription = text
-        }
+        Modifier.semantics { contentDescription = spokenText ?: text }
     }
 
     val prefixLength = split.stablePrefix.length

@@ -1,5 +1,6 @@
 package com.tanush.bouncer.ui.screens.matchdetail.v2
 
+import com.tanush.bouncer.R
 import com.tanush.bouncer.analysis.CricketConstants
 import com.tanush.bouncer.analysis.MatchProjections
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -175,6 +177,7 @@ internal fun BatsmanCreaseRow(bat: ScrapedBatsman) {
                     style = typography.scoreMedium,
                     color = colors.onSurface,
                     fontWeight = FontWeight.Bold,
+                    spokenText = stringResource(R.string.a11y_batter_runs_balls, bat.runs, bat.balls),
                 )
             }
             Spacer(Modifier.height(spacing.xs))

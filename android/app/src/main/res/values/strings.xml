@@ -38,7 +38,7 @@
     <string name="home_empty_filtered_title">No %1$s matches here</string>
     <string name="home_empty_filtered_subtitle">This list is filtered</string>
     <string name="home_show_all">Show all</string>
-    <string name="commentary_line_actions">Copy or share</string>
+    <string name="commentary_line_actions">Line options</string>
     <string name="match_card_more_actions">More actions</string>
     <string name="home_filter_competition">Competition</string>
     <string name="home_filter_teams">Teams</string>
@@ -298,7 +298,7 @@
     <string name="common_cancel">Cancel</string>
     <string name="common_current_over">Current Over</string>
     <string name="common_favorite_teams">Favorite Teams</string>
-    <string name="common_head_to_head">HEAD TO HEAD</string>
+    <string name="common_head_to_head">Head to head</string>
     <string name="common_no_live_matches">No live matches</string>
     <string name="common_no_scorecard_available">No scorecard available</string>
     <string name="scorecard_wagon_covers">%1$s off %2$s</string>
@@ -319,7 +319,6 @@
     <string name="common_undo">Undo</string>
     <string name="common_wickets">Wickets</string>
     <string name="common_win_probability">Win probability</string>
-    <string name="drs_review_in_progress">REVIEW IN PROGRESS</string>
     <string name="share_key_performer">KEY PERFORMER</string>
     <string name="share_match_momentum_stream">MATCH MOMENTUM STREAM</string>
     <string name="favorites_add">Add</string>
@@ -340,10 +339,6 @@
     <string name="historical_by_format">BY FORMAT</string>
     <string name="historical_historical_statistics">Historical Statistics</string>
     <string name="historical_recent_meetings">RECENT MEETINGS</string>
-    <string name="moments_impact">IMPACT</string>
-    <string name="moments_title">Key Moments</string>
-    <string name="moments_like">Like</string>
-    <string name="moments_moment_of_the_match">MOMENT OF THE MATCH</string>
     <string name="moments_overs">overs</string>
     <string name="live_current_score">Current Score</string>
     <string name="live_required_rr">Required RR</string>
@@ -352,7 +347,7 @@
     <string name="match_copy_match_id">Copy Match ID</string>
     <string name="match_following">Following</string>
     <string name="match_key_factors">Key factors</string>
-    <string name="match_momentum_summary">MOMENTUM SUMMARY</string>
+    <string name="match_momentum_summary">Momentum summary</string>
     <string name="prediction_factor_teams">Team strength and form</string>
     <string name="prediction_factor_ground">Ground</string>
     <string name="prediction_factor_elevens">Playing elevens</string>
@@ -661,4 +656,60 @@
     <string name="about_share_message">Follow live cricket scores with Bouncer: %1$s</string>
     <string name="series_stats_sort_by">Sort by %1$s</string>
     <string name="search_suggestion_click_label">Search for %1$s</string>
+
+    <!-- Workstream E: match detail cards and AI commentary -->
+    <!-- DRS review card: only facts the review record carries. -->
+    <string name="drs_latest_review">Latest review</string>
+    <string name="drs_reviewed_by">Reviewed by</string>
+    <string name="drs_team_batting">%1$s (batting)</string>
+    <string name="drs_team_bowling">%1$s (bowling)</string>
+    <string name="drs_over">Over</string>
+    <string name="drs_decision_challenged">Decision challenged</string>
+    <string name="drs_umpire">Umpire</string>
+    <string name="drs_outcome">Outcome</string>
+    <string name="drs_outcome_upheld">Upheld</string>
+    <string name="drs_outcome_struck_down">Struck down</string>
+    <!-- Key moments: the forecast after each moment and its move in percentage points. -->
+    <string name="key_moment_probability">%1$s %2$d%% to win</string>
+    <plurals name="key_moment_probability_swing">
+        <item quantity="one">%1$s %2$d%% to win, %3$+d point</item>
+        <item quantity="other">%1$s %2$d%% to win, %3$+d points</item>
+    </plurals>
+    <string name="key_moments_show_all">Show all %1$d</string>
+    <string name="key_moments_show_fewer">Show fewer</string>
+    <string name="match_phases_title">Match phases</string>
+    <string name="match_phase_overs">Overs %1$s</string>
+    <string name="match_phases_leader">%1$s won more phases</string>
+    <!-- Graphs tab cards. -->
+    <string name="graph_projected_score">Projected: %1$d</string>
+    <string name="graph_of_overs">of %1$d</string>
+    <string name="graph_required_from">%1$d from %2$d overs</string>
+    <string name="run_rate_comparison_title">Run rate comparison</string>
+    <string name="run_rate_required_legend">Required (%1$s)</string>
+    <string name="run_rate_axis_overs">Overs</string>
+    <!-- Info tab head-to-head cards. -->
+    <string name="h2h_last_five">Last 5 matches</string>
+    <string name="h2h_highest_score">Highest score</string>
+    <string name="h2h_lowest_score">Lowest score</string>
+    <string name="h2h_wins_rate">wins (%1$d%%)</string>
+    <!-- NR is the scorecard abbreviation for no result. -->
+    <string name="h2h_no_result_short">NR %1$d</string>
+    <plurals name="h2h_team_wins">
+        <item quantity="one">%1$d win</item>
+        <item quantity="other">%1$d wins</item>
+    </plurals>
+    <plurals name="h2h_match_count">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
+    <!-- TalkBack: what a batter's "45 (32)" and a bowler's "4-0-30-2" mean, read when focused. -->
+    <string name="a11y_batter_runs_balls">%1$s runs off %2$s balls</string>
+    <string name="a11y_bowling_figures">%1$s for %2$s, overs %3$s, maidens %4$s</string>
+    <!-- AI commentary disclosure and the long-press report. -->
+    <string name="commentary_ai_badge">AI</string>
+    <string name="commentary_ai_disclosure">AI-written commentary. It can get details wrong; long-press a line to report it.</string>
+    <string name="commentary_action_report">Report this line</string>
+    <string name="commentary_report_sent">Thanks, the line was reported</string>
+    <string name="commentary_report_not_sent">Couldn\'t send the report: Share diagnostics is off in Settings</string>
+    <!-- End Workstream E -->
 </resources>

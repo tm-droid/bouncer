@@ -69,5 +69,6 @@ internal fun CommentaryLineMenu(expanded: Boolean, shareText: String, onDismiss:
                 onDismiss()
             },
         )
+        ReportLineMenuItem(line = shareText, onDismiss = onDismiss)
     }
 }

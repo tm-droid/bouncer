@@ -15,18 +15,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.theme.*
 import kotlin.math.*
@@ -83,8 +83,7 @@ fun HistoricalStatsCard(
     data: HeadToHeadHistory,
     modifier: Modifier = Modifier
 ) {
-    val colors = BouncerDesignSystem.colors
-    val hierarchy = BouncerDesignSystem.hierarchy
+    val colors = BouncerThemeV2.colors
     // Ambient shimmer removed: it drove nothing that reported a state change.
     
     val team1WinRate = if (data.totalMatches > 0) 
@@ -93,15 +92,10 @@ fun HistoricalStatsCard(
         (data.team2Wins.toFloat() / data.totalMatches * 100) else 0f
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 0.dp,
-                shape = BouncerThemeV2.shapes.medium,
-                spotColor = Color.Transparent
-            ),
+        modifier = modifier.fillMaxWidth(),
         shape = BouncerThemeV2.shapes.medium,
-        color = BouncerThemeV2.colors.highlight.copy(alpha = 0.05f)
+        color = BouncerThemeV2.colors.surface,
+        border = BorderStroke(1.dp, BouncerThemeV2.colors.divider)
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -113,14 +107,13 @@ fun HistoricalStatsCard(
             ) {
                 Text(
                     text = stringResource(R.string.common_head_to_head),
-                    fontSize = 11.sp,
+                    style = BouncerThemeV2.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.sp,
                     color = BouncerThemeV2.colors.onSurface
                 )
                 Text(
                     text = stringResource(R.string.historical_historical_statistics),
-                    fontSize = 12.sp,
+                    style = BouncerThemeV2.typography.bodySmall,
                     color = colors.textSecondary
                 )
             }
@@ -143,14 +136,14 @@ fun HistoricalStatsCard(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "vs",
-                        fontSize = 16.sp,
+                        text = stringResource(R.string.hero_vs),
+                        style = BouncerThemeV2.typography.titleMedium,
                         fontWeight = FontWeight.Light,
                         color = colors.textSecondary
                     )
                     Text(
-                        text = "${data.totalMatches} matches",
-                        fontSize = 12.sp,
+                        text = pluralStringResource(R.plurals.h2h_match_count, data.totalMatches, data.totalMatches),
+                        style = BouncerThemeV2.typography.bodySmall,
                         color = colors.textSecondary
                     )
                 }
@@ -213,8 +206,7 @@ private fun TeamHistoryInfo(
     isLeading: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val hierarchy = BouncerDesignSystem.hierarchy
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -245,9 +237,9 @@ private fun TeamHistoryInfo(
         
         Text(
             text = name.take(15),
-            fontSize = 12.sp,
+            style = BouncerThemeV2.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
-            color = colors.textPrimary,
+            color = colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -257,13 +249,13 @@ private fun TeamHistoryInfo(
         ) {
             Text(
                 text = "$wins",
-                fontSize = 24.sp,
+                style = BouncerThemeV2.typography.scoreMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (isLeading) BouncerThemeV2.colors.onSurface else colors.textPrimary
+                color = colors.onSurface
             )
             Text(
-                text = "wins (${winRate.toInt()}%)",
-                fontSize = 12.sp,
+                text = stringResource(R.string.h2h_wins_rate, winRate.toInt()),
+                style = BouncerThemeV2.typography.bodySmall,
                 color = colors.textSecondary
             )
         }
@@ -280,8 +272,7 @@ private fun WinRatioBar(
     team2Name: String,
     modifier: Modifier = Modifier
 ) {
-    val hierarchy = BouncerDesignSystem.hierarchy
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     val team1Ratio = if (totalMatches > 0) team1Wins.toFloat() / totalMatches else 0f
     val team2Ratio = if (totalMatches > 0) team2Wins.toFloat() / totalMatches else 0f
     val noResultRatio = if (totalMatches > 0) noResults.toFloat() / totalMatches else 0f
@@ -306,7 +297,7 @@ private fun WinRatioBar(
                 .fillMaxWidth()
                 .height(16.dp)
                 .clip(BouncerThemeV2.shapes.small)
-                .background(colors.glassBorder.copy(alpha = 0.2f))
+                .background(colors.divider)
         ) {
             // Team 1 section
             if (animatedTeam1 > 0) {
@@ -328,7 +319,7 @@ private fun WinRatioBar(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(noResultRatio / (1 - animatedTeam1))
-                        .background(colors.glassBorder.copy(alpha = 0.4f))
+                        .background(colors.divider)
                 )
             }
             
@@ -341,20 +332,20 @@ private fun WinRatioBar(
         ) {
             Text(
                 text = "${TeamAcronymManager.getAcronym(team1Name)} $team1Wins",
-                fontSize = 12.sp,
+                style = BouncerThemeV2.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 color = BouncerThemeV2.colors.onSurface
             )
             if (noResults > 0) {
                 Text(
-                    text = "NR $noResults",
-                    fontSize = 12.sp,
+                    text = stringResource(R.string.h2h_no_result_short, noResults),
+                    style = BouncerThemeV2.typography.bodySmall,
                     color = colors.textSecondary
                 )
             }
             Text(
                 text = "$team2Wins ${TeamAcronymManager.getAcronym(team2Name)}",
-                fontSize = 12.sp,
+                style = BouncerThemeV2.typography.bodySmall,
                 fontWeight = FontWeight.Medium,
                 color = BouncerThemeV2.colors.onSurface
             )
@@ -369,16 +360,15 @@ private fun RecentFormSection(
     team2Name: String,
     modifier: Modifier = Modifier
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = stringResource(R.string.historical_recent_meetings),
-            fontSize = 12.sp,
+            style = BouncerThemeV2.typography.bodySmall,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.sp,
             color = colors.textSecondary
         )
         
@@ -406,17 +396,16 @@ private fun RecentMatchChip(
     team2Name: String,
     modifier: Modifier = Modifier
 ) {
-    val hierarchy = BouncerDesignSystem.hierarchy
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     val isTeam1Win = match.winner?.contains(team1Name, ignoreCase = true) == true
     val isTeam2Win = match.winner?.contains(team2Name, ignoreCase = true) == true
     val isNoResult = match.winner == null
     
     val chipColor = when {
-        isNoResult -> colors.glassBorder
+        isNoResult -> colors.divider
         isTeam1Win -> BouncerThemeV2.colors.onSurface
         isTeam2Win -> BouncerThemeV2.colors.onSurface
-        else -> colors.glassBorder
+        else -> colors.divider
     }
     
     Surface(
@@ -437,7 +426,7 @@ private fun RecentMatchChip(
         ) {
             Text(
                 text = match.date,
-                fontSize = 11.sp,
+                style = BouncerThemeV2.typography.labelMedium,
                 color = colors.textSecondary
             )
             
@@ -447,7 +436,7 @@ private fun RecentMatchChip(
                     isTeam1Win -> TeamAcronymManager.getAcronym(team1Name)
                     else -> TeamAcronymManager.getAcronym(team2Name)
                 },
-                fontSize = 14.sp,
+                style = BouncerThemeV2.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = chipColor
             )
@@ -455,7 +444,7 @@ private fun RecentMatchChip(
             if (match.margin != null && !isNoResult) {
                 Text(
                     text = match.margin,
-                    fontSize = 11.sp,
+                    style = BouncerThemeV2.typography.labelMedium,
                     color = colors.textSecondary,
                     maxLines = 1
                 )
@@ -463,7 +452,7 @@ private fun RecentMatchChip(
             
             Text(
                 text = match.format,
-                fontSize = 11.sp,
+                style = BouncerThemeV2.typography.labelMedium,
                 color = colors.textSecondary.copy(alpha = 0.7f)
             )
         }
@@ -477,16 +466,15 @@ private fun FormatBreakdownSection(
     team2Name: String,
     modifier: Modifier = Modifier
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = stringResource(R.string.historical_by_format),
-            fontSize = 12.sp,
+            style = BouncerThemeV2.typography.bodySmall,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.sp,
             color = colors.textSecondary
         )
         
@@ -513,14 +501,13 @@ private fun FormatStatItem(
     team2Name: String,
     modifier: Modifier = Modifier
 ) {
-    val hierarchy = BouncerDesignSystem.hierarchy
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     val team1Leading = stats.team1Wins > stats.team2Wins
     
     Surface(
         modifier = modifier,
         shape = BouncerThemeV2.shapes.medium,
-        color = colors.glassBorder.copy(alpha = 0.1f)
+        color = colors.divider
     ) {
         Column(
             modifier = Modifier
@@ -531,9 +518,9 @@ private fun FormatStatItem(
         ) {
             Text(
                 text = stats.format,
-                fontSize = 11.sp,
+                style = BouncerThemeV2.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = colors.textPrimary
+                color = colors.onSurface
             )
             
             Row(
@@ -542,18 +529,18 @@ private fun FormatStatItem(
             ) {
                 Text(
                     text = "${stats.team1Wins}",
-                    fontSize = 14.sp,
+                    style = BouncerThemeV2.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (team1Leading) BouncerThemeV2.colors.onSurface else colors.textSecondary
                 )
                 Text(
                     text = "-",
-                    fontSize = 12.sp,
+                    style = BouncerThemeV2.typography.bodySmall,
                     color = colors.textSecondary
                 )
                 Text(
                     text = "${stats.team2Wins}",
-                    fontSize = 14.sp,
+                    style = BouncerThemeV2.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (!team1Leading && stats.team2Wins > stats.team1Wins) {
                         BouncerThemeV2.colors.onSurface
@@ -565,7 +552,7 @@ private fun FormatStatItem(
             
             Text(
                 text = "${stats.totalMatches} matches",
-                fontSize = 11.sp,
+                style = BouncerThemeV2.typography.labelMedium,
                 color = colors.textSecondary
             )
         }
@@ -579,8 +566,7 @@ private fun VenueHistorySection(
     team2Name: String,
     modifier: Modifier = Modifier
 ) {
-    val hierarchy = BouncerDesignSystem.hierarchy
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = BouncerThemeV2.shapes.medium,
@@ -601,16 +587,15 @@ private fun VenueHistorySection(
             Column {
                 Text(
                     text = stringResource(R.string.historical_at_this_venue),
-                    fontSize = 11.sp,
+                    style = BouncerThemeV2.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.sp,
                     color = colors.textSecondary
                 )
                 Text(
                     text = venueStats.venueName,
-                    fontSize = 12.sp,
+                    style = BouncerThemeV2.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary,
+                    color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -623,33 +608,33 @@ private fun VenueHistorySection(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "${venueStats.team1Wins}",
-                        fontSize = 16.sp,
+                        style = BouncerThemeV2.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = BouncerThemeV2.colors.onSurface
                     )
                     Text(
                         text = TeamAcronymManager.getAcronym(team1Name),
-                        fontSize = 11.sp,
+                        style = BouncerThemeV2.typography.labelMedium,
                         color = colors.textSecondary
                     )
                 }
                 
                 Text(
                     text = "-",
-                    fontSize = 14.sp,
+                    style = BouncerThemeV2.typography.bodyMedium,
                     color = colors.textSecondary
                 )
                 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "${venueStats.team2Wins}",
-                        fontSize = 16.sp,
+                        style = BouncerThemeV2.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = BouncerThemeV2.colors.onSurface
                     )
                     Text(
                         text = TeamAcronymManager.getAcronym(team2Name),
-                        fontSize = 11.sp,
+                        style = BouncerThemeV2.typography.labelMedium,
                         color = colors.textSecondary
                     )
                 }

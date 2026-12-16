@@ -151,7 +151,7 @@ private fun DrawScope.drawProbability(
     val first = points.first().over
     val span = (points.last().over - first).coerceAtLeast(0.1f)
     fun x(over: Float) = ((over - first) / span) * size.width * progress
-    fun y(probability: Float) = size.height - (probability.coerceIn(0f, 100f) / 100f) * size.height
+    fun y(probability: Float) = probabilityY(probability, size.height)
 
     val line = Path()
     points.forEachIndexed { index, p ->
@@ -172,6 +172,12 @@ private fun DrawScope.drawProbability(
         drawCircle(color = lineColor, radius = 4.dp.toPx(), center = Offset(x(p.over), y(p.team1Probability)))
     }
 }
+
+/**
+ * Where a reading sits on the chart. The history holds probabilities from 0 to 1; this clamped them
+ * to 0..100 and divided by 100, so every line was drawn in the bottom one per cent of the chart.
+ */
+internal fun probabilityY(probability: Float, height: Float): Float = height - probability.coerceIn(0f, 1f) * height
 
 @Composable
 private fun KeyMomentsList(keyEvents: List<WinProbabilityPoint>) {
