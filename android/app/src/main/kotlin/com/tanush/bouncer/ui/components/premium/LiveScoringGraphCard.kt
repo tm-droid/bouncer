@@ -30,12 +30,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.analysis.CricketConstants
 import com.tanush.bouncer.analysis.MatchProjections
 import com.tanush.bouncer.ui.theme.*
-import com.tanush.bouncer.ui.theme.BouncerDesignSystem
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import java.util.Locale
 
@@ -75,10 +73,12 @@ fun LiveScoringGraphCard(
         )
     }
 
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     val statusInfoC = scoringData.team1Color
     val goldDarkC = scoringData.team2Color
-    val statusSuccessC = colors.statusSuccess
+    // A projection is not a result, so it is not drawn in the result green.
+    val projectionC = colors.textSecondary
+    val pointCoreC = colors.surface
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -294,7 +294,7 @@ fun LiveScoringGraphCard(
                                 center = Offset(lastX, lastY),
                             )
                             drawCircle(
-                                color = Color.White,
+                                color = pointCoreC,
                                 radius = 3.dp.toPx(),
                                 center = Offset(lastX, lastY),
                             )
@@ -306,7 +306,7 @@ fun LiveScoringGraphCard(
                         val projectedY = height - (height * scoringData.projectedScore / maxScore)
 
                         drawLine(
-                            color = statusSuccessC.copy(alpha = 0.5f),
+                            color = projectionC.copy(alpha = 0.6f),
                             start = Offset(0f, projectedY),
                             end = Offset(width, projectedY),
                             strokeWidth = 1.dp.toPx(),
@@ -321,14 +321,14 @@ fun LiveScoringGraphCard(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .clip(RoundedCornerShape(6.dp))
-                            .background(colors.statusSuccess.copy(alpha = 0.2f))
+                            .background(colors.surface)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            text = "Projected: ${scoringData.projectedScore}",
-                            color = colors.statusSuccess,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = stringResource(R.string.graph_projected_score, scoringData.projectedScore),
+                            style = BouncerThemeV2.typography.labelMedium,
+                            color = colors.onSurface,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -344,8 +344,8 @@ fun LiveScoringGraphCard(
                 listOf("0", "6", "10", "15", "20").forEach { over ->
                     Text(
                         text = over,
+                        style = BouncerThemeV2.typography.numericSmall,
                         color = BouncerThemeV2.colors.textSecondary,
-                        fontSize = 10.sp,
                     )
                 }
             }
@@ -360,7 +360,7 @@ fun LiveScoringGraphCard(
                 ScoringStatItem(
                     label = stringResource(R.string.common_current_over),
                     value = "${scoringData.currentOver}",
-                    subtext = "of ${scoringData.totalOvers}",
+                    subtext = stringResource(R.string.graph_of_overs, scoringData.totalOvers),
                 )
 
                 ScoringStatItem(
@@ -381,7 +381,7 @@ fun LiveScoringGraphCard(
                     ScoringStatItem(
                         label = stringResource(R.string.live_required_rr),
                         value = String.format(Locale.US, "%.2f", rrr),
-                        subtext = "$required from $oversRemaining",
+                        subtext = stringResource(R.string.graph_required_from, required, oversRemaining),
                     )
                 }
             }
@@ -395,7 +395,7 @@ private fun LegendItem(
     label: String,
     score: Int?,
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
@@ -408,8 +408,8 @@ private fun LegendItem(
 
         Text(
             text = label,
-            color = colors.textPrimary,
-            fontSize = 12.sp,
+            style = BouncerThemeV2.typography.labelLarge,
+            color = colors.onSurface,
             fontWeight = FontWeight.Medium,
         )
 
@@ -417,8 +417,8 @@ private fun LegendItem(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = "($score)",
-                color = BouncerThemeV2.colors.textSecondary,
-                fontSize = 11.sp,
+                style = BouncerThemeV2.typography.numericSmall,
+                color = colors.textSecondary,
             )
         }
     }
@@ -430,23 +430,11 @@ private fun ScoringStatItem(
     value: String,
     subtext: String,
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = label,
-            color = BouncerThemeV2.colors.textSecondary,
-            fontSize = 10.sp,
-        )
-        Text(
-            text = value,
-            color = colors.textPrimary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = subtext,
-            color = BouncerThemeV2.colors.textSecondary,
-            fontSize = 10.sp,
-        )
+        Text(text = label, style = typography.labelMedium, color = colors.textSecondary)
+        Text(text = value, style = typography.scoreMedium, color = colors.onSurface, fontWeight = FontWeight.Bold)
+        Text(text = subtext, style = typography.labelSmall, color = colors.textSecondary)
     }
 }

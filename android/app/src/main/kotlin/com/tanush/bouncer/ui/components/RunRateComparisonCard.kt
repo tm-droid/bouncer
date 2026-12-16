@@ -21,10 +21,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.tanush.bouncer.R
 import com.tanush.bouncer.analysis.MatchProjections
 import com.tanush.bouncer.ui.theme.*
 import kotlin.math.max
@@ -57,8 +58,11 @@ fun RunRateComparisonCard(
     requiredRunRate: Double? = null,
     modifier: Modifier = Modifier
 ) {
-    val colors = BouncerDesignSystem.colors
-    val hierarchy = BouncerDesignSystem.hierarchy
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
+    // The required rate is a reference line, not a live event, so it is drawn in
+    // secondary ink rather than the live red.
+    val requiredColor = colors.textSecondary
     // Ambient shimmer removed: it drove nothing that reported a state change.
     // Calculate cumulative runs for run rate
     val team1Cumulative = overData.runningFold(0) { acc, data -> acc + data.team1Runs }.drop(1)
@@ -73,16 +77,10 @@ fun RunRateComparisonCard(
     ).coerceAtLeast(requiredRunRate?.toFloat() ?: 6f)
 
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 0.dp,
-                shape = BouncerThemeV2.shapes.medium,
-                spotColor = hierarchy.secondary.primary.copy(alpha = 0.15f)
-            ),
-        colors = CardDefaults.cardColors(containerColor = colors.glassSurface),
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         shape = BouncerThemeV2.shapes.medium,
-        border = BorderStroke(0.5.dp, colors.glassBorder.copy(alpha = 0.3f))
+        border = BorderStroke(1.dp, colors.divider)
     ) {
         Column(
             modifier = Modifier.padding(20.dp)
@@ -100,15 +98,13 @@ fun RunRateComparisonCard(
                     Icon(
                         Icons.AutoMirrored.Filled.ShowChart,
                         contentDescription = null,
-                        tint = hierarchy.secondary.primary,
+                        tint = colors.textSecondary,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        "RUN RATE COMPARISON",
-                        color = colors.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        stringResource(R.string.run_rate_comparison_title),
+                        style = typography.titleSmall,
+                        color = colors.onSurface
                     )
                 }
             }
@@ -127,8 +123,11 @@ fun RunRateComparisonCard(
                 if (requiredRunRate != null) {
                     Spacer(modifier = Modifier.width(24.dp))
                     LegendDot(
-                        color = colors.statusLive,
-                        label = "Required (${String.format(Locale.US, "%.2f", requiredRunRate)})",
+                        color = requiredColor,
+                        label = stringResource(
+                            R.string.run_rate_required_legend,
+                            String.format(Locale.US, "%.2f", requiredRunRate),
+                        ),
                         dashed = true,
                     )
                 }
@@ -159,14 +158,11 @@ fun RunRateComparisonCard(
                     for (i in 0..gridLines) {
                         val y = chartHeight - (chartHeight * i / gridLines)
                         drawLine(
-                            color = colors.glassBorder.copy(alpha = 0.2f),
+                            color = colors.divider,
                             start = Offset(chartPadding, y),
                             end = Offset(width, y),
                             strokeWidth = 1.dp.toPx()
                         )
-                        
-                        // Y-axis labels
-                        val runRate = maxRunRate * i / gridLines
                     }
                     
                     // Draw required run rate line
@@ -178,7 +174,7 @@ fun RunRateComparisonCard(
                         }
                         drawPath(
                             path = dashPath,
-                            color = colors.statusLive.copy(alpha = 0.7f),
+                            color = requiredColor,
                             style = Stroke(
                                 width = 2.dp.toPx(),
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
@@ -228,7 +224,7 @@ fun RunRateComparisonCard(
                             val x = chartPadding + (index + 1) * xStep
                             val y = chartHeight - (chartHeight * (runRate / maxRunRate))
                             drawCircle(team2Color, 4.dp.toPx(), Offset(x, y))
-                            drawCircle(colors.surface1, 2.dp.toPx(), Offset(x, y))
+                            drawCircle(colors.surface, 2.dp.toPx(), Offset(x, y))
                         }
                     }
                     
@@ -262,12 +258,7 @@ fun RunRateComparisonCard(
                             )
                         )
                         
-                        // Draw line with glow
-                        drawPath(
-                            path = team1Path,
-                            color = team1Color.copy(alpha = 0.4f),
-                            style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        )
+                        // Draw line (no glow pass: decoration, not data)
                         drawPath(
                             path = team1Path,
                             color = team1Color,
@@ -278,19 +269,10 @@ fun RunRateComparisonCard(
                         team1RunRates.forEachIndexed { index, runRate ->
                             val x = chartPadding + (index + 1) * xStep
                             val y = chartHeight - (chartHeight * (runRate / maxRunRate))
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(team1Color, team1Color.copy(alpha = 0.5f))
-                                ),
-                                radius = 5.dp.toPx(),
-                                center = Offset(x, y)
-                            )
-                            drawCircle(colors.surface1, 2.5.dp.toPx(), Offset(x, y))
+                            drawCircle(team1Color, 5.dp.toPx(), Offset(x, y))
+                            drawCircle(colors.surface, 2.5.dp.toPx(), Offset(x, y))
                         }
                     }
-                    
-                    // X-axis labels (overs)
-                    val labelInterval = max(1, maxOvers / 5)
                 }
                 
                 // Overlay labels
@@ -303,8 +285,8 @@ fun RunRateComparisonCard(
                         val value = maxRunRate * i / 5
                         Text(
                             String.format(Locale.US, "%.1f", value),
-                            color = colors.textTertiary,
-                            fontSize = 9.sp,
+                            style = typography.labelSmall,
+                            color = colors.textSecondary,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -323,18 +305,17 @@ fun RunRateComparisonCard(
                 (1..overData.size step interval).forEach { over ->
                     Text(
                         "$over",
-                        color = colors.textTertiary,
-                        fontSize = 10.sp,
+                        style = typography.labelSmall,
+                        color = colors.textSecondary,
                         textAlign = TextAlign.Center
                     )
                 }
             }
             
             Text(
-                "Overs",
-                color = colors.textTertiary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
+                stringResource(R.string.run_rate_axis_overs),
+                style = typography.labelSmall,
+                color = colors.textSecondary,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp),
@@ -369,7 +350,7 @@ private fun LegendDot(
     label: String,
     dashed: Boolean = false
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -398,9 +379,8 @@ private fun LegendDot(
         }
         Text(
             label,
-            color = colors.textSecondary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
+            style = BouncerThemeV2.typography.labelMedium,
+            color = colors.textSecondary
         )
     }
 }
@@ -411,30 +391,30 @@ private fun RunRateIndicator(
     runRate: Float,
     color: Color
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            label,
-            color = colors.textTertiary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Surface(
-            color = color.copy(alpha = 0.12f),
-            shape = BouncerThemeV2.shapes.small,
-            border = BorderStroke(0.5.dp, color.copy(alpha = 0.3f))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            // Team identity comes from the chart colour swatch; the figure itself is
+            // ink, because a team colour is not guaranteed to read on both themes.
+            Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
             Text(
-                String.format(Locale.US, "%.2f", runRate),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                color = color,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+                label,
+                style = BouncerThemeV2.typography.labelMedium,
+                color = colors.textSecondary
             )
         }
+        Text(
+            String.format(Locale.US, "%.2f", runRate),
+            style = BouncerThemeV2.typography.numeric,
+            color = colors.onSurface,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -447,7 +427,8 @@ fun CompactRunRateDisplay(
     requiredRunRate: Float?,
     modifier: Modifier = Modifier
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -459,15 +440,14 @@ fun CompactRunRateDisplay(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                "CRR",
-                color = colors.textTertiary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium
+                stringResource(R.string.stat_crr),
+                style = typography.labelSmall,
+                color = colors.textSecondary
             )
             Text(
                 String.format(Locale.US, "%.2f", currentRunRate),
-                color = colors.textPrimary,
-                fontSize = 12.sp,
+                style = typography.numericSmall,
+                color = colors.onSurface,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -479,15 +459,14 @@ fun CompactRunRateDisplay(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    "RRR",
-                    color = colors.textTertiary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium
+                    stringResource(R.string.stat_rrr),
+                    style = typography.labelSmall,
+                    color = colors.textSecondary
                 )
                 Text(
                     String.format(Locale.US, "%.2f", requiredRunRate),
-                    color = if (requiredRunRate > currentRunRate) colors.statusLive else colors.statusSuccess,
-                    fontSize = 12.sp,
+                    style = typography.numericSmall,
+                    color = if (requiredRunRate > currentRunRate) colors.error else colors.win,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -504,12 +483,12 @@ fun RunRateTrendIndicator(
     currentRunRate: Float,
     modifier: Modifier = Modifier
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     val trend = currentRunRate - previousRunRate
     val trendColor = when {
-        trend > 0.5f -> colors.statusSuccess
-        trend < -0.5f -> colors.statusLive
-        else -> colors.textTertiary
+        trend > 0.5f -> colors.win
+        trend < -0.5f -> colors.error
+        else -> colors.textSecondary
     }
     val trendIcon = when {
         trend > 0.5f -> Icons.AutoMirrored.Filled.TrendingUp
@@ -530,8 +509,8 @@ fun RunRateTrendIndicator(
         )
         Text(
             String.format(Locale.US, "%.2f", currentRunRate),
+            style = BouncerThemeV2.typography.numericSmall,
             color = trendColor,
-            fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
     }

@@ -67,6 +67,7 @@ import com.tanush.bouncer.ui.components.v2.collapsedSummary
 import com.tanush.bouncer.ui.components.v2.colorFor
 import com.tanush.bouncer.ui.components.v2.isTestMatch
 import com.tanush.bouncer.ui.components.v2.newBallEvent
+import com.tanush.bouncer.ui.components.v2.teamScoreSentence
 import com.tanush.bouncer.ui.components.v2.testHeroLine
 import com.tanush.bouncer.ui.navigation.LocalOpenRoute
 import com.tanush.bouncer.ui.screens.matchdetail.v2.HeaderCollapseState
@@ -240,10 +241,15 @@ private fun CollapsedScoreBar(
     val summary = remember(match) { collapsedSummary(match) }
     val expandLabel = stringResource(R.string.hero_expand_score)
     // The bar shows codes; TalkBack spells a code letter by letter, so it reads the full names.
-    val spoken = summary.teams.mapIndexed { i, t ->
+    val bothSides = summary.teams.mapIndexed { i, t ->
         listOfNotNull(match.teams.getOrNull(i)?.name?.ifBlank { null } ?: t.label, t.score?.replace("/", " for "))
             .joinToString(" ")
     }.joinToString(", ")
+    // While live, the bar is the screen's one live region (the expanded hero is cleared from
+    // semantics whenever the bar is), so it speaks the batting side's full sentence with overs.
+    val battingSide = match.teams.firstOrNull { it.isBatting }?.takeIf { summary.isLive }
+    val liveSentence = battingSide?.let { teamScoreSentence(it, isTestMatch(match)) }
+    val spoken = liveSentence ?: bothSides
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -262,7 +268,7 @@ private fun CollapsedScoreBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).semantics {
-                liveRegion = LiveRegionMode.Polite
+                if (liveSentence != null) liveRegion = LiveRegionMode.Polite
                 contentDescription = spoken
             },
         )

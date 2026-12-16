@@ -1,188 +1,94 @@
 package com.tanush.bouncer.ui.components.premium
 
-import androidx.compose.animation.core.*
-import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Gavel
-import androidx.compose.material.icons.filled.TrackChanges
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.models.DRSReviewData
-import com.tanush.bouncer.ui.theme.*
-import com.tanush.bouncer.ui.theme.BouncerDesignSystem
+import com.tanush.bouncer.models.DrsReviewEvent
+import com.tanush.bouncer.ui.components.v2.BouncerCard
+import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
+import com.tanush.bouncer.ui.components.v2.StatRowV2
+
+/** Which side asked for the review, as Cricinfo's match notes put it: "(Batting)" or "(Bowling)". */
+internal enum class ReviewSide { BATTING, BOWLING }
 
 /**
- * DRS Review Card - "Elite" Dramatic UI (v2.0).
- * Matches Mockup: Neon Cyan, Dramatic Verdict, and Delivery Metrics.
+ * What one review note actually says, with every blank field dropped.
+ *
+ * Cricinfo's note is the whole source: "Over 12.3: Review by India (Bowling), Decision Challenged -
+ * LBW, Umpire - X, Batter - Y (Struck down)". It carries no ball tracking, no original on-field
+ * call and no count of reviews left, so none of those is shown.
  */
+internal data class DrsReviewFacts(
+    val team: String?,
+    val side: ReviewSide?,
+    val over: String?,
+    val decision: String?,
+    val batter: String?,
+    val umpire: String?,
+    /** Cricinfo's "(Upheld)" against "(Struck down)". */
+    val upheld: Boolean,
+)
 
+internal fun drsReviewFacts(review: DrsReviewEvent): DrsReviewFacts = DrsReviewFacts(
+    team = review.teamName.trim().ifBlank { null },
+    side = when (review.reviewType.trim().lowercase()) {
+        "batting" -> ReviewSide.BATTING
+        "bowling" -> ReviewSide.BOWLING
+        else -> null
+    },
+    over = review.over.trim().ifBlank { null },
+    decision = review.decision.trim().ifBlank { null },
+    batter = review.batterName.trim().ifBlank { null },
+    umpire = review.umpireName.trim().ifBlank { null },
+    upheld = review.isUpheld,
+)
+
+/**
+ * The latest review, as plain facts.
+ *
+ * It used to be a black ball-tracking plate: "PITCHING IN LINE", "IMPACT IN LINE", "WICKETS
+ * HITTING", a drawn ball path, "UMPIRE'S DECISION OVERTURNED" and a large OUT/NOT OUT, all of them
+ * constants or guesses. A failed review of a batter given out read "NOT OUT" beside "OVERTURNED".
+ * The app knows only what the note says, so that is all this states, in the source's own words.
+ */
 @Composable
 fun DRSReviewCard(
-    review: DRSReviewData,
+    review: DrsReviewEvent,
     modifier: Modifier = Modifier,
 ) {
-    val colors = BouncerDesignSystem.colors
-    val hierarchy = BouncerDesignSystem.hierarchy
-    // No ambient loop. Motion in this app reports a state change (a score tick, a
-    // toggle); a permanent breathing glow reports nothing and is the kind of
-    // decoration this design system spends its budget away from.
-    val neonPulse = 0.7f
-
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        // Dramatic DRS Visualization
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(260.dp)
-                .clip(BouncerThemeV2.shapes.extraLarge)
-                .background(Color.Black)
-                .border(1.dp, GlassBorderLight),
-            contentAlignment = Alignment.Center
-        ) {
-            // 3D Pitch Background (Simulated with Gradient)
-            Box(
-                modifier = Modifier.fillMaxSize().background(
-                    Brush.radialGradient(listOf(ChartCyan.copy(alpha = 0.1f), Color.Transparent))
-                )
-            )
-            
-            // "Review In Progress" Header
-            Box(
-                modifier = Modifier
-                    .padding(16.dp)
-                    .align(Alignment.TopStart)
-                    .clip(BouncerThemeV2.shapes.extraSmall)
-                    .background(Color.Black.copy(alpha = 0.6f))
-                    .border(1.dp, ChartCyan.copy(alpha = 0.3f), BouncerThemeV2.shapes.extraSmall)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(modifier = Modifier.size(6.dp).alpha(neonPulse).background(ChartCyan, CircleShape).shadow(4.dp, spotColor = ChartCyan))
-                    Text(
-                        stringResource(R.string.drs_review_in_progress),
-                        color = ChartCyan,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 1.sp
-                    )
-                }
+    val facts = remember(review) { drsReviewFacts(review) }
+    val rows = drsRows(facts)
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionHeaderV2(title = stringResource(R.string.drs_latest_review))
+        BouncerCard(modifier = Modifier.fillMaxWidth()) {
+            rows.forEachIndexed { index, (label, value) ->
+                StatRowV2(label = label, value = value, showDivider = index < rows.lastIndex)
             }
-
-            // Ball Tracking Visualization
-            val stumpBrush = GoldGradient
-            Canvas(modifier = Modifier.size(200.dp)) {
-                val centerX = size.width / 2
-                val centerY = size.height / 2
-                
-                // Draw Stumps (Elite Metallic Gold)
-                listOf(-20.dp, 0.dp, 20.dp).forEach { offset ->
-                    drawRect(
-                        brush = stumpBrush,
-                        topLeft = Offset(centerX + offset.toPx() - 4.dp.toPx(), centerY - 40.dp.toPx()),
-                        size = Size(8.dp.toPx(), 120.dp.toPx())
-                    )
-                }
-
-                // Neon Trajectory Path
-                val path = Path().apply {
-                    moveTo(0f, size.height)
-                    quadraticTo(centerX * 0.5f, centerY, centerX, centerY + 20.dp.toPx())
-                }
-                drawPath(path, ChartCyan, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-                drawPath(path, ChartCyan.copy(alpha = 0.2f * neonPulse), style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round))
-            }
-
-            // Bottom Labels (Pitching, Impact, Wickets)
-            Column(
-                modifier = Modifier.padding(16.dp).align(Alignment.BottomEnd),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                DrsStatusRow("PITCHING", "IN LINE", ChartCyan)
-                DrsStatusRow("IMPACT", "IN LINE", ChartCyan)
-                DrsStatusRow("WICKETS", "HITTING", hierarchy.secondary.primary)
-            }
-        }
-
-        // Dramatic Verdict
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = if (review.isSuccessful) "OUT" else "NOT OUT",
-                color = hierarchy.secondary.primary,
-                fontSize = 52.sp,
-                fontWeight = FontWeight.Black,
-                fontStyle = FontStyle.Italic,
-                letterSpacing = (-2).sp,
-                modifier = Modifier.shadow(20.dp, spotColor = hierarchy.secondary.primary.copy(alpha = 0.4f))
-            )
-            Text(
-                "UMPIRE'S DECISION OVERTURNED",
-                color = colors.textSecondary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
-            )
-        }
-
-        // Delivery Metrics
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricGlassCard("Over", review.over, Icons.Default.TrackChanges, modifier = Modifier.weight(1f))
-            MetricGlassCard("Decision", review.decision, Icons.Default.TrackChanges, modifier = Modifier.weight(1f))
-            MetricGlassCard("Umpire", review.umpireName, Icons.Default.AutoAwesome, modifier = Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun DrsStatusRow(label: String, value: String, color: Color) {
-    val colors = BouncerDesignSystem.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = colors.textPrimary.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        Text(value, color = color, fontSize = 10.sp, fontWeight = FontWeight.Black)
-    }
+private fun drsRows(facts: DrsReviewFacts): List<Pair<String, String>> {
+    val reviewedBy = facts.team?.let { reviewedByText(it, facts.side) }
+    val outcome = stringResource(if (facts.upheld) R.string.drs_outcome_upheld else R.string.drs_outcome_struck_down)
+    return listOfNotNull(
+        reviewedBy?.let { stringResource(R.string.drs_reviewed_by) to it },
+        facts.over?.let { stringResource(R.string.drs_over) to it },
+        facts.decision?.let { stringResource(R.string.drs_decision_challenged) to it },
+        facts.batter?.let { stringResource(R.string.premium_batter) to it },
+        facts.umpire?.let { stringResource(R.string.drs_umpire) to it },
+        stringResource(R.string.drs_outcome) to outcome,
+    )
 }
 
 @Composable
-private fun MetricGlassCard(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier) {
-    val hierarchy = BouncerDesignSystem.hierarchy
-    val colors = BouncerDesignSystem.colors
-    Surface(
-        modifier = modifier.height(100.dp),
-        shape = BouncerThemeV2.shapes.large,
-        color = colors.textPrimary.copy(alpha = 0.03f),
-        border = BorderStroke(1.dp, colors.textPrimary.copy(alpha = 0.05f))
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Box(modifier = Modifier.size(32.dp).background(colors.textPrimary.copy(alpha = 0.05f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = hierarchy.secondary.primary, modifier = Modifier.size(16.dp))
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(label, color = colors.textSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text(value, color = colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Black)
-        }
-    }
+private fun reviewedByText(team: String, side: ReviewSide?): String = when (side) {
+    ReviewSide.BATTING -> stringResource(R.string.drs_team_batting, team)
+    ReviewSide.BOWLING -> stringResource(R.string.drs_team_bowling, team)
+    null -> team
 }

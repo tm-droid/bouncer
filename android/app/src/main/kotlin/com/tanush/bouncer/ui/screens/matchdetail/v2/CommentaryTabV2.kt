@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +88,8 @@ fun CommentaryTabV2(
     isLive: Boolean = false,
     /** Bumped each time the selected tab is tapped again; the feed scrolls to its top. */
     scrollToTop: Int = 0,
+    /** Lets a reader report a line of the table's (model-written) commentary; null offers no report. */
+    reportMatchId: String? = null,
 ) {
     if (isLoading) {
         DelayedSkeleton(isLoading) { ShimmerCommentaryList(modifier = Modifier.fillMaxSize()) }
@@ -104,16 +107,19 @@ fun CommentaryTabV2(
         return
     }
 
-    CommentaryFeedBody(
-        commentary = commentary,
-        feedPaging = OlderPaging(onLoad = onLoadOlder.takeIf { hasOlder }, isLoading = isLoadingOlder),
-        eventPages = eventPages,
-        onOpenEvents = onOpenEvents,
-        onLoadOlderEvents = onLoadOlderEvents,
-        sourceCaption = sourceCaption,
-        isLive = isLive,
-        scrollToTop = scrollToTop,
-    )
+    // A Cricsheet or archive feed (it has a caption) was written by no model: nothing to report.
+    CompositionLocalProvider(LocalCommentaryReportMatchId provides reportMatchId.takeIf { sourceCaption == null }) {
+        CommentaryFeedBody(
+            commentary = commentary,
+            feedPaging = OlderPaging(onLoad = onLoadOlder.takeIf { hasOlder }, isLoading = isLoadingOlder),
+            eventPages = eventPages,
+            onOpenEvents = onOpenEvents,
+            onLoadOlderEvents = onLoadOlderEvents,
+            sourceCaption = sourceCaption,
+            isLive = isLive,
+            scrollToTop = scrollToTop,
+        )
+    }
 }
 
 @Composable
@@ -200,7 +206,10 @@ private fun CommentaryFeedBody(
     }
 }
 
-/** The filter chips and, under them, the caption naming a non-table source. */
+/**
+ * The filter chips and, under them, the caption naming a non-table source, or, for the table's own
+ * lines, the AI disclosure.
+ */
 @Composable
 private fun CommentaryFilterBar(
     filterLabels: List<String>,
@@ -218,13 +227,15 @@ private fun CommentaryFilterBar(
         },
         modifier = Modifier.padding(vertical = spacing.sm),
     )
-    sourceCaption?.let {
+    if (sourceCaption != null) {
         Text(
-            text = it,
+            text = sourceCaption,
             style = BouncerThemeV2.typography.labelMedium,
             color = BouncerThemeV2.colors.textSecondary,
             modifier = Modifier.padding(horizontal = spacing.lg),
         )
+    } else {
+        CommentaryAiNote(modifier = Modifier.padding(horizontal = spacing.lg))
     }
 }
 

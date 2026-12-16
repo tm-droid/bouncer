@@ -1,394 +1,215 @@
 package com.tanush.bouncer.ui.components
 
-import androidx.compose.animation.core.*
-import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Celebration
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.GpsFixed
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.SportsCricket
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.ui.components.CoilImage
-import com.tanush.bouncer.ui.theme.*
-import kotlin.math.*
+import com.tanush.bouncer.ui.components.v2.BouncerCard
+import com.tanush.bouncer.ui.theme.v2.BouncerColorsV2
+import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
+import com.tanush.bouncer.utils.displayOvers
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
- * Key moments card highlighting significant match events
+ * One over in which the win probability moved for a reason the history can name.
+ *
+ * Every field is read off the probability series. The card used to carry an "impact" score out of
+ * ten that was twice the probability change, dressed as analysis; the change itself, in percentage
+ * points, is the real figure and is labelled as what it is.
  */
-
 data class HighlightMoment(
     val overNumber: Float,
     val title: String,
-    val description: String,
-    val type: HighlightHighlightMomentType,
-    val playerName: String? = null,
-    val playerImageUrl: String? = null,
-    val runs: Int? = null,
-    val timestamp: String = "",
-    val impactScore: Float = 0.5f // 0-1, how impactful this moment was
+    val type: KeyMomentType,
+    /** The first side's win probability after this over, 0 to 1. */
+    val team1Probability: Float,
+    /** How far that probability moved since the reading before, in percentage points; null for the first reading. */
+    val swingPoints: Int?,
 )
 
-enum class HighlightHighlightMomentType(val icon: ImageVector, val color: Color) {
-    WICKET(Icons.Filled.GpsFixed, WicketRed),
-    SIX(Icons.Filled.LocalFireDepartment, BoundarySix),
-    FOUR(Icons.Filled.Star, BoundaryFour),
-    FIFTY(Icons.Filled.LocalFireDepartment, ShinyGoldMid),
-    CENTURY(Icons.Outlined.EmojiEvents, ShinyGoldDeep),
-    FIVE_WICKETS(Icons.Outlined.EmojiEvents, SuccessGreen),
-    CATCH(Icons.Filled.ThumbUp, ChartBlue),
-    RUNOUT(Icons.Filled.FlashOn, WarningYellow),
-    DRS_REVIEW(Icons.Filled.Tv, Color.Magenta),
-    DROPPED_CATCH(Icons.Outlined.ErrorOutline, TextTertiaryDark),
-    MILESTONE(Icons.Filled.Star, ShinyGoldLight),
-    INJURY(Icons.Filled.LocalHospital, Color.Red),
-    RAIN_DELAY(Icons.Filled.WaterDrop, ChartBlue),
-    POWERPLAY_END(Icons.Filled.FlashOn, BoundarySix),
-    SUPER_OVER(Icons.Filled.Celebration, Color.Magenta)
+/** What kind of moment, for the marker's colour. Colour comes from the theme, never from here. */
+enum class KeyMomentType { WICKET, BIG_OVER, SIX, FOUR, MILESTONE, OTHER }
+
+/** The moments in reading order: the largest swing first, a moment with no earlier reading last. */
+internal fun orderedKeyMoments(moments: List<HighlightMoment>): List<HighlightMoment> =
+    moments.sortedWith(compareByDescending<HighlightMoment> { it.swingPoints?.let(::abs) ?: -1 }.thenBy { it.overNumber })
+
+/** Percentage points between two readings of the first side's probability (each 0 to 1). */
+internal fun swingPointsBetween(previous: Float, current: Float): Int = ((current - previous) * PERCENT).roundToInt()
+
+/** "13" for a whole over, "12.3" for a reading taken mid-over, as a scoreboard writes them. */
+internal fun overLabel(over: Float): String {
+    val whole = over.roundToInt()
+    return if (abs(over - whole) < OVER_EPSILON) whole.toString() else displayOvers(over.toString())
 }
 
+/**
+ * The moments that moved the win probability, on a timeline of the match and as a list.
+ *
+ * It was a near-black slab in both themes with the legacy text ink on it (dark on near-black in
+ * light mode), a "View all" button that did nothing, rows announced to TalkBack as buttons with no
+ * action, and the invented impact score. Rows are plain text now; "Show all" really expands.
+ */
 @Composable
 fun HighlightMomentsCard(
     moments: List<HighlightMoment>,
+    team1Name: String,
     modifier: Modifier = Modifier,
-    onMomentClick: ((HighlightMoment) -> Unit)? = null
 ) {
-    val colors = BouncerDesignSystem.colors
-    val hierarchy = BouncerDesignSystem.hierarchy
-    // Ambient loop removed: motion in this app reports a state change, never idles.
-    // See BouncerCard's docs for the rule.
-    val glowAlpha = 0.7f
-    
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF0D1117)
-        ),
-        shape = BouncerThemeV2.shapes.medium,
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp)
-        ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "⚡",
-                        fontSize = 24.sp
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.moments_title),
-                        color = colors.textPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                
-                Surface(
-                    color = hierarchy.secondary.primary.copy(alpha = 0.2f),
-                    shape = BouncerThemeV2.shapes.medium
-                ) {
-                    Text(
-                        text = "${moments.size} MOMENTS",
-                        color = hierarchy.secondary.primary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            // Timeline visualization
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
-            ) {
-                val timelineColor = GlassBorder
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val timelineY = size.height / 2
-                    
-                    // Draw timeline
-                    drawLine(
-                        color = timelineColor,
-                        start = Offset(0f, timelineY),
-                        end = Offset(size.width, timelineY),
-                        strokeWidth = 3f,
-                        cap = StrokeCap.Round
-                    )
-                    
-                    // Draw moment markers
-                    val maxOver = moments.maxOfOrNull { it.overNumber } ?: 20f
-                    moments.forEach { moment ->
-                        val x = (moment.overNumber / maxOver) * size.width
-                        val markerRadius = 8f + (moment.impactScore * 6f)
-                        
-                        // Glow effect
-                        drawCircle(
-                            color = moment.type.color.copy(alpha = 0.3f * glowAlpha),
-                            radius = markerRadius + 6f,
-                            center = Offset(x, timelineY)
-                        )
-                        
-                        // Marker
-                        drawCircle(
-                            color = moment.type.color,
-                            radius = markerRadius,
-                            center = Offset(x, timelineY)
-                        )
-                    }
-                }
-            }
-            
-            // Over labels
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "0",
-                    color = colors.textMuted,
-                    fontSize = 10.sp
-                )
-                Text(
-                    text = stringResource(R.string.moments_overs),
-                    color = colors.textMuted,
-                    fontSize = 10.sp
-                )
-                val maxOver = moments.maxOfOrNull { it.overNumber }?.toInt() ?: 20
-                Text(
-                    text = "$maxOver",
-                    color = colors.textMuted,
-                    fontSize = 10.sp
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(20.dp))
-            
-            // Moments list
-            moments.sortedByDescending { it.impactScore }.take(5).forEachIndexed { index, moment ->
-                MomentRow(
-                    moment = moment,
-                    onClick = { onMomentClick?.invoke(moment) }
-                )
-                if (index < minOf(4, moments.size - 1)) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-            }
-            
-            // View all if more moments
-            if (moments.size > 5) {
-                Spacer(modifier = Modifier.height(12.dp))
-                
-                TextButton(
-                    onClick = { },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "View all ${moments.size} moments",
-                        color = colors.statusInfo,
-                        fontSize = 13.sp
-                    )
-                }
-            }
+    val spacing = BouncerThemeV2.spacing
+    val ordered = remember(moments) { orderedKeyMoments(moments) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (expanded) ordered else ordered.take(COLLAPSED_ROWS)
+
+    BouncerCard(modifier = modifier.fillMaxWidth()) {
+        MomentsTimeline(moments, Modifier.padding(horizontal = spacing.lg, vertical = spacing.md))
+        shown.forEach { moment ->
+            HorizontalDivider(color = BouncerThemeV2.colors.divider)
+            MomentRow(moment, team1Name)
+        }
+        if (ordered.size > COLLAPSED_ROWS) {
+            HorizontalDivider(color = BouncerThemeV2.colors.divider)
+            ShowAllRow(expanded = expanded, total = ordered.size, onToggle = { expanded = !expanded })
         }
     }
 }
 
+/** Decorative: the rows under it say the same thing in words. */
 @Composable
-private fun MomentRow(
-    moment: HighlightMoment,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        color = moment.type.color.copy(alpha = 0.1f),
-        shape = BouncerThemeV2.shapes.medium,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Icon badge
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(moment.type.color.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = moment.type.icon,
-                    contentDescription = null,
-                    tint = moment.type.color,
-                    modifier = Modifier.size(22.dp)
-                )
+private fun MomentsTimeline(moments: List<HighlightMoment>, modifier: Modifier = Modifier) {
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
+    val maxOver = moments.maxOfOrNull { it.overNumber }?.takeIf { it > 0f } ?: 1f
+    val axis = colors.divider
+    val markers = moments.map { it.overNumber / maxOver to momentColor(colors, it.type) }
+    Column(modifier = modifier.fillMaxWidth().clearAndSetSemantics { }) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(TIMELINE_HEIGHT)) {
+            val y = size.height / 2
+            drawLine(axis, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+            val radius = MARKER_RADIUS.toPx()
+            markers.forEach { (fraction, color) ->
+                val x = (fraction * size.width).coerceIn(radius, size.width - radius)
+                drawCircle(color = color, radius = radius, center = Offset(x, y))
             }
-            
-            Spacer(modifier = Modifier.width(12.dp))
-            
-            // Content
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = moment.title,
-                        color = TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    
-                    Text(
-                        text = "${moment.overNumber} ov",
-                        color = TextSecondary,
-                        fontSize = 11.sp
-                    )
-                }
-                
-                Spacer(modifier = Modifier.height(2.dp))
-                
-                Text(
-                    text = moment.description,
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 16.sp
-                )
-                
-                if (moment.playerName != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = moment.playerName,
-                        color = moment.type.color,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-            
-            // Impact indicator
-            ImpactIndicator(impact = moment.impactScore)
+        }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(text = "0", style = typography.numericSmall, color = colors.textSecondary)
+            Spacer(Modifier.weight(1f))
+            Text(text = stringResource(R.string.moments_overs), style = typography.labelSmall, color = colors.textSecondary)
+            Spacer(Modifier.weight(1f))
+            Text(text = overLabel(maxOver), style = typography.numericSmall, color = colors.textSecondary)
         }
     }
 }
 
+/** A fact, not a control: merged so TalkBack reads it once, and not announced as a button. */
 @Composable
-private fun ImpactIndicator(impact: Float) {
-    val colors = BouncerDesignSystem.colors
-    // Ambient loop removed: motion in this app reports a state change, never idles.
-    // See BouncerCard's docs for the rule.
-    // Capture colors for Canvas scope
-    val statusLiveColor = colors.statusLive
-    val statusWarningColor = colors.statusWarning
-    
-    val pulseScale = 1f
-    
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(start = 8.dp)
+private fun MomentRow(moment: HighlightMoment, team1Name: String) {
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
+    val spacing = BouncerThemeV2.spacing
+    val percent = (moment.team1Probability.coerceIn(0f, 1f) * PERCENT).roundToInt()
+    val swing = moment.swingPoints
+    val detail = if (swing != null) {
+        pluralStringResource(R.plurals.key_moment_probability_swing, abs(swing), team1Name, percent, swing)
+    } else {
+        stringResource(R.string.key_moment_probability, team1Name, percent)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { }
+            .padding(horizontal = spacing.lg, vertical = spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .scale(pulseScale),
-            contentAlignment = Alignment.Center
-        ) {
-            val mutedColor = TextTertiary
-            val bubbleColor = GlassSurface
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val radius = size.minDimension / 2
-                val center = Offset(size.width / 2, size.height / 2)
-                
-                // Background
-                drawCircle(
-                    color = bubbleColor,
-                    radius = radius,
-                    center = center,
-                    style = Stroke(width = 3f)
-                )
-                
-                // Impact arc
-                val sweepAngle = 360f * impact
-                val impactColor = when {
-                    impact > 0.8f -> statusLiveColor
-                    impact > 0.5f -> statusWarningColor
-                    else -> mutedColor
-                }
-                
-                drawArc(
-                    color = impactColor,
-                    startAngle = -90f,
-                    sweepAngle = sweepAngle,
-                    useCenter = false,
-                    topLeft = Offset(center.x - radius, center.y - radius),
-                    size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
-                    style = Stroke(width = 3f, cap = StrokeCap.Round)
-                )
-            }
-            
+        Box(Modifier.size(MARKER_RADIUS * 2).clip(CircleShape).background(momentColor(colors, moment.type)))
+        Spacer(Modifier.width(spacing.md))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "${(impact * 10).toInt()}",
-                color = colors.textPrimary,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
+                text = moment.title,
+                style = typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+            Text(text = detail, style = typography.bodySmall, color = colors.textSecondary)
         }
-        
+        Spacer(Modifier.width(spacing.sm))
         Text(
-            text = stringResource(R.string.moments_impact),
-            color = colors.textMuted,
-            fontSize = 7.sp,
-            letterSpacing = 0.5.sp
+            text = stringResource(R.string.winprob_over_label, overLabel(moment.overNumber)),
+            style = typography.numericSmall,
+            color = colors.textSecondary,
         )
     }
 }
+
+@Composable
+private fun ShowAllRow(expanded: Boolean, total: Int, onToggle: () -> Unit) {
+    val spacing = BouncerThemeV2.spacing
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onToggle)
+            .padding(horizontal = spacing.lg, vertical = spacing.md),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (expanded) {
+                stringResource(R.string.key_moments_show_fewer)
+            } else {
+                stringResource(R.string.key_moments_show_all, total)
+            },
+            style = BouncerThemeV2.typography.labelLarge,
+            // Gold's one job: this can be tapped.
+            color = BouncerThemeV2.colors.primaryText,
+        )
+    }
+}
+
+private fun momentColor(colors: BouncerColorsV2, type: KeyMomentType): Color = when (type) {
+    KeyMomentType.WICKET -> colors.cricket.wicket
+    KeyMomentType.BIG_OVER, KeyMomentType.SIX -> colors.cricket.six
+    KeyMomentType.FOUR -> colors.cricket.four
+    KeyMomentType.MILESTONE -> colors.cricket.milestone
+    KeyMomentType.OTHER -> colors.textSecondary
+}
+
+private const val PERCENT = 100f
+private const val OVER_EPSILON = 0.001f
+private const val COLLAPSED_ROWS = 5
+private val TIMELINE_HEIGHT = 24.dp
+private val MARKER_RADIUS = 5.dp
