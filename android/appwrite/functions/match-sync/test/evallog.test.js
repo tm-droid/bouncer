@@ -5,6 +5,16 @@ import { awaitsResult, buildEvalLog, outcomeOf, prematchMoved, rivalSample, with
 import { parseMatchMeta, resetThrottleState } from "../src/cricbuzz.js";
 import { nextSlowState, pruneEvalLogs, resolveEvalLogs, syncMatch, writeEvalLog } from "../src/main.js";
 
+// node-appwrite 33's InputFile keeps its bytes in `source` (a buffer or a Blob); older SDKs returned
+// a File with arrayBuffer(). Read either, so the fake bucket stores what the code really wrote.
+async function inputFileText(input) {
+  const data = input?.source?.data ?? input;
+  if (data && typeof data.arrayBuffer === "function") return Buffer.from(await data.arrayBuffer()).toString("utf8");
+  if (ArrayBuffer.isView(data)) return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString("utf8");
+  return "";
+}
+
+
 /**
  * The evaluation log is the only record of what the model said about a finished match. A wrong
  * outcome or a mis-oriented side here is scored later as the model's error, so both are decided
@@ -247,7 +257,7 @@ test("rival samples survive a container restart: stored as they arrive, merged a
       return bucket.get(id);
     },
     deleteFile: async (_b, id) => { bucket.delete(id); },
-    createFile: async (_b, id, input) => { bucket.set(id, JSON.parse(Buffer.from(await input.arrayBuffer?.() ?? []).toString("utf8") || "{}")); },
+    createFile: async (_b, id, input) => { bucket.set(id, JSON.parse((await inputFileText(input)) || "{}")); },
   };
   const store = rivalStoreFor({ storage, error: () => {} });
   assert.deepEqual(await store.load("77"), []);
@@ -357,7 +367,7 @@ test("a log written before Cricbuzz posted the result is resolved later, by team
       return bucket.get(id);
     },
     deleteFile: async (_b, id) => { bucket.delete(id); },
-    createFile: async (_b, id, input) => { bucket.set(id, JSON.parse(Buffer.from(await input.arrayBuffer?.() ?? []).toString("utf8") || "{}")); },
+    createFile: async (_b, id, input) => { bucket.set(id, JSON.parse((await inputFileText(input)) || "{}")); },
   };
   const won = { resultType: "win", winningTeam: "Southern Brave", winningteamId: 1 };
   const quiet = { log: () => {}, error: (m) => assert.fail(m) };
