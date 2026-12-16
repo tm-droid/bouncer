@@ -6,11 +6,11 @@
  * made this function the third independent parser of one fact — the device scrapes the same pages
  * for the phone UI, and this function already scrapes Cricbuzz directly for the schedule, the
  * series list and the archives — and the thinnest of the three fed everything server-side:
- * `match-sync`, the widgets, Android Auto and `ScorePollingWorker`.
+ * `match-sync`, the widgets and `ScorePollingWorker`.
  *
  * Because the summary carried no team objects, every consumer had to invent them. The widget split
- * the title string on " vs " to name the sides; Android Auto showed no score at all; and nothing
- * downstream had Cricbuzz's team ids, which are the only key the live payload can be aligned on.
+ * the title string on " vs " to name the sides, and nothing downstream had Cricbuzz's team ids,
+ * which are the only key the live payload can be aligned on.
  *
  * Port of `parseMatchObject` in `CricBuzzScraper.kt` and `teamInningsScore` in
  * `TeamInningsScore.kt`, reading the same fields off the same flight payload. Deliberately narrow:

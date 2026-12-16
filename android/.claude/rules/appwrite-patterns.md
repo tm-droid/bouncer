@@ -87,7 +87,7 @@ suspend fun getMatches(type: String): AppResult<SanwebMatchesListResponse> {
 
 `CricketRepository` used to download the whole matches blob and *then* check whether it was fresh —
 so a 6-second poll loop downloaded a file the cron rewrote once a minute. `SingleFlight` collapses
-the Auto screen, the main ViewModel and `ScorePollingWorker` all asking for `live` at once into one
+the widgets, fixture follow-ups and `ScorePollingWorker` all asking for `live` at once into one
 request; it never hands out a completed `Deferred`, so a late caller cannot receive a stale result.
 
 Storage downloads are conditional GETs through the shared OkHttp client, so an unchanged file costs

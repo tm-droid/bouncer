@@ -16,11 +16,11 @@ import { fcmConfigured, matchTopic, sendTopicMessage } from "./fcm.js";
  * It was the third independent parser of the match list (the device scrapes these same pages for
  * the phone UI, and this function already fetches Cricbuzz directly for the schedule, the series
  * list and the archives), and the thinnest of the three fed everything server-side: `match-sync`,
- * the widgets, Android Auto and `ScorePollingWorker`.
+ * the widgets and `ScorePollingWorker`.
  *
  * Its output shape is what forced the rest. With no team objects the widget had to split the title
- * on " vs " to name the sides, Android Auto had no score to show at all, and nothing downstream
- * carried Cricbuzz's team ids — the only key the live payload can be aligned on.
+ * on " vs " to name the sides, and nothing downstream carried Cricbuzz's team ids — the only key
+ * the live payload can be aligned on.
  */
 /**
  * How many matches each file may carry.
@@ -35,8 +35,8 @@ import { fcmConfigured, matchTopic, sendTopicMessage } from "./fcm.js";
  * being played (18 on the day this was measured; `match-sync` slices its own work to 12 anyway), so
  * 40 is a ceiling against a freak day rather than a working limit. `recent` and `upcoming` grow
  * with the calendar and have no natural bound, so theirs do bind — and the phone's own Recent and
- * Upcoming tabs are scraped on the device, not read from here, so the cap reaches Android Auto and
- * the widgets and nothing else.
+ * Upcoming tabs are scraped on the device, not read from here, so the cap reaches the widgets and
+ * nothing else.
  *
  * Page order is newest first, so a cap drops the oldest.
  */
@@ -122,8 +122,7 @@ const MAX_REMEMBERED_FORMATS = 400;
  * own. It now runs at the top of every `bouncer-match-sync` run instead, which hands match-sync
  * the live list in memory: two schedules on the same minute cost ~1,440 extra executions a day,
  * and match-sync then downloaded the `live-matches` file its sibling had just uploaded. The files
- * are still written — the widgets, Android Auto, `ScorePollingWorker` and the Upcoming fallback
- * read them.
+ * are still written — the widgets, `ScorePollingWorker` and the Upcoming fallback read them.
  *
  * @returns `{ results, lists, started }` — per-type outcome, each type's parsed data (`null` for a
  *   type whose fetch failed this run, in which case the caller reads the file instead), and the ids

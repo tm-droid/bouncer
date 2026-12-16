@@ -193,26 +193,6 @@
             </intent-filter>
         </service>
 
-        <!-- Android Auto car app service -->
-        <service
-            android:name=".auto.BouncerCarAppService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
-            </intent-filter>
-            <meta-data
-                android:name="com.google.android.gms.car.application"
-                android:resource="@xml/automotive_app_desc" />
-        </service>
-
-        <!-- Required by the Car App library: without it AppInfo throws when a host binds
-             BouncerCarAppService, so the Auto screen could not start. 6 is the level TabTemplate,
-             which TabbedScoreScreen is built on, was added at. -->
-        <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="6" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

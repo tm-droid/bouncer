@@ -32,8 +32,8 @@ object CricketRepository {
      *
      * The memory check has to come before the download: the Appwrite Storage path used to fetch the
      * whole payload and only then test its embedded `fetchedAt` stamp, so a stale file still cost
-     * full bandwidth. Android Auto, the widgets and ScorePollingWorker funnel through here; Home's
-     * Live list reads [getPublishedMatches], which needs the file's write time.
+     * full bandwidth. The widgets, fixture follow-ups and ScorePollingWorker funnel through here;
+     * Home's Live list reads [getPublishedMatches], which needs the file's write time.
      */
     suspend fun getMatches(type: String): AppResult<SanwebMatchesListResponse> {
         matchesCache.get(type)?.let { return AppResult.Success(it) }

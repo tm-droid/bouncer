@@ -431,17 +431,6 @@
     </issue>
 
     <issue
-        id="PrivateResource"
-        message="The resource `@array/hosts_allowlist_sample` is marked as private in androidx.car.app:app:1.7.0"
-        errorLine1="                .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample)"
-        errorLine2="                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/tanush/bouncer/auto/BouncerCarAppService.kt"
-            line="25"
-            column="34"/>
-    </issue>
-
-    <issue
         id="SetJavaScriptEnabled"
         message="Using `setJavaScriptEnabled` can introduce XSS vulnerabilities into your application, review carefully"
         errorLine1="                        settings.javaScriptEnabled = true"

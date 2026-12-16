@@ -32,7 +32,6 @@ kotlinx-serialization = "1.11.0"
 kotlinx-coroutines = "1.11.0"
 
 # ── UI & Layout ────────────────────────────────────────────────────────────────
-palette = "1.0.0"
 work = "2.11.2"
 datastore = "1.2.1"
 
@@ -58,9 +57,6 @@ sentry-android = "8.68.0"
 
 # ── Debug ─────────────────────────────────────────────────────────────────────
 leakcanary = "2.14"
-
-# ── Car App ───────────────────────────────────────────────────────────────────
-car-app = "1.7.0"
 
 # ── Security overrides (explicit patched versions for vulnerable transitive deps)
 
@@ -107,7 +103,6 @@ appwrite = { module = "io.appwrite:sdk-for-android", version.ref = "appwrite" }
 play-app-update-ktx = { module = "com.google.android.play:app-update-ktx", version.ref = "play-app-update" }
 
 # ── UI & Layout ────────────────────────────────────────────────────────────────
-palette = { module = "androidx.palette:palette", version.ref = "palette" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
@@ -140,9 +135,6 @@ sentry-bom = { module = "io.sentry:sentry-bom", version.ref = "sentry-android" }
 
 # ── Debug ─────────────────────────────────────────────────────────────────────
 leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
-
-# ── Car App ───────────────────────────────────────────────────────────────────
-car-app = { module = "androidx.car.app:app", version.ref = "car-app" }
 
 # ── Security overrides ─────────────────────────────────────────────────────────
 

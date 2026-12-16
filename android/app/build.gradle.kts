@@ -319,7 +319,7 @@ android {
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 
     // The app ships English strings only; without this every library's translations (AndroidX,
-    // Material, Play services, Car App) are bundled for locales the UI never renders.
+    // Material, Play services) are bundled for locales the UI never renders.
     androidResources {
         localeFilters += "en"
     }
@@ -390,7 +390,6 @@ dependencies {
     implementation(libs.play.app.update.ktx)
 
     // UI & Layout
-    implementation(libs.palette)
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)
 
@@ -425,9 +424,6 @@ dependencies {
     // (the `sentry {}` block below), at the catalog's version. The BOM pins every io.sentry
     // artifact to that same version, including any an integration pulls in transitively.
     implementation(platform(libs.sentry.bom))
-
-    // Car App (Android Auto)
-    implementation(libs.car.app)
 
     // Security pins (#25 commons-lang3, #29 jdom2, #31 jose4j, #34/#35/#36 bouncycastle) live in
     // `configurations.all { resolutionStrategy.force }` below, which reaches every transitive use.

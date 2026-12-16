@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
  * Collapses concurrent calls for the same key onto one shared execution.
  *
  * Several independent callers ask for the same remote data at once — the match list is requested
- * by the live poll loop, the Android Auto screen and [com.tanush.bouncer.services.ScorePollingWorker]
+ * by the widgets, fixture follow-ups and [com.tanush.bouncer.services.ScorePollingWorker]
  * simultaneously — and each was firing its own billed request for identical bytes.
  *
  * The work runs on this object's own scope rather than a caller's, so one caller giving up (screen
