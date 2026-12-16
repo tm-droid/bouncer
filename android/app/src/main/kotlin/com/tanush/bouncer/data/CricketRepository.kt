@@ -32,8 +32,8 @@ object CricketRepository {
      *
      * The memory check has to come before the download: the Appwrite Storage path used to fetch the
      * whole payload and only then test its embedded `fetchedAt` stamp, so a stale file still cost
-     * full bandwidth. Every caller (live poll loop, Android Auto, ScorePollingWorker) already funnels
-     * through here, so fixing it here fixes all of them without touching a call site.
+     * full bandwidth. Android Auto, the widgets and ScorePollingWorker funnel through here; Home's
+     * Live list reads [getPublishedMatches], which needs the file's write time.
      */
     suspend fun getMatches(type: String): AppResult<SanwebMatchesListResponse> {
         matchesCache.get(type)?.let { return AppResult.Success(it) }
@@ -46,43 +46,76 @@ object CricketRepository {
         matchesCache.get(type)?.let { return AppResult.Success(it) }
         sentryBreadcrumb("network.api", "Fetching matches", data = mapOf("type" to type))
 
-        val read = readMatchesFromStorage(type)
+        val read = readMatchesFromStorage(type, CacheConfig.matchStorageMaxAgeMs(type))
+        val stored = (read as? StorageRead.Ok)?.value
+            ?: return AppResult.Error(reportStorageFailure(type, read))
+
+        recordStorageSuccess(type, stored)
+        return AppResult.Success(stored.value)
+    }
+
+    /**
+     * A `{type}-matches` file together with the time the server wrote it.
+     *
+     * [fetchedAtMs] is the server's own clock (`fetchedAt` in the file), so a caller can tell a
+     * list the server stopped refreshing from a fresh one; [getMatches] hides that by design.
+     */
+    class PublishedMatches(val response: SanwebMatchesListResponse, val fetchedAtMs: Long)
+
+    /**
+     * The published list for Home: bypasses the memory cache, whose entries carry no write time,
+     * and bounds the HTTP cache by [httpMaxAgeSeconds] so a once-a-minute poll sees each new file.
+     *
+     * Null when the file could not be read. The reasons that nothing else reports are reported here
+     * exactly as [getMatches] reports them; the caller decides what to fall back to.
+     */
+    suspend fun getPublishedMatches(type: String, httpMaxAgeSeconds: Int): PublishedMatches? {
+        val read = readMatchesFromStorage(type, httpMaxAgeSeconds * MILLIS_PER_SECOND)
         val stored = (read as? StorageRead.Ok)?.value
         if (stored == null) {
-            // UnknownException rather than NetworkException: `downloadFile` also returns null when
-            // the read guard is latched on a 402, and telling the user to check their connection
-            // would be a confident wrong answer.
-            val error = AppException.UnknownException(
-                "No match list available from Appwrite Storage for $type"
-            )
-            val reason = (read as? StorageRead.Failed)?.reason ?: REASON_UNKNOWN
-            Log.e(TAG, "Error fetching matches for type: $type ($reason)", error)
-            sentryBreadcrumb(
-                "network.api",
-                "Error fetching matches",
-                SentryLevel.ERROR,
-                mapOf("type" to type, "error" to error.message, "reason" to reason)
-            )
-            // The five ways this can fail — uninitialised SDK, unconfigured endpoint, a latched
-            // BANDWIDTH guard, a missing file, unparseable JSON — reach the user as the same empty
-            // screen, and used to reach Sentry as the same single message. Only the tag separates
-            // "we are rate-limiting ourselves" from "the server never wrote the file".
-            //
-            // Only the reasons nothing else reports. `download_failed` was already captured by
-            // `AppwriteClient.downloadFile` (or was the device being offline), and a breaker or
-            // rate cap is reported by `AppwriteReadGuard` when it trips — so capturing those here
-            // turned one condition into an event per poll (ANDROID-4H).
-            if (reason == "client_not_ready" || reason.startsWith("parse_")) {
-                Sentry.withScope { scope ->
-                    scope.setTag("storage_read_reason", reason)
-                    scope.setTag("matches_type", type)
-                    Sentry.captureException(error)
-                }
-            }
-            Sentry.metrics().count("repository.getMatches.error", 1.0)
-            return AppResult.Error(error)
+            reportStorageFailure(type, read)
+            return null
         }
+        recordStorageSuccess(type, stored)
+        return PublishedMatches(stored.value, stored.fetchedAtMs)
+    }
 
+    private fun reportStorageFailure(type: String, read: StorageRead): AppException {
+        // UnknownException rather than NetworkException: `downloadFile` also returns null when
+        // the read guard is latched on a 402, and telling the user to check their connection
+        // would be a confident wrong answer.
+        val error = AppException.UnknownException(
+            "No match list available from Appwrite Storage for $type"
+        )
+        val reason = (read as? StorageRead.Failed)?.reason ?: REASON_UNKNOWN
+        Log.e(TAG, "Error fetching matches for type: $type ($reason)", error)
+        sentryBreadcrumb(
+            "network.api",
+            "Error fetching matches",
+            SentryLevel.ERROR,
+            mapOf("type" to type, "error" to error.message, "reason" to reason)
+        )
+        // The five ways this can fail — uninitialised SDK, unconfigured endpoint, a latched
+        // BANDWIDTH guard, a missing file, unparseable JSON — reach the user as the same empty
+        // screen, and used to reach Sentry as the same single message. Only the tag separates
+        // "we are rate-limiting ourselves" from "the server never wrote the file".
+        //
+        // Only the reasons nothing else reports. `download_failed` was already captured by
+        // `AppwriteClient.downloadFile` (or was the device being offline), and a breaker or
+        // rate cap is reported by `AppwriteReadGuard` when it trips — so capturing those here
+        // turned one condition into an event per poll (ANDROID-4H).
+        if (reason == "client_not_ready" || reason.startsWith("parse_")) {
+            Sentry.withScope { scope ->
+                scope.setTag("storage_read_reason", reason)
+                scope.setTag("matches_type", type)
+                Sentry.captureException(error)
+            }
+        }
+        Sentry.metrics().count("repository.getMatches.error", 1.0)
+        return error
+    }
+
+    private fun recordStorageSuccess(type: String, stored: StoredMatches) {
         Sentry.metrics().gauge("repository.matches.count", stored.value.matches.size.toDouble())
         Sentry.metrics().count("repository.getMatches.success", 1.0)
         Sentry.logger().log(SentryLogLevel.INFO, "Repository getMatches success for %s", type)
@@ -102,11 +135,11 @@ object CricketRepository {
                 mapOf("type" to type, "ageMs" to stored.ageMs),
             )
         }
-        return AppResult.Success(stored.value)
     }
 
     private class StoredMatches(
         val value: SanwebMatchesListResponse,
+        val fetchedAtMs: Long,
         val ageMs: Long,
         val isFresh: Boolean,
     )
@@ -117,13 +150,15 @@ object CricketRepository {
         data class Failed(val reason: String) : StorageRead
     }
 
-    private suspend fun readMatchesFromStorage(type: String): StorageRead {
+    /**
+     * [httpMaxAgeMs] bounds the HTTP cache. [getMatches] passes the same age this method then
+     * reports freshness on, so a body that would only be judged stale is not re-downloaded.
+     */
+    private suspend fun readMatchesFromStorage(type: String, httpMaxAgeMs: Long): StorageRead {
         return try {
             val fileId = "$type-matches"
-            // The HTTP cache is bounded by the same age this method then reports on, so a body that
-            // would only be judged stale is not re-downloaded.
             val maxAgeMs = CacheConfig.matchStorageMaxAgeMs(type)
-            val maxAgeSeconds = (maxAgeMs / MILLIS_PER_SECOND).toInt()
+            val maxAgeSeconds = (httpMaxAgeMs / MILLIS_PER_SECOND).toInt()
             val bytes = AppwriteClient.downloadFile("cricket-stats", fileId, maxAgeSeconds)
                 ?: return StorageRead.Failed(downloadFailureReason())
             val json = org.json.JSONObject(String(bytes))
@@ -133,6 +168,7 @@ object CricketRepository {
             StorageRead.Ok(
                 StoredMatches(
                     value = AppJson.decodeFromString<SanwebMatchesListResponse>(dataJson),
+                    fetchedAtMs = fetchedAt,
                     ageMs = ageMs,
                     isFresh = ageMs <= maxAgeMs,
                 )

@@ -63,7 +63,7 @@ Pinned by `LiveUpdatePromotabilityTest` (**androidTest**, API 36+ device), which
 
 ## Match alerts
 
-**Server-sent FCM data messages to a per-match topic.** Until September 2026 nothing sent them: `BouncerFirebaseMessagingService` handled `wicket`/`boundary`/`milestone`/`match_start`/`match_end`, but the only server push was the `cricket-live-updates` live-count broadcast (a widget refresh).
+**Server-sent FCM data messages to a per-match topic.** Until September 2026 nothing sent them: `BouncerFirebaseMessagingService` handled `wicket`/`boundary`/`milestone`/`match_start`/`match_end`, but the only server push was the `cricket-live-updates` live-count broadcast (a widget refresh). That global topic is retired: it woke every install whenever the worldwide live count changed. The server no longer sends it, installs leave it once (`LegacyLiveTopic`), and the device ignores a straggler.
 
 - `match-sync` sends wicket/boundary from `classifyEvent` of the raw line, on a row's **first** write only (a 409 means another execution already alerted); milestones when batter runs cross 50/100/150/200 between runs (in memory; a cold container seeds rather than alerts); and the result on the once-per-match finalising run.
 - The match-list poll sends `match_start` when an id first appears live (`startedIds` in `poll-state`, 6-day memory; the first run after deploy records without sending).
@@ -71,6 +71,6 @@ Pinned by `LiveUpdatePromotabilityTest` (**androidTest**, API 36+ device), which
 - Topic = `match_{id}` (`matchTopic`, in the vendored `fcm.js` and mirrored in Kotlin, both pinned by `FcmJsVendorParityTest`).
 - The server sends every event regardless of listeners; the device decides in `shouldShowMatchAlert` (per-match prefs × the Settings switches, cosmetic until then × quiet hours).
 - Both senders need the **secret** `FIREBASE_SERVICE_ACCOUNT_JSON` + `FIREBASE_PROJECT_ID`. Secret values read back empty from the API, so check the run log: each run logs `FCM not configured` when missing.
-- **The bell opens `MatchFollowSheet`**, which sets two independent things in `MatchSubscriptionManager`: `subscriptions` (the Live Update card) and `alertPrefs` (which alerts; any on ⇒ subscribed to the topic). `ScorePollingWorker` no longer posts notifications.
+- **The bell opens `MatchFollowSheet`**, which sets two independent things in `MatchSubscriptionManager`: `subscriptions` (the Live Update card) and `alertPrefs` (which alerts; any on ⇒ subscribed to the topic). `ScorePollingWorker` no longer posts notifications; it refreshes a placed widget while a followed match is live (5-minute chain, capped at an hour per live stretch, pinned by `ScorePollingFollowUpTest`) and skips the network when no widget is placed.
 
 **Match reminders are listed at Notifications › Reminders.** `ReminderBottomSheet` used to schedule an alarm and record nothing (`RemindersManager.saveReminder` had no caller) and `RemindersActivity` was never launched. The sheet now upserts into `RemindersManager`; `upcoming()` drops fired ones.

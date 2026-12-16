@@ -112,7 +112,7 @@ const MAX_REMEMBERED_FORMATS = 400;
 
 /**
  * One poll: Cricbuzz's live, recent and upcoming lists → the three Storage files, match-start
- * alerts, the live-count broadcast and the daily series walk.
+ * alerts and the daily series walk.
  *
  * This was the whole of the `bouncer-poll-live-matches` function, scheduled every minute on its
  * own. It now runs at the top of every `bouncer-match-sync` run instead, which hands match-sync
@@ -202,45 +202,18 @@ export async function runPoll({ storage, log, error }) {
     }
   }
 
-  // Check if live match count changed and send FCM topic message if so
+  // Per-match start alerts. There is no global broadcast any more: a `cricket-live-updates`
+  // message went out whenever the worldwide live count changed and woke every installed phone, for a
+  // widget refresh most of them had no widget for. Devices leave that topic; a followed match's own
+  // topic carries its start (here) and its result (match-sync's finalising run).
   const liveResult = settled[0]; // "live" is index 0
   if (liveResult.status === "fulfilled") {
     try {
       // Use in-memory data directly — no self-read needed
       const liveData = liveResult.value?.data;
-      const newLiveCount = liveData?.matches?.length ?? liveData?.count ?? 0;
+      // The count only fed that broadcast; dropping it from poll-state is a one-off durable change.
+      delete nextState.liveCount;
 
-      // Stored as JSON because the bucket's allowedFileExtensions is ["json"]. It was previously
-      // written as `live-count.txt`, which Appwrite rejected; the throw was swallowed by the catch
-      // below, so prevCount was ALWAYS 0 and this branch fired an FCM topic push every single
-      // minute that any match was live.
-      //
-      // The count now rides in poll-state, which this run has already downloaded. Reading the
-      // separate `live-count` file every minute was a second download per run for one integer; it
-      // is read only once, to migrate a state file written before `liveCount` existed.
-      let prevCount = 0;
-      if (typeof prevState.liveCount === "number") {
-        prevCount = prevState.liveCount;
-      } else {
-        try {
-          const parsed = parseJsonFile(await storage.getFileDownload(BUCKET_ID, "live-count"));
-          // Tolerate a bare number in case a legacy body ever landed.
-          prevCount = (typeof parsed === "number" ? parsed : parsed?.count) || 0;
-        } catch { /* first run, or legacy non-JSON body */ }
-      }
-      if (newLiveCount !== prevCount) {
-        log(`Live match count changed: ${prevCount} → ${newLiveCount}`);
-
-        // Send FCM BEFORE recording the count so a timeout or throw can't update it without notifying
-        await sendTopicMessage(
-          "cricket-live-updates",
-          { type: newLiveCount > prevCount ? "MATCH_STARTED" : "MATCH_ENDED", liveCount: String(newLiveCount) },
-          { onError: error }
-        );
-      }
-      nextState.liveCount = newLiveCount;
-
-      // Per-match start alerts, to the topic a device subscribes to when it follows a match.
       const { starts, started } = matchStarts({
         matches: liveData?.matches ?? [],
         previous: prevState.startedIds,
@@ -253,7 +226,7 @@ export async function runPoll({ storage, log, error }) {
         await Promise.all(starts.map((m) => sendTopicMessage(matchTopic(m.id), startAlert(m), { onError: error })));
       }
     } catch (e) {
-      error(`FCM state-change check failed: ${e?.message}`);
+      error(`Match start alerts failed: ${e?.message}`);
     }
   }
 

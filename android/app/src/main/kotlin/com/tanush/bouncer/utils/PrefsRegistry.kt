@@ -24,6 +24,8 @@ object PrefsRegistry {
 
     object ScorePolling {
         const val FOLLOWUP_COUNT = "live_followup_count"
+        // The followed live matches FOLLOWUP_COUNT is counting for (ScorePollingWorker).
+        const val FOLLOWUP_MATCH_IDS = "live_followup_match_ids"
     }
 
     object MatchSubscriptions {

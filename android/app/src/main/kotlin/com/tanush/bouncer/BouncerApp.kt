@@ -27,9 +27,9 @@ import com.tanush.bouncer.data.remote.AppwriteReadGuard
 import com.tanush.bouncer.data.repository.HighlightsRepository
 import com.tanush.bouncer.network.HttpClientProvider
 import com.tanush.bouncer.network.PlayerImages
-import com.google.firebase.messaging.FirebaseMessaging
 import com.tanush.bouncer.services.AICacheService
 import com.tanush.bouncer.services.DatabaseCleanupWorker
+import com.tanush.bouncer.services.LegacyLiveTopic
 import com.tanush.bouncer.services.MatchCacheService
 import com.tanush.bouncer.services.ScorePollingWorker
 import com.tanush.bouncer.services.SeriesSyncWorker
@@ -233,13 +233,9 @@ class BouncerApp : Application() {
         applicationScope.launch(Dispatchers.IO) {
             Sentry.metrics().count("app_start", 1.0)
             Sentry.metrics().gauge("app_init_components", 4.0)
-            FirebaseMessaging.getInstance().subscribeToTopic("cricket-live-updates")
-                .addOnCompleteListener { task ->
-                    if (!task.isSuccessful) {
-                        Log.w(TAG, "FCM topic subscription failed: ${task.exception?.message}")
-                        Sentry.captureException(task.exception ?: Exception("FCM subscribe failed"))
-                    }
-                }
+            // No global topic any more: alerts arrive on the topic of each followed match. Installs
+            // that joined the old live-count broadcast leave it once.
+            initializeSafely("LegacyLiveTopic") { LegacyLiveTopic.leaveOnce(this@BouncerApp) }
             // Workers after first frame — not needed for launch.
             kotlinx.coroutines.delay(500L)
             applicationScope.launch(Dispatchers.IO) {
