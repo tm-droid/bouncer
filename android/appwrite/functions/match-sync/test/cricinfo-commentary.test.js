@@ -398,10 +398,10 @@ function fakeDb() {
   const writes = [];
   return {
     writes,
-    listDocuments: async () => ({ documents: [] }),
-    updateDocument: async (_db, table, rowId, data) => { writes.push({ op: "update", table, rowId, data }); return { $id: rowId }; },
-    createDocument: async (_db, table, rowId, data) => { writes.push({ op: "create", table, rowId, data }); return { $id: rowId }; },
-    deleteDocument: async (_db, table, rowId) => { writes.push({ op: "delete", table, rowId }); return {}; },
+    listRows: async () => ({ rows: [] }),
+    updateRow: async (_db, table, rowId, data) => { writes.push({ op: "update", table, rowId, data }); return { $id: rowId }; },
+    createRow: async (_db, table, rowId, data) => { writes.push({ op: "create", table, rowId, data }); return { $id: rowId }; },
+    deleteRow: async (_db, table, rowId) => { writes.push({ op: "delete", table, rowId }); return {}; },
   };
 }
 

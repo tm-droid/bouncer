@@ -6,11 +6,37 @@ import { parseJsonFile, fileText } from "../src/storageJson.js";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
-// The shape node-appwrite 15 actually returns for an application/json file, and the one every
+// The shape node-appwrite (15 and 33) returns for an application/json file, and the one every
 // reader assumed it would never see.
 test("an already-parsed object passes straight through", () => {
   const map = { 153904: 1785287019229 };
   assert.deepEqual(parseJsonFile(map), map);
+});
+
+// The shape node-appwrite 33 returns: json-bigint builds every object with Object.create(null),
+// nested ones too, and an integer past 2^53 becomes a BigInt.
+test("a json-bigint object comes back as ordinary objects", () => {
+  const nested = Object.assign(Object.create(null), { p: 0.512, over: 3 });
+  const raw = Object.assign(Object.create(null), { 153904: nested, list: [Object.assign(Object.create(null), { a: 1 })] });
+  Object.defineProperty(raw, "toString", { value: () => "sdk", enumerable: false });
+  const parsed = parseJsonFile(raw);
+  assert.equal(Object.getPrototypeOf(parsed), Object.prototype);
+  assert.equal(Object.getPrototypeOf(parsed[153904]), Object.prototype);
+  assert.equal(Object.getPrototypeOf(parsed.list[0]), Object.prototype);
+  assert.deepEqual(parsed, { 153904: { p: 0.512, over: 3 }, list: [{ a: 1 }] });
+  // What a reader written against JSON.parse does with it, and what threw on the raw object.
+  assert.equal(parsed.hasOwnProperty("153904"), true);
+  assert.equal(`${parsed[153904]}`, "[object Object]");
+  assert.throws(() => `${nested}`, TypeError);
+});
+
+test("a BigInt from json-bigint becomes a number, so the file can be written back", () => {
+  const raw = Object.assign(Object.create(null), { big: 9007199254740993n });
+  assert.throws(() => JSON.stringify(raw), TypeError);
+  const parsed = parseJsonFile(raw);
+  assert.equal(typeof parsed.big, "number");
+  assert.equal(JSON.stringify(parsed), JSON.stringify({ big: 9007199254740993 }));
+  assert.equal(fileText(raw), JSON.stringify({ big: 9007199254740993 }));
 });
 
 test("bytes are still decoded", () => {

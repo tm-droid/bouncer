@@ -17,7 +17,7 @@
 //
 // The `--with-node-modules` flag is not optional here: this function has repeatedly failed to build
 // from a source-only archive (an Appwrite sidecar bug), which the VCS path could not do anyway.
-import { Client, Storage, Databases, Query } from "node-appwrite";
+import { Client, Storage, TablesDB, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { createHash } from "crypto";
 import { parseJsonFile } from "./storageJson.js";
@@ -606,7 +606,7 @@ async function writeHeld(e, out, { db, error }) {
     const data = commentaryRowData({
       matchId: e.matchId, innings: e.innings, ball: e.ball, sortKey: e.sortKey, line, clean: e.clean, provider: out.provider, fill: e.fill === true,
     });
-    await db.createDocument(DB_ID, COMMENTARY_COL, e.rowId, data, READ_ANY);
+    await db.createRow(DB_ID, COMMENTARY_COL, e.rowId, data, READ_ANY);
     heldMap().delete(e.rowId);
     await supersedeOlder({ db, error, matchId: e.matchId, rowId: e.rowId, ts: e.ts, data });
     return true;
@@ -784,7 +784,7 @@ async function supersedeOlder({ db, error, matchId, rowId, ts, data }) {
   }
   if (!prior || prior.rowId === rowId) return null;
   try {
-    await db.deleteDocument(DB_ID, COMMENTARY_COL, prior.rowId);
+    await db.deleteRow(DB_ID, COMMENTARY_COL, prior.rowId);
   } catch (e) {
     if (e?.code !== 404) error?.(`Superseded row not deleted (${matchId}/${data.ball}): ${e?.message}`);
   }
@@ -827,7 +827,7 @@ async function flushSituation({ db, matchId, state, deliveries, terminal, error 
   const sortKey = next ? next.ts - 1 : Math.max(lastTs, p.ts) + 1;
   state.pending = null;
   try {
-    await db.createDocument(DB_ID, COMMENTARY_COL, docId(`${matchId}:situation:${p.type}:${p.innings}:${p.ts}`), {
+    await db.createRow(DB_ID, COMMENTARY_COL, docId(`${matchId}:situation:${p.type}:${p.innings}:${p.ts}`), {
       match_id: matchId,
       innings: p.innings,
       ball: "",
@@ -1095,7 +1095,7 @@ async function seedOverHistory({ db, matchId, error }) {
   if (readsThisRun + 1 > READ_BUDGET_PER_RUN) return; // next run
   readsThisRun++;
   try {
-    const row = await db.getDocument(DB_ID, SCORECARD_COL, sanitizeMatchId(matchId));
+    const row = await db.getRow(DB_ID, SCORECARD_COL, sanitizeMatchId(matchId));
     const scorecard = JSON.parse(row?.scorecard ?? "{}");
     const stored = scorecard?.overs;
     overHistoryByMatch.set(matchId, mergeOverHistory(stored, overHistoryByMatch.get(matchId)));
@@ -1586,7 +1586,7 @@ async function syncRun({ res, log, error, client, storage }, run) {
   }
 
   readsThisRun = 0;
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   // Held deliveries are offered to the writer first thing, and the backlog is saved on every path
   // out of this run — including the early returns with nothing live, because a match that ended
@@ -3279,7 +3279,7 @@ export async function syncMatch({ db, matchId, title, commentaryCap, storeCommen
   }
   // Skip writing a hollow snapshot: parseLiveDetail returns an all-null skeleton when the
   // live page has no miniscore yet (pre-toss, parse miss, or error page). Writing it renders
-  // a blank detail screen and — because upsertDetail uses updateDocument — would overwrite
+  // a blank detail screen and — because upsertDetail uses updateRow — would overwrite
   // previously-good data. Legit pre-match states still carry a status or a 0/0 score.
   const detailHasContent =
     !!detail.score ||
@@ -3494,7 +3494,7 @@ export async function syncMatch({ db, matchId, title, commentaryCap, storeCommen
 
     const data = commentaryRowData({ matchId, innings, ball, sortKey: item.timestamp, line, clean, provider: pre.provider, fill: item.cricinfo === true });
     try {
-      await db.createDocument(DB_ID, COMMENTARY_COL, rowId, data, READ_ANY);
+      await db.createRow(DB_ID, COMMENTARY_COL, rowId, data, READ_ANY);
       advance(itemTs);
       written++;
       const supersededEvent = await supersedeOlder({ db, error, matchId, rowId, ts: itemTs, data });
@@ -3564,12 +3564,12 @@ async function upsertDetail({ db, matchId, detail, error }) {
   // reader uses it as a freshness signal.
   if (lastDetailBody.get(matchId) === data.payload) return;
   try {
-    await db.updateDocument(DB_ID, DETAIL_COL, rowId, data);
+    await db.updateRow(DB_ID, DETAIL_COL, rowId, data);
     lastDetailBody.set(matchId, data.payload);
   } catch (e) {
     if (e?.code === 404) {
       try {
-        await db.createDocument(DB_ID, DETAIL_COL, rowId, data, READ_ANY);
+        await db.createRow(DB_ID, DETAIL_COL, rowId, data, READ_ANY);
         lastDetailBody.set(matchId, data.payload);
       } catch (e2) {
         if (e2?.code !== 409) error(`Detail create failed (${matchId}): ${e2?.message}`);
@@ -3598,12 +3598,12 @@ async function upsertScorecard({ db, matchId, scorecard, force = false, error })
     lastScorecardWrite.set(matchId, { body: data.scorecard, outline, at: now });
   };
   try {
-    await db.updateDocument(DB_ID, SCORECARD_COL, rowId, data);
+    await db.updateRow(DB_ID, SCORECARD_COL, rowId, data);
     remember();
   } catch (e) {
     if (e?.code === 404) {
       try {
-        await db.createDocument(DB_ID, SCORECARD_COL, rowId, data, READ_ANY);
+        await db.createRow(DB_ID, SCORECARD_COL, rowId, data, READ_ANY);
         remember();
       } catch (e2) {
         if (e2?.code !== 409) error(`Scorecard create failed (${matchId}): ${e2?.message}`);
@@ -3700,12 +3700,12 @@ async function commentaryWatermark({ db, matchId, error }) {
     throw new Error(`[READ-BUDGET-402] per-run read cap exceeded (${readsThisRun} > ${READ_BUDGET_PER_RUN}) — aborting`);
   }
   try {
-    const res = await db.listDocuments(DB_ID, COMMENTARY_COL, [
+    const res = await db.listRows(DB_ID, COMMENTARY_COL, [
       Query.equal("match_id", matchId),
       Query.orderDesc("sort_key"),
       Query.limit(1),
     ]);
-    return Number(res?.documents?.[0]?.sort_key) || 0;
+    return Number(res?.rows?.[0]?.sort_key) || 0;
   } catch (e) {
     // 404 = the table has nothing for this match, so nothing has been written for it either.
     if (e?.code === 404) return 0;

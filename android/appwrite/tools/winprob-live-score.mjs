@@ -338,8 +338,8 @@ async function fromStorage(since) {
   const projectId = process.env.APPWRITE_PROJECT_ID || props.APPWRITE_PROJECT_ID;
   const apiKey = process.env.APPWRITE_API_KEY || props.APPWRITE_API_KEY;
   if (!endpoint || !projectId || !apiKey) throw new Error("missing APPWRITE_ENDPOINT / APPWRITE_PROJECT_ID / APPWRITE_API_KEY");
-  // Plain REST: node-appwrite 15's fetch shim (node-fetch-native-with-agent) throws
-  // "invalid onError method" under Node 26's undici, and the scorer needs only two calls.
+  // Plain REST, written when node-appwrite 15's fetch shim (node-fetch-native-with-agent) threw
+  // "invalid onError method" under Node 26's undici (33 uses undici itself). Two calls need no SDK.
   const headers = { "X-Appwrite-Project": projectId, "X-Appwrite-Key": apiKey };
   const q = (method, attribute, values) => JSON.stringify(attribute ? { method, attribute, values } : { method, values });
   const Query = {

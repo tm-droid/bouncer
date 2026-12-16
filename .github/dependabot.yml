@@ -56,6 +56,10 @@ updates:
   # Each one groups all its updates into a single PR and allows one open PR at a time: ten
   # ungrouped directories at the old limit of 5 would be up to fifty PRs a week at one
   # maintainer, which is how a review queue stops being read at all.
+  #
+  # node-appwrite majors are NOT ignored. The functions used to pin 15 here and drifted 18 majors
+  # behind; a server SDK major is a migration to review (read sdk-for-node's CHANGELOG for each
+  # major, grep the call sites), but it has to show up to be reviewed.
   - package-ecosystem: "npm"
     directory: "/android/appwrite/functions/api"
     schedule:
@@ -64,14 +68,6 @@ updates:
     labels:
       - "dependencies"
       - "appwrite"
-    ignore:
-      # node-appwrite 15 is a deliberate pin, not drift. The functions are written against its
-      # API surface — `listDocuments` (there is no `listRows`), and `parseJsonFile` returning an
-      # already-parsed object for application/json, which is the bug that made player-search
-      # rebuild its whole index on every query. A major bump here is a migration with its own
-      # verification, not a dependency refresh.
-      - dependency-name: "node-appwrite"
-        update-types: ["version-update:semver-major"]
     groups:
       api:
         patterns:
@@ -85,14 +81,6 @@ updates:
     labels:
       - "dependencies"
       - "appwrite"
-    ignore:
-      # node-appwrite 15 is a deliberate pin, not drift. The functions are written against its
-      # API surface — `listDocuments` (there is no `listRows`), and `parseJsonFile` returning an
-      # already-parsed object for application/json, which is the bug that made player-search
-      # rebuild its whole index on every query. A major bump here is a migration with its own
-      # verification, not a dependency refresh.
-      - dependency-name: "node-appwrite"
-        update-types: ["version-update:semver-major"]
     groups:
       match-sync:
         patterns:
@@ -106,14 +94,6 @@ updates:
     labels:
       - "dependencies"
       - "appwrite"
-    ignore:
-      # node-appwrite 15 is a deliberate pin, not drift. The functions are written against its
-      # API surface — `listDocuments` (there is no `listRows`), and `parseJsonFile` returning an
-      # already-parsed object for application/json, which is the bug that made player-search
-      # rebuild its whole index on every query. A major bump here is a migration with its own
-      # verification, not a dependency refresh.
-      - dependency-name: "node-appwrite"
-        update-types: ["version-update:semver-major"]
     groups:
       train-win-probability:
         patterns:

@@ -51,7 +51,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Client, Functions, Databases } from "node-appwrite";
+import { Client, Functions, TablesDB } from "node-appwrite";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, "..", "..");
@@ -419,7 +419,7 @@ async function cleanup({ databases, config, keys }) {
   let failed = 0;
   for (const key of keys) {
     try {
-      await databases.deleteDocument(config.dbId, config.colId, docId(key));
+      await databases.deleteRow(config.dbId, config.colId, docId(key));
       deleted += 1;
     } catch (e) {
       // 404 means the row was never written (503 path) — not a failure.
@@ -477,7 +477,7 @@ if (mode === "--dry-run") {
 const config = loadConfig();
 const client = new Client().setEndpoint(config.endpoint).setProject(config.projectId).setKey(config.apiKey);
 const functions = new Functions(client);
-const databases = new Databases(client);
+const databases = new TablesDB(client);
 
 if (mode === "--cleanup-only") {
   const keys = RAMP_LEVELS.flatMap((level) =>

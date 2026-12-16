@@ -75,8 +75,8 @@ function fakeDb() {
   };
   return {
     writes,
-    updateDocument: record("update"),
-    createDocument: record("create"),
+    updateRow: record("update"),
+    createRow: record("create"),
   };
 }
 

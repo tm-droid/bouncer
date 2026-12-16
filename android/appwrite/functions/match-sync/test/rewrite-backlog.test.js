@@ -49,9 +49,9 @@ function fakeDb({ failCreate = () => null } = {}) {
   const writes = [];
   return {
     writes,
-    listDocuments: async () => ({ documents: [] }),
-    updateDocument: async (_db, table, rowId, data) => { writes.push({ op: "update", table, rowId, data }); return { $id: rowId }; },
-    createDocument: async (_db, table, rowId, data) => {
+    listRows: async () => ({ rows: [] }),
+    updateRow: async (_db, table, rowId, data) => { writes.push({ op: "update", table, rowId, data }); return { $id: rowId }; },
+    createRow: async (_db, table, rowId, data) => {
       const err = failCreate(rowId);
       if (err) throw err;
       writes.push({ op: "create", table, rowId, data });

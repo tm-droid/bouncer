@@ -7,6 +7,6 @@
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "node-appwrite": "^15.0.0"
+    "node-appwrite": "^33.0.0"
   }
 }
