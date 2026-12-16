@@ -15,33 +15,16 @@
 import { Client, Storage } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { CRICBUZZ_BASE, CricbuzzBlockedError, fetchHtml, resetThrottleState } from "./cricbuzz-http.js";
-import { INDEX_FILE_ID, INDEX_TTL_MS, buildIndex, indexPlan, mergePlayers, rankPlayers } from "./playerIndex.js";
+import { INDEX_FILE_ID, INDEX_TTL_MS, boundQuery, buildIndex, indexPlan, mergePlayers, rankPlayers } from "./playerIndex.js";
 import { parseJsonFile } from "./storageJson.js";
 
 const BUCKET_ID = process.env.MATCH_CACHE_BUCKET_ID || "cricket-stats";
 const MAX_RESULTS = 10;
 const MIN_QUERY_LENGTH = 2;
 
-// Per-device rate limit. The device already debounces and caches, so this is a backstop against a
-// client bug, not the primary control — see AppwriteReadGuard's EXECUTIONS caps for the other side.
-const DEVICE_WINDOW_MS = 60_000;
-const MAX_PER_DEVICE_PER_WINDOW = 20;
-/** Container-scoped and therefore approximate: a device spread across containers gets more. */
-const deviceHits = new Map();
-
-function rateLimited(deviceId, now) {
-  if (!deviceId) return false;
-  const hits = (deviceHits.get(deviceId) ?? []).filter((t) => now - t < DEVICE_WINDOW_MS);
-  hits.push(now);
-  deviceHits.set(deviceId, hits);
-  // Bound the map: it is keyed by client-supplied ids and lives for the container's life.
-  if (deviceHits.size > 500) {
-    for (const [k, v] of deviceHits) {
-      if (v.every((t) => now - t >= DEVICE_WINDOW_MS)) deviceHits.delete(k);
-    }
-  }
-  return hits.length > MAX_PER_DEVICE_PER_WINDOW;
-}
+// Rate limiting is the router's (`../rateLimit.js`): every public route is counted per caller IP,
+// and per device when the device names itself. This handler used to keep a device-only limit that
+// a request without `x-bouncer-device` skipped entirely.
 
 export default async ({ req, res, log, error }) => {
   // Upstream reachability probe, run from inside the container. Cricbuzz and Cricinfo block
@@ -71,15 +54,9 @@ export default async ({ req, res, log, error }) => {
       : res.json({ rebuilt: false }, 500);
   }
 
-  const query = String(parseBody(req)?.q ?? "").trim();
+  const query = boundQuery(parseBody(req)?.q);
   if (query.length < MIN_QUERY_LENGTH) {
     return res.json({ players: [], reason: "query_too_short" });
-  }
-
-  const deviceId = req.headers?.["x-bouncer-device"] ?? "";
-  if (rateLimited(deviceId, Date.now())) {
-    log(`rate limited device ${deviceId}`);
-    return res.json({ players: [], reason: "rate_limited" }, 429);
   }
 
   const storage = newStorage();

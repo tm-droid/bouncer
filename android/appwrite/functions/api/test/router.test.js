@@ -70,3 +70,24 @@ test("a route that outlives its budget is answered for, not waited on", async ()
   assert.equal(await withTimeout(never, 20, () => "timed out"), "timed out");
   assert.equal(await withTimeout(Promise.resolve("done"), 1000, () => "timed out"), "done");
 });
+
+test("every public route has a per-caller rate limit", async () => {
+  // A route added without one would be callable by anyone at any rate, against an org-wide
+  // executions quota the per-minute sync shares.
+  const { ROUTE_LIMITS } = await import("../src/rateLimit.js");
+  assert.deepEqual(Object.keys(ROUTE_LIMITS).sort(), Object.keys(ROUTES).sort());
+});
+
+test("a caller over its limit is answered 429 before the handler runs", async () => {
+  const res = { json: (body, status = 200) => ({ body, status }) };
+  // Until the limit, the presence handler answers (an error: no key, no body); after it, the router.
+  const headers = { "x-appwrite-client-ip": "203.0.113.77" };
+  let last;
+  for (let i = 0; i < 100; i++) {
+    last = await handler({ req: { path: "/presence", headers, body: "" }, res, log() {}, error() {} });
+    if (last.status === 429) break;
+  }
+  assert.equal(last.status, 429);
+  assert.equal(last.body.error, "rate_limited");
+  assert.equal(last.body.ok, false);
+});

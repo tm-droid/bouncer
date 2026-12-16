@@ -152,6 +152,25 @@ export async function buildIndex(log) {
 }
 
 /**
+ * Most of a player-search query that is ranked: [MAX_QUERY_TOKENS] words, [MAX_QUERY_CHARS]
+ * characters.
+ *
+ * Ranking runs an edit-distance DP for every query token against every word of every indexed
+ * player, so its cost grows with the query, and only a minimum length was enforced: one anonymous
+ * request with a 100 KB token could hold a container for most of the route's 90 s budget. No real
+ * name needs more than this, so a longer query is cut rather than refused: what a person typed
+ * still searches.
+ */
+export const MAX_QUERY_CHARS = 64;
+export const MAX_QUERY_TOKENS = 4;
+
+export function boundQuery(raw, maxChars = MAX_QUERY_CHARS, maxTokens = MAX_QUERY_TOKENS) {
+  // The first slice only keeps `split` from walking a huge body; the real bounds are below.
+  const tokens = String(raw ?? "").slice(0, maxChars * 4).trim().split(/\s+/).filter(Boolean);
+  return tokens.slice(0, maxTokens).join(" ").slice(0, maxChars).trim();
+}
+
+/**
  * Accent-folded, lowercased, punctuation-free, single-spaced.
  *
  * Mirrors `normalizeForSearch` in the app's `utils/SearchText.kt`. Both are pinned against

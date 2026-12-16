@@ -15,6 +15,7 @@ import playerSearch from "./player-search/main.js";
 import presence from "./presence/main.js";
 import highlights from "./highlights/main.js";
 import prune from "./prune/main.js";
+import { createRateLimiter } from "./rateLimit.js";
 
 /**
  * On-demand routes, by the execution's path. The device sends one of these; nothing else is served.
@@ -25,9 +26,16 @@ import prune from "./prune/main.js";
  */
 export const ROUTES = {
   "/news": { handler: news, timeoutMs: 30_000 },
-  "/player-search": { handler: playerSearch, timeoutMs: 90_000 },
-  "/presence": { handler: presence, timeoutMs: 15_000 },
+  // `players: []` keeps the shape the device parses; it was this handler's own 429 body.
+  "/player-search": { handler: playerSearch, timeoutMs: 90_000, limitedBody: { players: [] } },
+  "/presence": { handler: presence, timeoutMs: 15_000, limitedBody: { ok: false } },
 };
+
+/**
+ * Per-caller limits for every route above, counted before the handler runs (see rateLimit.js for
+ * why the key is Appwrite's client IP and not the device's own header). Container-scoped.
+ */
+const limiter = createRateLimiter();
 
 /**
  * [work]'s result, or [onTimeout]'s once [ms] has passed.
@@ -117,6 +125,11 @@ export default async (context) => {
   const path = routeOf(req.path);
   const route = ROUTES[path];
   if (!route) return res.json({ error: "unknown_route", path: req.path ?? null }, 404);
+  const verdict = limiter.check(path, req.headers);
+  if (verdict.limited) {
+    log(`${path}: rate limited by ${verdict.by} (ip ${verdict.ip}, device ${verdict.device ?? "none"})`);
+    return res.json({ ...(route.limitedBody ?? {}), error: "rate_limited", reason: "rate_limited" }, 429);
+  }
   return withTimeout(route.handler(context), route.timeoutMs, () => {
     error(`${path} exceeded its ${route.timeoutMs / 1000}s budget`);
     return res.json({ error: "route_timeout", path }, 504);
