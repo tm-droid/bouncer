@@ -36,7 +36,7 @@ class MatchPresenceDedupeTest {
     }
 
     private fun accept() {
-        coEvery { AppwriteClient.executeFunctionDetailed(any(), any()) } returns FunctionOutcome.Success("{}")
+        coEvery { AppwriteClient.executeFunctionDetailed(any(), any()) } returns FunctionOutcome.Success("""{"ok":true}""")
     }
 
     @Test
