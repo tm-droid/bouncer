@@ -19,16 +19,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.HapticsPreference
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 
@@ -56,8 +54,7 @@ fun SettingsItemV2(
     val typography = BouncerThemeV2.typography
     val spacing = BouncerThemeV2.spacing
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
 
     val act = onClick?.let { action ->
         {

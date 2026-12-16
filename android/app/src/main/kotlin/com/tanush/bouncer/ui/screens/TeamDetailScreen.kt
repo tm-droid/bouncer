@@ -78,7 +78,7 @@ import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
 import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import com.tanush.bouncer.ui.components.v2.ShimmerMatchCard
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.HapticsPreference
 import com.tanush.bouncer.utils.rememberHapticFeedback
 import com.tanush.bouncer.utils.shareText
 import com.tanush.bouncer.viewmodels.LiveActivityViewModel
@@ -335,7 +335,7 @@ private fun FavouriteAction(teamName: String) {
     val favourites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val isFavourite = teamName in favourites
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
     val haptics = rememberHapticFeedback()
     IconButton(
         onClick = {

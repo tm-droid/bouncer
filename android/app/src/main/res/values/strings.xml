@@ -668,4 +668,11 @@
     <string name="notifications_rationale_body">Bouncer only notifies you about the matches and teams you follow and the reminders you set. Android asks once more; after that, notifications can only be turned on in Settings.</string>
     <string name="notifications_rationale_not_now">Not now</string>
     <!-- End workstream D -->
+    <!-- Workstream F: navigation labels, onboarding pager, widget picker -->
+    <string name="nav_tab_home">Home</string>
+    <string name="nav_tab_series">Series</string>
+    <string name="nav_tab_news">News</string>
+    <string name="nav_tab_more">More</string>
+    <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
+    <string name="widget_automatic_subtitle">A live match you follow, or else the first live match</string>
 </resources>

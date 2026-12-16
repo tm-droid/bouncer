@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -42,7 +41,7 @@ import com.tanush.bouncer.ui.homeCrestShared
 import com.tanush.bouncer.ui.screens.FormResult
 import com.tanush.bouncer.ui.screens.formResult
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.HapticsPreference
 import com.tanush.bouncer.utils.rememberHapticFeedback
 import androidx.compose.foundation.layout.heightIn
 
@@ -76,8 +75,7 @@ fun MatchCardV2(
     val colors = BouncerThemeV2.colors
     val spacing = BouncerThemeV2.spacing
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
 
     var showContextMenu by remember { mutableStateOf(false) }
     var showFollowSheet by remember { mutableStateOf(false) }
@@ -220,8 +218,7 @@ private fun MatchCardHeaderRow(
 @Composable
 private fun SubscribeBellButton(isSubscribed: Boolean, onToggle: () -> Unit) {
     val colors = BouncerThemeV2.colors
-    val context = LocalContext.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
     val haptics = rememberHapticFeedback()
     IconButton(
         onClick = {

@@ -17,10 +17,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,7 +27,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.managers.FavouriteTeamsManager
-import com.tanush.bouncer.ui.components.v2.BottomNavBarV2
+import com.tanush.bouncer.ui.navigation.AdaptiveNavigationFrame
 import com.tanush.bouncer.ui.navigation.BouncerNavHost
 import com.tanush.bouncer.ui.navigation.BouncerScreen
 import com.tanush.bouncer.ui.navigation.LocalOpenRoute
@@ -86,7 +84,7 @@ private val LIVE_LIST_ROUTES = setOf(BouncerScreen.Home.route)
  * An unrecognised stored value (a rename, a downgrade) falls back to System rather than throwing —
  * a corrupt preference should cost the user their choice, not the launch.
  */
-private fun loadThemeMode(context: android.content.Context): ThemeModeV2 {
+internal fun loadThemeMode(context: android.content.Context): ThemeModeV2 {
     val stored = PreferencesHelper.getString(
         context,
         PreferencesHelper.KEY_THEME_VARIANT,
@@ -136,7 +134,7 @@ fun BouncerAppContent(
     // read a few lines below for onboarding state, so this costs an in-memory map lookup.
     var themeMode by rememberSaveable { mutableStateOf(loadThemeMode(context)) }
 
-    ReducedMotionPreference()
+    MotionAndHapticsPreferences()
 
     // Hoisted so the match overlay can navigate the app underneath it (its series, teams, players).
     val navController = rememberNavController()
@@ -202,17 +200,6 @@ fun BouncerAppContent(
     }
 }
 
-/** Applies the saved reduced-motion preference to [BouncerMotion]. */
-@Composable
-private fun ReducedMotionPreference() {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        BouncerMotion.applyReducedMotionPreference(
-            PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_REDUCED_MOTION, false)
-        )
-    }
-}
-
 /** Hosts the shared-element scope the Home rows and the match header pair their crests through. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -274,7 +261,7 @@ private fun currentListEntry(opened: CricketMatch, viewModel: LiveActivityViewMo
  *
  * Uses Jetpack Navigation Compose for type-safe routing with:
  * - BouncerNavHost for screen destinations
- * - PremiumBottomNavBar for primary tab navigation
+ * - AdaptiveNavigationFrame for the primary tabs (a bottom bar, or a rail on a wide window)
  * - Proper back stack management
  *
  * @param viewModel ViewModel for live match data
@@ -314,13 +301,11 @@ fun MainAppContainer(
     val owner = BouncerScreen.ownerTab(currentRoute)
     LaunchedEffect(owner) { if (owner != null) lastOwnedTab = owner }
     val bottomNavRoute = owner ?: lastOwnedTab
-    val showBottomNav = currentRoute != BouncerScreen.Onboarding.route
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BouncerThemeV2.colors.background)
-    ) {
+    AdaptiveNavigationFrame(
+        showNavigation = currentRoute != BouncerScreen.Onboarding.route,
+        litRoute = bottomNavRoute,
+        onTabSelected = { route -> navController.selectTab(route, bottomNavRoute, currentRoute) },
+    ) { contentModifier ->
         // Content Area — NavHost handles all screen routing
         BouncerNavHost(
             navController = navController,
@@ -330,19 +315,8 @@ fun MainAppContainer(
             isOnboardingComplete = isOnboardingComplete,
             themeMode = themeMode,
             onThemeModeChanged = onThemeModeChanged,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (showBottomNav) Modifier.padding(bottom = 80.dp) else Modifier)
+            modifier = contentModifier,
         )
-
-        // Bottom Navigation Bar (V2)
-        if (showBottomNav) {
-            BottomNavBarV2(
-                currentRoute = bottomNavRoute,
-                onTabSelected = { route -> navController.selectTab(route, bottomNavRoute, currentRoute) },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
-        }
     }
 }
 

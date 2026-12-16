@@ -4,12 +4,38 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import io.sentry.Sentry
 
+/**
+ * The user's "Haptic feedback" setting, live.
+ *
+ * Every consumer used to read the preference once, inside `remember {}`, so turning vibrations off
+ * in More changed nothing until the screen holding the read left the composition, and some screens
+ * only after a cold start. The app root now collects the preference flow and applies each value
+ * here (`observeMotionAndHaptics`); this is snapshot state, so a composable that reads [enabled]
+ * recomposes when it changes.
+ */
+object HapticsPreference {
+    var enabled by mutableStateOf(true)
+        private set
+
+    fun update(enabled: Boolean) {
+        this.enabled = enabled
+    }
+}
+
+/**
+ * Haptics that honour [HapticsPreference]. The gate is here as well as at the call sites, so a
+ * caller holding an old copy of the setting still goes quiet the moment it is switched off.
+ */
 class HapticFeedback(private val view: View) {
     fun click() {
+        if (!HapticsPreference.enabled) return
         try {
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         } catch (e: Exception) {
@@ -19,6 +45,7 @@ class HapticFeedback(private val view: View) {
     }
     
     fun longPress() {
+        if (!HapticsPreference.enabled) return
         try {
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         } catch (e: Exception) {
@@ -28,6 +55,7 @@ class HapticFeedback(private val view: View) {
     }
     
     fun success() {
+        if (!HapticsPreference.enabled) return
         try {
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         } catch (e: Exception) {
@@ -37,6 +65,7 @@ class HapticFeedback(private val view: View) {
     }
     
     fun error() {
+        if (!HapticsPreference.enabled) return
         try {
             view.performHapticFeedback(HapticFeedbackConstants.REJECT)
         } catch (e: Exception) {
@@ -55,6 +84,7 @@ class HapticFeedback(private val view: View) {
      * long-press, a result a confirm. CONFIRM is API 30+, so older devices get a plain click.
      */
     fun event(kind: HapticEvent) {
+        if (!HapticsPreference.enabled) return
         val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HapticFeedbackConstants.CONFIRM
         } else {
