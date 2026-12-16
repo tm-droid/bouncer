@@ -32,6 +32,41 @@ class AppUpdatePolicyTest {
     }
 
     @Test
+    fun `a minimum no build could satisfy is ignored, not obeyed`() {
+        // Appwrite audit C2: app-config sat in a guest-writable bucket, so one upload of
+        // {"minVersionCode": 2147483647} would have locked every install behind "Update Bouncer"
+        // with nothing to update to.
+        assertFalse(AppUpdatePolicy.belowMinimum(ciBuild, Int.MAX_VALUE))
+        assertFalse(AppUpdatePolicy.belowMinimum(ciBuild, AppUpdatePolicy.MAX_PLAUSIBLE_VERSION_CODE + 1))
+        assertFalse(AppUpdatePolicy.belowMinimum(ciBuild, ciBuild + AppUpdatePolicy.MAX_MINIMUM_LEAD + 1))
+        assertTrue(AppUpdatePolicy.implausibleMinimum(ciBuild, Int.MAX_VALUE))
+        assertTrue(AppUpdatePolicy.implausibleMinimum(ciBuild, ciBuild + AppUpdatePolicy.MAX_MINIMUM_LEAD + 1))
+    }
+
+    @Test
+    fun `a minimum within the plausible lead still retires the build`() {
+        assertTrue(AppUpdatePolicy.belowMinimum(ciBuild, ciBuild + AppUpdatePolicy.MAX_MINIMUM_LEAD))
+        assertFalse(AppUpdatePolicy.implausibleMinimum(ciBuild, ciBuild + AppUpdatePolicy.MAX_MINIMUM_LEAD))
+        assertFalse(AppUpdatePolicy.implausibleMinimum(ciBuild, ciBuild))
+        assertFalse(AppUpdatePolicy.implausibleMinimum(ciBuild, null))
+    }
+
+    @Test
+    fun `the plausible ceiling holds even when the lead would allow it`() {
+        val nearCeiling = AppUpdatePolicy.MAX_PLAUSIBLE_VERSION_CODE - 10
+        assertTrue(AppUpdatePolicy.belowMinimum(nearCeiling, AppUpdatePolicy.MAX_PLAUSIBLE_VERSION_CODE))
+        assertFalse(AppUpdatePolicy.belowMinimum(nearCeiling, AppUpdatePolicy.MAX_PLAUSIBLE_VERSION_CODE + 1))
+    }
+
+    @Test
+    fun `a local build never reports a minimum as implausible`() {
+        // A debug build is versionCode 8, so any real minimum is far "ahead" of it. It is never
+        // gated, and a published minimum must not raise an error from every developer launch.
+        assertFalse(AppUpdatePolicy.implausibleMinimum(8, ciBuild))
+        assertFalse(AppUpdatePolicy.implausibleMinimum(8, Int.MAX_VALUE))
+    }
+
+    @Test
     fun `the app-config file parses, and anything unreadable is no minimum`() {
         assertEquals(1234, AppUpdatePolicy.parseMinimum("""{"minVersionCode":1234,"note":"x"}""".toByteArray()))
         assertNull(AppUpdatePolicy.parseMinimum("""{"minVersionCode":0}""".toByteArray()))

@@ -75,11 +75,12 @@ object CacheConfig {
     const val AI_CACHE_EVICTION_CHECK_EVERY_N_WRITES = 25
     // Replay of permanent rows whose Appwrite mirror was dropped (write breaker open, network
     // failure). Bounded per pass and spaced out: the trigger is a breaker CLOSING, so an unbounded
-    // drain would spike the very write window that was just unblocked. 50 writes spread over ~10s
-    // sits at half of WRITE_GUARD_MAX_WRITES_PER_MINUTE, leaving the rest for live traffic. A pass
-    // that does not drain the backlog is not a loss — rows keep syncedAt = null and the next
-    // breaker-close or app start resumes.
-    const val AI_CACHE_REPLAY_BATCH = 50
+    // drain would spike the very write window that was just unblocked. A batch is half of
+    // WRITE_GUARD_MAX_WRITES_PER_MINUTE, leaving the rest for live traffic. A pass that does not
+    // drain the backlog is not a loss — rows keep syncedAt = null and the next breaker-close or
+    // app start resumes. (It was 50 against a 100/minute cap until the write caps were lowered
+    // on 2026-12-16; 50 at the new 30/minute cap would trip it on its own.)
+    const val AI_CACHE_REPLAY_BATCH = 15
     const val AI_CACHE_REPLAY_SPACING_MS = 200L
     // Appwrite read-budget guard (402 limit_databases_reads_exceeded protection).
     // Breaker is a latch: once open, a single probe read is allowed only every 6h —
@@ -101,11 +102,17 @@ object CacheConfig {
     // five minutes (ANDROID-44, ANDROID-4G; the two reports name highlights.page and
     // commentary.ordered because the cap is per-quota and app-wide, so the name is only
     // whoever crossed the line, not whoever spent the budget). Ordinary use must not trip a
-    // cap whose purpose is catching a runaway loop. The hour cap below is unchanged and is
-    // what actually bounds the org budget: 1,500/h is ~31 match opens an hour, or ~10 sessions
-    // that page back through an innings.
+    // cap whose purpose is catching a runaway loop.
     const val READ_GUARD_MAX_READS_PER_MINUTE = 400
-    const val READ_GUARD_MAX_READS_PER_HOUR = 1_500 // ~36K/day absolute ceiling per device
+
+    // 600, lowered from 1,500 on 2026-12-16 (Appwrite audit H4). The Free plan's 500k reads a
+    // month is ~694 an hour for the WHOLE project, match-sync's own reads included, so a 1,500
+    // cap let one device spend twice the project's hourly rate without ever tripping. 600 sits
+    // under that rate and still covers a heavy hour of real use: a match open costs ~50 rows
+    // (48-row first page, detail and scorecard rows), so ~5 opens plus two 150-row page-backs.
+    // A per-device cap cannot protect a project-wide quota on its own — N devices at their caps
+    // still add up — it only guarantees no single device, bug or loop can outspend the project.
+    const val READ_GUARD_MAX_READS_PER_HOUR = 600
     const val READ_GUARD_MINUTE_WINDOW_MS = 60_000L
     const val READ_GUARD_HOUR_WINDOW_MS = 3_600_000L
     // Tripping a rate cap pauses reads for this long and then self-clears. It deliberately does
@@ -120,11 +127,16 @@ object CacheConfig {
     // one opened by an explicitly identified quota.
     const val READ_GUARD_UNKNOWN_402_PROBE_INTERVAL_MS = 3_600_000L // 1 hour
 
-    // Write-side rate caps, counted the same sliding way as the read windows above. Sized for the
-    // real write profile — a few AI-cache rows per ball, rare favourite toggles, rare profile
-    // pushes — so an accidental write loop trips long before it can burn the org write budget.
-    const val WRITE_GUARD_MAX_WRITES_PER_MINUTE = 100
-    const val WRITE_GUARD_MAX_WRITES_PER_HOUR = 750
+    // Write-side rate caps, counted the same sliding way as the read windows above.
+    //
+    // 30/min and 120/h, lowered from 100 and 750 on 2026-12-16 (Appwrite audit H4). 750/h was over
+    // twice the Free plan's whole-project rate (250k writes a month is ~347 an hour, match-sync
+    // included). The device's only live writer now is the player-profile mirror — at most two
+    // writes (update, then create on a 404) per profile opened, skipped while Room's copy is
+    // fresh — since AICacheService is not started and the favourites sync is gone. 120/h is 60 profile
+    // opens an hour, far above real browsing, and a third of the project's hourly rate.
+    const val WRITE_GUARD_MAX_WRITES_PER_MINUTE = 30
+    const val WRITE_GUARD_MAX_WRITES_PER_HOUR = 120
 
     // Execution rate caps. Until player search existed, every function call was driven by a match
     // event or a fixed heartbeat, so EXECUTIONS was breaker-only: it reacted to a 402 and never

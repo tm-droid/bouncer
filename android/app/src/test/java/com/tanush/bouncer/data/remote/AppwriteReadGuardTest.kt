@@ -2,8 +2,10 @@ package com.tanush.bouncer.data.remote
 
 import com.tanush.bouncer.data.CacheConfig
 import io.appwrite.exceptions.AppwriteException
+import kotlinx.coroutines.CancellationException
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -102,6 +104,99 @@ class AppwriteReadGuardTest {
     }
 
     @Test
+    fun `a write probe that succeeds closes the DB_WRITE breaker`() {
+        // REGRESSION (Appwrite audit H3): guardedWrite never reported success to the guard, so a
+        // write probe that went through left the breaker latched, persisted, and probing never
+        // again in this process or after a restart.
+        val store = FakeStore()
+        AppwriteReadGuard.initPersistence(store)
+        val closed = mutableListOf<AppwriteReadGuard.Quota>()
+        AppwriteReadGuard.onBreakerClosed = { closed += it }
+        AppwriteReadGuard.recordFailure(
+            "write",
+            AppwriteException("writes exceeded", 402, "limit_databases_writes_exceeded"),
+            AppwriteReadGuard.Quota.DB_WRITE,
+        )
+        assertTrue(store.isOpen(AppwriteReadGuard.Quota.DB_WRITE))
+
+        now += CacheConfig.READ_GUARD_PROBE_INTERVAL_MS
+        assertNull(AppwriteReadGuard.checkAndCount("probe", AppwriteReadGuard.Quota.DB_WRITE))
+        AppwriteReadGuard.recordSuccess(quota = AppwriteReadGuard.Quota.DB_WRITE)
+
+        assertNull(AppwriteReadGuard.checkAndCount("write", AppwriteReadGuard.Quota.DB_WRITE))
+        assertNull(AppwriteReadGuard.checkAndCount("write", AppwriteReadGuard.Quota.DB_WRITE))
+        assertFalse("the closed latch must be cleared from prefs", store.isOpen(AppwriteReadGuard.Quota.DB_WRITE))
+        assertEquals(listOf(AppwriteReadGuard.Quota.DB_WRITE), closed)
+    }
+
+    @Test
+    fun `a cancelled probe re-arms the probe instead of wedging the breaker`() {
+        // REGRESSION (Appwrite audit H3): a probe cancelled mid-flight (screen closed) recorded
+        // neither success nor failure, so probeInFlight stayed set and the quota stayed blocked
+        // until the process died.
+        AppwriteReadGuard.recordFailure("test", budget402ByCode())
+        now += CacheConfig.READ_GUARD_PROBE_INTERVAL_MS
+        assertNull(AppwriteReadGuard.checkAndCount("probe"))
+        assertEquals(AppwriteReadGuard.BlockReason.BREAKER_OPEN, AppwriteReadGuard.checkAndCount("test"))
+
+        AppwriteReadGuard.recordFailure("probe", CancellationException("screen closed"))
+
+        // The next call is the new probe; a cancellation says nothing about the budget, so the
+        // breaker itself is still open behind it.
+        assertNull(AppwriteReadGuard.checkAndCount("probe"))
+        assertEquals(AppwriteReadGuard.BlockReason.BREAKER_OPEN, AppwriteReadGuard.checkAndCount("test"))
+    }
+
+    @Test
+    fun `a cancelled probe on one quota leaves the others alone`() {
+        AppwriteReadGuard.recordFailure(
+            "fn",
+            AppwriteException("x", 402, "limit_executions_exceeded"),
+            AppwriteReadGuard.Quota.EXECUTIONS,
+        )
+        AppwriteReadGuard.recordFailure("dl", AppwriteException("Bandwidth limit exceeded", 402, null))
+        now += CacheConfig.READ_GUARD_PROBE_INTERVAL_MS
+        assertNull(AppwriteReadGuard.checkAndCount("fn", AppwriteReadGuard.Quota.EXECUTIONS))
+        assertNull(AppwriteReadGuard.checkAndCount("dl", AppwriteReadGuard.Quota.BANDWIDTH))
+
+        AppwriteReadGuard.recordFailure(
+            "fn",
+            CancellationException("screen closed"),
+            AppwriteReadGuard.Quota.EXECUTIONS,
+        )
+
+        assertNull(AppwriteReadGuard.checkAndCount("fn", AppwriteReadGuard.Quota.EXECUTIONS))
+        // BANDWIDTH's probe is still out, so a second call there waits for it.
+        assertEquals(
+            AppwriteReadGuard.BlockReason.BREAKER_OPEN,
+            AppwriteReadGuard.checkAndCount("dl", AppwriteReadGuard.Quota.BANDWIDTH),
+        )
+    }
+
+    @Test
+    fun `cancelling an ordinary call does not open or close anything`() {
+        assertNull(AppwriteReadGuard.checkAndCount("read"))
+        AppwriteReadGuard.recordFailure("read", CancellationException("screen closed"))
+        assertNull(AppwriteReadGuard.checkAndCount("read"))
+        assertTrue(reports.isEmpty())
+    }
+
+    @Test
+    fun `per-device hourly caps sit under the Free plan's whole-project hourly rate`() {
+        // REGRESSION (Appwrite audit H4): the caps were 1,500 reads and 750 writes an hour per
+        // device, above what the entire project can spend in an hour (500k reads and 250k writes
+        // a month on Free, shared with match-sync). One device must never be able to outspend it.
+        val hoursPerMonth = 30 * 24
+        assertTrue(CacheConfig.READ_GUARD_MAX_READS_PER_HOUR < FREE_PLAN_READS_PER_MONTH / hoursPerMonth)
+        assertTrue(CacheConfig.WRITE_GUARD_MAX_WRITES_PER_HOUR < FREE_PLAN_WRITES_PER_MONTH / hoursPerMonth)
+        // A minute cap above the hour cap would never be the one that trips.
+        assertTrue(CacheConfig.READ_GUARD_MAX_READS_PER_MINUTE <= CacheConfig.READ_GUARD_MAX_READS_PER_HOUR)
+        assertTrue(CacheConfig.WRITE_GUARD_MAX_WRITES_PER_MINUTE <= CacheConfig.WRITE_GUARD_MAX_WRITES_PER_HOUR)
+        // The AI-cache replay is sized to half a minute's writes so it cannot trip the cap alone.
+        assertTrue(CacheConfig.AI_CACHE_REPLAY_BATCH * 2 <= CacheConfig.WRITE_GUARD_MAX_WRITES_PER_MINUTE)
+    }
+
+    @Test
     fun `minute cap trips and pauses reads`() {
         repeat(CacheConfig.READ_GUARD_MAX_READS_PER_MINUTE) {
             assertNull(AppwriteReadGuard.checkAndCount("burst"))
@@ -156,7 +251,14 @@ class AppwriteReadGuardTest {
 
         // Advance past both the pause and the full minute window.
         now += CacheConfig.READ_GUARD_RATE_CAP_PAUSE_MS + CacheConfig.READ_GUARD_MINUTE_WINDOW_MS
-        repeat(CacheConfig.READ_GUARD_MAX_READS_PER_MINUTE - 1) {
+        // The hour window still holds the first burst, so the minute window can only free up as
+        // much as the hour cap has left.
+        val headroom = minOf(
+            CacheConfig.READ_GUARD_MAX_READS_PER_MINUTE - 1,
+            CacheConfig.READ_GUARD_MAX_READS_PER_HOUR - CacheConfig.READ_GUARD_MAX_READS_PER_MINUTE - 1,
+        )
+        assertTrue("the hour cap must leave room for more than one burst", headroom > 0)
+        repeat(headroom) {
             assertNull(AppwriteReadGuard.checkAndCount("burst"))
         }
     }
@@ -410,5 +512,11 @@ class AppwriteReadGuardTest {
         assertTrue(Appwrite402Classifier.isBudget402(budget402ByType()))
         assertEquals(false, Appwrite402Classifier.isBudget402(AppwriteException("nope", 500, "general_unknown")))
         assertEquals(false, Appwrite402Classifier.isBudget402(IOException("nope")))
+    }
+
+    private companion object {
+        // Appwrite Free plan monthly quotas, per docs/architecture.md (from November 2026).
+        const val FREE_PLAN_READS_PER_MONTH = 500_000
+        const val FREE_PLAN_WRITES_PER_MONTH = 250_000
     }
 }
