@@ -21,6 +21,7 @@ import { Client, Storage, Databases, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { createHash } from "crypto";
 import { parseJsonFile } from "./storageJson.js";
+import { createRunLease } from "./runLease.js";
 import {
   liveScoresUrl,
   scorecardUrl,
@@ -202,7 +203,7 @@ const READ_ANY = ['read("any")'];
 const READ_BUDGET_PER_RUN = 20;
 const READ_402_BACKOFF_MS = 6 * 60 * 60 * 1000; // budget resets monthly; retrying sooner is pointless
 let budget402UntilMs = 0; // survives warm invocations of the 1-min cron
-let readsThisRun = 0;
+let readsThisRun = 0; // per run: reset at its start, safe because the run lease admits one run at a time
 // ── Cross-match rewrite batching ─────────────────────────────────────────────
 //
 // Every delivery is now rewritten, which only fits the free ladder because the calls are batched:
@@ -232,8 +233,8 @@ let verifyBatchFn = verifyBatch;
 // When this run stops asking providers. The function is killed at 120s, and a killed run reaches
 // neither its Sentry flush nor its backlog write; a write, its check and a retry of both could
 // each spend a 45s chain budget. Whatever has no line by the deadline is held, as any delivery
-// nobody answered is. Module state that every run sets at its start: when two executions overlap
-// in one container the earlier one reads the later one's deadline, which is looser, never tighter.
+// nobody answered is. Module state that every run sets at its start; the run lease (`runLease.js`)
+// keeps a second execution from starting while one is in flight, so no run reads another's.
 const RUN_LLM_BUDGET_MS = 90_000;
 let llmDeadlineAt = Infinity;
 
@@ -1464,38 +1465,40 @@ function runSmokeProbes() {
 }
 
 /**
- * The run's outcome for the cron monitor, module-scope for the same reason `readsThisRun` is: an
- * Appwrite container serves one execution at a time.
- *
- * Defaults to "error" and is upgraded to "ok" only by a return path that reached a healthy end. An
- * unhandled throw therefore reports "error" by omission rather than needing to be caught, which is
- * the correct default for a check-in — the failure modes here are exactly the ones that skip code.
+ * This container's run lease (`runLease.js`): one match-sync run at a time, in this container and
+ * across containers. Created on the first run, from that run's Storage client; the client's
+ * endpoint, project and key come from the environment and are the same for every run.
  */
-let runStatus = "error";
+let runLease = null;
 
 /**
  * Wrapper that owns the check-in and the flush, so neither can be forgotten by a `return` added
  * later. `handleRun` is the function that used to be the default export.
+ *
+ * The run's outcome for the cron monitor is `run.status`, one object per execution. It was module
+ * state, which a second execution in the same container reset under the first. It defaults to
+ * "error" and is upgraded to "ok" only by a return path that reached a healthy end, so an unhandled
+ * throw reports "error" by omission.
  */
 export default async (context) => {
   initObservability({ log: context.log });
-  runStatus = "error";
+  const run = { status: "error" };
   // Opened AFTER init so the DSN is loaded, and deliberately not for a PROBE_SOURCES run — that is
   // a manual diagnostic which returns before doing any of the scheduled work, and letting it report
   // "ok" would tell the monitor a sync happened when none did.
   const checkIn = process.env.PROBE_SOURCES ? null : startCheckIn();
   try {
-    return await handleRun(context);
+    return await handleRun(context, run);
   } catch (e) {
     reportError(e, { operation: "unhandled" });
     throw e;
   } finally {
-    finishCheckIn(checkIn, runStatus);
+    finishCheckIn(checkIn, run.status);
     await flushObservability();
   }
 };
 
-async function handleRun({ req, res, log, error }) {
+async function handleRun({ req, res, log, error }, run) {
   if (!process.env.APPWRITE_API_KEY) {
     return res.json({ error: "Missing APPWRITE_API_KEY" }, 500);
   }
@@ -1522,6 +1525,37 @@ async function handleRun({ req, res, log, error }) {
     .setKey(process.env.APPWRITE_API_KEY);
   const storage = new Storage(client);
 
+  // One run at a time (`runLease.js`). Taken before the poll and before any module state is set
+  // for this run: an overlapping run used to reset `readsThisRun` and the LLM deadline under the
+  // one in flight, and two runs saving `rewrite-backlog` or `poll-state` lost each other's updates.
+  // A skipped run is a healthy one: the run holding the lease is doing this minute's work.
+  runLease ??= createRunLease({
+    storage,
+    bucketId: BUCKET_ID,
+    makeInput: (bytes, name) => InputFile.fromBuffer(bytes, name),
+    readJson: async (fileId) => parseJsonFile(await storage.getFileDownload(BUCKET_ID, fileId)),
+  });
+  const lease = await runLease.acquire();
+  if (!lease.acquired) {
+    log(`Skipped: another match-sync run is in progress (${lease.reason}${lease.holder?.runId ? `, ${lease.holder.runId}` : ""})`);
+    run.status = "ok";
+    return res.json({ skipped: true, reason: "run_in_progress" }, 200);
+  }
+  if (lease.degraded) {
+    // The run goes ahead (see `acquire`), but without the cross-container guard.
+    error(`[RUN-LEASE] ${lease.degraded} — running without a cross-container lease`);
+    reportThrottled("run-lease", 60 * 60 * 1000, "match-sync ran without its run lease", { detail: lease.degraded });
+  }
+  try {
+    return await syncRun({ res, log, error, client, storage }, run);
+  } finally {
+    const releaseProblem = await runLease.release(lease.lease);
+    if (releaseProblem) error(`[RUN-LEASE] ${releaseProblem} — it expires on its own`);
+  }
+}
+
+/** One sync, under the run lease. `run.status` is the monitor's verdict (see the default export). */
+async function syncRun({ res, log, error, client, storage }, run) {
   // 0. The match lists. Polled here, in this run, rather than by a sibling function a few seconds
   // earlier: the live list then arrives in memory instead of as a download of the file that sibling
   // had just uploaded. First, and ahead of every early return below — the lists, the widgets and
@@ -1625,7 +1659,7 @@ async function handleRun({ req, res, log, error }) {
     // returning early used to leave yesterday's live numbers as the newest thing on the device.
     await writeWinProbFile({ storage, winProb: prematch, log, error });
     await settleBacklog();
-    runStatus = "ok";
+    run.status = "ok";
     return res.json({ skipped: true, reason: "no_live_matches", prematch: Object.keys(prematch).length }, 200);
   }
 
@@ -1673,7 +1707,7 @@ async function handleRun({ req, res, log, error }) {
       error,
     });
     await settleBacklog();
-    runStatus = "ok";
+    run.status = "ok";
     return res.json({ skipped: true, reason: "no_live_matches", prematch: Object.keys(prematch).length }, 200);
   }
   // Prune the warm dedupe cache to matches still live so ended matches don't retain memory.
@@ -1953,7 +1987,7 @@ async function handleRun({ req, res, log, error }) {
     await flushObservability();
     return res.json({ error: "read_budget_exceeded", summary }, 402);
   }
-  runStatus = "ok";
+  run.status = "ok";
   return res.json({
     live: allLive.length,
     processed: live.length,

@@ -2,6 +2,7 @@ import { InputFile } from "node-appwrite/file";
 import { createHash } from "crypto";
 import { seriesCategory, isWomensSeries } from "./series.js";
 import { parseJsonFile } from "./storageJson.js";
+import { replaceFile } from "./stateFile.js";
 import { CricbuzzBlockedError, fetchHtml } from "./cricbuzz-http.js";
 import { parseMatchList } from "./matchlist.js";
 import { classifyStatus } from "./matchstate.js";
@@ -52,6 +53,9 @@ const FILE_IDS = { live: "live-matches", recent: "recent-matches", upcoming: "up
 // Tracks the last-written content hash per type so an unchanged list is not rewritten every
 // minute. One small download replaces three large uploads.
 const STATE_FILE_ID = "poll-state";
+// Every state file here is replaced through `replaceFile` (stateFile.js): a 404 on delete is fine,
+// any other delete failure is reported instead of swallowed, and a failed create is retried once.
+const fromBuffer = (bytes, name) => InputFile.fromBuffer(bytes, name);
 let stateMemo = null; // warm-container copy of the current state — authoritative while warm
 let persistedMemo = null; // what the poll-state FILE holds, as far as this container knows
 let persistedAt = 0;
@@ -181,8 +185,10 @@ export async function runPoll({ storage, log, error }) {
 
     const payload = JSON.stringify({ data, fetchedAt: now });
     const buffer = Buffer.from(payload, "utf8");
-    await storage.deleteFile(BUCKET_ID, FILE_IDS[type]).catch(() => {});
-    await storage.createFile(BUCKET_ID, FILE_IDS[type], InputFile.fromBuffer(buffer, `${type}-matches.json`), ["read(\"any\")"]);
+    await replaceFile({
+      storage, bucketId: BUCKET_ID, fileId: FILE_IDS[type], bytes: buffer, filename: `${type}-matches.json`,
+      permissions: ["read(\"any\")"], makeInput: fromBuffer,
+    });
     log(unchanged ? `Refreshed ${type} (floor elapsed)` : `Updated ${type}`);
     return { type, data, hash, writtenAt: now, skipped: false };
   }));
@@ -261,12 +267,11 @@ export async function runPoll({ storage, log, error }) {
 
   if (shouldPersistState({ persisted: persistedMemo, next: nextState, persistedAt, now })) {
     try {
-      await storage.deleteFile(BUCKET_ID, STATE_FILE_ID).catch(() => {});
-      await storage.createFile(
-        BUCKET_ID, STATE_FILE_ID,
-        InputFile.fromBuffer(Buffer.from(JSON.stringify(nextState), "utf8"), `${STATE_FILE_ID}.json`),
-        ["read(\"any\")"]
-      );
+      await replaceFile({
+        storage, bucketId: BUCKET_ID, fileId: STATE_FILE_ID,
+        bytes: Buffer.from(JSON.stringify(nextState), "utf8"), filename: `${STATE_FILE_ID}.json`,
+        permissions: ["read(\"any\")"], makeInput: fromBuffer,
+      });
       persistedMemo = nextState;
       persistedAt = now;
     } catch (e) {
@@ -337,12 +342,11 @@ export async function syncSeries({ storage, prevState, nextState, now, log, erro
       fetchedAt: now,
       archiveCursor: merged.cursor,
     });
-    await storage.deleteFile(BUCKET_ID, "active-series").catch(() => {});
-    await storage.createFile(
-      BUCKET_ID, "active-series",
-      InputFile.fromBuffer(Buffer.from(payload, "utf8"), "active-series.json"),
-      ["read(\"any\")"]
-    );
+    await replaceFile({
+      storage, bucketId: BUCKET_ID, fileId: "active-series",
+      bytes: Buffer.from(payload, "utf8"), filename: "active-series.json",
+      permissions: ["read(\"any\")"], makeInput: fromBuffer,
+    });
     nextState.seriesFetchedAt = now;
     delete nextState.seriesRetryAt;
     log(`Updated active-series (${merged.series.length} series, archive cursor ${merged.cursor})`);
