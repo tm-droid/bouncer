@@ -661,4 +661,11 @@
     <string name="about_share_message">Follow live cricket scores with Bouncer: %1$s</string>
     <string name="series_stats_sort_by">Sort by %1$s</string>
     <string name="search_suggestion_click_label">Search for %1$s</string>
+    <!-- Workstream F: navigation labels, onboarding pager, widget picker -->
+    <string name="nav_tab_home">Home</string>
+    <string name="nav_tab_series">Series</string>
+    <string name="nav_tab_news">News</string>
+    <string name="nav_tab_more">More</string>
+    <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
+    <string name="widget_automatic_subtitle">A live match you follow, or else the first live match</string>
 </resources>

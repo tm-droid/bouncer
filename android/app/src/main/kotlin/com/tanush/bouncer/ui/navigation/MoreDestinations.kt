@@ -42,13 +42,7 @@ internal fun NavGraphBuilder.moreTabDestinations(
     }
 
     // More Tab
-    composable(
-        BouncerScreen.More.route,
-        enterTransition = { BouncerMotion.Transitions.tabEnter() },
-        exitTransition = { BouncerMotion.Transitions.tabExit() },
-        popEnterTransition = { BouncerMotion.Transitions.tabEnter() },
-        popExitTransition = { BouncerMotion.Transitions.tabExit() }
-    ) {
+    tabDestination(BouncerScreen.More.route) {
         val context = LocalContext.current
         MoreScreenV2(
             themeMode = themeMode,

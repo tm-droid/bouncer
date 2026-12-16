@@ -156,7 +156,7 @@ object WidgetSnapshotStore {
     }
 
     /**
-     * Drop every widget store. Only for "there is genuinely no live match".
+     * Drop every widget store's automatic snapshot. Only for "there is genuinely no live match".
      *
      * Written out one file at a time rather than looped: `SharedPreferencesFileInventoryTest`
      * resolves the file-name argument of every `getSharedPreferences` call, and a loop variable
@@ -165,8 +165,10 @@ object WidgetSnapshotStore {
      */
     fun clear(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { clear() }
-        context.getSharedPreferences(BouncerGlanceWidget.PREF_NAME, Context.MODE_PRIVATE)
-            .edit { clear() }
+        // The Glance file also holds each widget's own match choice (WidgetSelectionStore), which
+        // "no live match right now" must not undo: only the automatic snapshot's keys go.
+        val glance = context.getSharedPreferences(BouncerGlanceWidget.PREF_NAME, Context.MODE_PRIVATE)
+        glance.edit { glance.all.keys.filterNot(::isWidgetSelectionKey).forEach { remove(it) } }
         context.getSharedPreferences(BouncerLockScreenWidget.PREF_NAME, Context.MODE_PRIVATE)
             .edit { clear() }
     }

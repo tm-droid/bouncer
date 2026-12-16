@@ -65,7 +65,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -80,7 +79,7 @@ import com.tanush.bouncer.managers.FavouriteTeamsManager
 import com.tanush.bouncer.ui.components.v2.BouncerCard
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.HapticsPreference
 import kotlinx.coroutines.launch
 
 /** The side's place in the saved order, as a quiet tabular figure — it was a gold badge. */
@@ -108,7 +107,6 @@ fun FavoritesScreen(
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
     val spacing = BouncerThemeV2.spacing
-    val context = LocalContext.current
     val resources = LocalResources.current
 
     val favorites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
@@ -135,7 +133,7 @@ fun FavoritesScreen(
 
     var reorderableFavorites by remember(favorites) { mutableStateOf(favorites.toList()) }
     val haptic = LocalHapticFeedback.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
 
     Box(
         modifier = Modifier
@@ -454,9 +452,8 @@ private fun FavoriteTeamListRow(
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
     val spacing = BouncerThemeV2.spacing
-    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
 
     BouncerCard(
         modifier = Modifier.fillMaxWidth(),

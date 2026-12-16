@@ -33,6 +33,12 @@ object WidgetSnapshotSource {
      * only circumstance in which anything clears them.
      */
     suspend fun refresh(context: Context): WidgetSnapshot? {
+        val snapshot = refreshDefault(context)
+        refreshSelected(context, snapshot)
+        return snapshot
+    }
+
+    private suspend fun refreshDefault(context: Context): WidgetSnapshot? {
         val match = pickMatch(context)
         if (match == null) {
             val fallback = serverListSnapshot()
@@ -47,6 +53,35 @@ object WidgetSnapshotSource {
         WidgetSnapshotStore.write(context, snapshot)
         return snapshot
     }
+
+    /**
+     * Rebuild the snapshot of every match a widget was pinned to in [WidgetConfigurationActivity].
+     *
+     * Read from the same caches as the automatic match, so this costs no extra list fetch; the
+     * live-detail merge runs only for a pinned match that is in play, as it does for the default.
+     */
+    private suspend fun refreshSelected(context: Context, automatic: WidgetSnapshot?) {
+        val ids = WidgetSelectionStore.selectedMatchIds(context)
+        val previous = WidgetSelectionStore.readSnapshots(context)
+        if (ids.isEmpty() && previous.isEmpty()) return
+        // First list wins: a match still in the live list is read from there, not from Recent.
+        val cached = cachedMatches().distinctBy { it.id }.associateBy { it.id }
+        val rebuilt = ids.mapNotNull { id ->
+            val snapshot = when {
+                automatic?.matchId == id -> automatic
+                else -> cached[id]?.let { match ->
+                    if (match.isLive) withLiveDetail(snapshotOf(match), match) else snapshotOf(match)
+                }
+            }
+            snapshot?.let { id to it }
+        }.toMap()
+        WidgetSelectionStore.writeSnapshots(context, resolveSelectedSnapshots(ids, rebuilt, previous))
+    }
+
+    private suspend fun cachedMatches(): List<CricketMatch> =
+        listOf(MatchCacheService.LIVE, MatchCacheService.UPCOMING, MatchCacheService.RECENT).flatMap { status ->
+            MatchCacheService.getMatches(status) ?: MatchCacheService.getOfflineMatches(status).orEmpty()
+        }
 
     /**
      * The match the widgets are about: a followed one if any is live, else the first live match.

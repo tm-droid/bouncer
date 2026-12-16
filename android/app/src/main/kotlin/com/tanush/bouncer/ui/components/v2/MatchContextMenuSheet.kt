@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -34,7 +33,7 @@ import com.tanush.bouncer.managers.FavouriteTeamsManager
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.network.CricBuzzUrls
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.HapticsPreference
 import com.tanush.bouncer.utils.rememberHapticFeedback
 import com.tanush.bouncer.utils.shareText
 
@@ -114,10 +113,7 @@ private fun LiveUpdatesItem(isSubscribed: Boolean, onToggle: () -> Unit, onDismi
 @Composable
 private fun FavouriteItems(match: CricketMatch, onDismiss: () -> Unit) {
     val favorites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val hapticEnabled = remember {
-        PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true)
-    }
+    val hapticEnabled = HapticsPreference.enabled
     val haptics = rememberHapticFeedback()
     match.teams.map { it.name }.filter { it.isNotBlank() }.distinct().forEach { name ->
         val isFavorite = name in favorites

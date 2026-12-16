@@ -16,6 +16,7 @@ import androidx.glance.action.Action
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
@@ -45,7 +46,6 @@ class BouncerGlanceWidget : GlanceAppWidget() {
 
     companion object {
         internal const val PREF_NAME = "bouncer_glance_widget"
-        private const val SELECTED_MATCH_KEY_PREFIX = "selected_match_id_"
 
         fun updateWidgetData(
             context: Context,
@@ -81,20 +81,6 @@ class BouncerGlanceWidget : GlanceAppWidget() {
                 message = "Glance widget data updated: $team1Name vs $team2Name"
                 level = SentryLevel.INFO
             })
-        }
-
-        fun setSelectedMatchId(context: Context, appWidgetId: Int, matchId: String) {
-            context
-                .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString("$SELECTED_MATCH_KEY_PREFIX$appWidgetId", matchId)
-                .apply()
-        }
-
-        fun getSelectedMatchId(context: Context, appWidgetId: Int): String? {
-            return context
-                .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-                .getString("$SELECTED_MATCH_KEY_PREFIX$appWidgetId", null)
         }
 
         fun createMatchDeepLinkAction(context: Context, matchId: String): Action {
@@ -139,28 +125,24 @@ class BouncerGlanceWidget : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        // Which widget instance this is, so the match picked for it in WidgetConfigurationActivity
+        // can be found. Each placed widget can be pinned to its own match.
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         provideContent {
             GlanceTheme {
-                WidgetContent(context)
+                WidgetContent(context, appWidgetId)
             }
         }
     }
 
     @Composable
-    private fun WidgetContent(context: Context) {
-        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-
-        val team1Name = prefs.getString("team1_name", null)
-        val team1Score = prefs.getString("team1_score", null)
-        val team2Name = prefs.getString("team2_name", null)
-        val team2Score = prefs.getString("team2_score", null)
-        val matchStatus = prefs.getString("match_status", "No matches")
-        val isLive = prefs.getBoolean("is_live", false)
-        val winProb = prefs.getFloat("win_prob", 0.5f)
-        val recentBallsRaw = prefs.getString("recent_balls", null)
-        val battingPairRaw = prefs.getString("batting_pair", null)
-        val currentBowlerRaw = prefs.getString("current_bowler", null)
-        val matchId = prefs.getString("match_id", null)?.takeIf { it.isNotBlank() }
+    private fun WidgetContent(context: Context, appWidgetId: Int) {
+        // The match chosen for this widget when it has one; the automatic match otherwise.
+        val view = WidgetSelectionStore.selectedSnapshot(context, appWidgetId)?.let { glanceViewOf(it) }
+            ?: glanceViewOf(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE))
+        val team1Name = view.team1Name
+        val team2Name = view.team2Name
+        val matchId = view.matchId
 
         val size = LocalSize.current
         val isMediumOrLarger = size.height >= 100.dp
@@ -179,15 +161,15 @@ class BouncerGlanceWidget : GlanceAppWidget() {
             if (team1Name != null && team2Name != null) {
                 LiveMatchLayout(
                     team1Name        = team1Name,
-                    team1Score       = team1Score ?: "-",
+                    team1Score       = view.team1Score ?: "-",
                     team2Name        = team2Name,
-                    team2Score       = team2Score ?: "-",
-                    matchStatus      = matchStatus ?: "Unknown",
-                    isLive           = isLive,
-                    winProbability   = winProb,
-                    recentBallsRaw   = recentBallsRaw,
-                    battingPairRaw   = battingPairRaw,
-                    currentBowlerRaw = currentBowlerRaw,
+                    team2Score       = view.team2Score ?: "-",
+                    matchStatus      = view.matchStatus ?: "Unknown",
+                    isLive           = view.isLive,
+                    winProbability   = view.winProbability,
+                    recentBallsRaw   = view.recentBalls,
+                    battingPairRaw   = view.battingPair,
+                    currentBowlerRaw = view.currentBowler,
                     showRichData     = isMediumOrLarger,
                     showBattingData  = isLargeWidget
                 )
@@ -419,5 +401,11 @@ class BouncerGlanceWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         WidgetUpdateWorker.triggerImmediateUpdate(context)
+    }
+
+    // A removed widget's match choice would otherwise stay pinned, and keep its match refreshed.
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        WidgetSelectionStore.clear(context, appWidgetIds)
     }
 }
