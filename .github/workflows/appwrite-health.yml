@@ -1,0 +1,104 @@
+# Fails loudly when the Appwrite backend stops answering, or answers but match-sync has stopped
+# refreshing its files. A failed scheduled run emails the repo owner.
+#
+# Why: on Appwrite's Free plan a project is paused after seven days without development activity in
+# the Console. App traffic does not count, and a paused project serves nothing: every screen backed
+# by Appwrite goes blank and the scheduled functions stop. Nothing in the app can report that, and
+# no code can prevent it. This is the early warning; opening the Console (or restoring the project
+# when this fails with `project_paused`) is the fix. It is an alarm, not a keep-alive: API requests
+# do not reset the inactivity clock.
+#
+# What it checks, with no secret: the public endpoint and project id from local.properties.template
+# (the ids the CI release build reads), that the project serves its public files, and the `fetchedAt` stamps of
+# the three match-list files match-sync's poll writes every run (`poll.js`). The live list is
+# rewritten at least every 2 minutes and the other two every 10 while Cricbuzz answers; the newest
+# of the three going stale means match-sync is not running (paused project, failing deploy, spent
+# executions quota) or cannot reach Cricbuzz. Either way the app is showing old data.
+#
+# The archive repo's own `appwrite-alive.yml` (tools/archive/workflow) probes one file every six
+# hours too, but only for a 200: it cannot see a function that stopped while Storage still serves.
+#
+# Minutes: this repo is private, so each run is billed (one runner-minute, four times a day).
+
+name: Appwrite health
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout the public ids only
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: android/local.properties.template
+          sparse-checkout-cone-mode: false
+
+      - name: Check the endpoint and match-sync's freshness
+        env:
+          # Older than this and the newest match list counts as stale. Generous on purpose: a short
+          # Cricbuzz outage is not worth an email, a dead sync is.
+          MAX_AGE_MINUTES: '180'
+        run: |
+          set -euo pipefail
+          props=android/local.properties.template
+          endpoint=$(sed -n 's/^APPWRITE_ENDPOINT=//p' "$props" | tr -d '\r' | head -n1)
+          project=$(sed -n 's/^APPWRITE_PROJECT_ID=//p' "$props" | tr -d '\r' | head -n1)
+          if [ -z "$endpoint" ] || [ -z "$project" ]; then
+            echo "::error::APPWRITE_ENDPOINT or APPWRITE_PROJECT_ID missing from $props"
+            exit 1
+          fi
+          echo "Endpoint $endpoint, project $project"
+
+          # curl prints 000 for its status when it gets no answer at all.
+          # Response bodies go into log lines, so they are cut short and kept to one line.
+          snippet() { head -c "$2" "$1" 2>/dev/null | tr -d '\r\n' || true; }
+
+          # 1. Does Appwrite answer at all? Diagnostic only: the file reads below are the verdict, and
+          # an endpoint that is down fails them too.
+          status=$(curl -sS -o health.txt -w '%{http_code}' --max-time 30 "$endpoint/health/version" || true)
+          echo "health/version: HTTP $status $(snippet health.txt 200)"
+          if [ "$status" != "200" ]; then
+            echo "::warning::Appwrite's health endpoint answered $status"
+          fi
+
+          # 2. Is the project serving, and has match-sync written its lists recently?
+          now_ms=$(date +%s%3N)
+          newest=0
+          failures=()
+          for file in live-matches upcoming-matches recent-matches; do
+            url="$endpoint/storage/buckets/cricket-stats/files/$file/download"
+            rm -f "$file.json"
+            code=$(curl -sS --compressed -o "$file.json" -w '%{http_code}' --max-time 30 -H "X-Appwrite-Project: $project" "$url" || true)
+            if [ "$code" != "200" ]; then
+              failures+=("$file: HTTP $code $(snippet "$file.json" 300)")
+              continue
+            fi
+            stamp=$(jq -r '.fetchedAt // 0' "$file.json" 2>/dev/null || echo 0)
+            case "$stamp" in ''|*[!0-9]*) stamp=0 ;; esac
+            age_min=$(( (now_ms - stamp) / 60000 ))
+            echo "$file: fetchedAt $stamp ($age_min min ago)"
+            if [ "$stamp" -gt "$newest" ]; then newest=$stamp; fi
+          done
+
+          if [ "${#failures[@]}" -eq 3 ]; then
+            for f in "${failures[@]}"; do echo "::error::$f"; done
+            echo "A 'project_paused' body means the Free-plan inactivity pause: restore the project in the Console."
+            echo "A 402 means a plan quota is spent for the billing period."
+            exit 1
+          fi
+          for f in "${failures[@]}"; do echo "::warning::$f"; done
+
+          age_min=$(( (now_ms - newest) / 60000 ))
+          if [ "$newest" -eq 0 ] || [ "$age_min" -gt "$MAX_AGE_MINUTES" ]; then
+            echo "::error::match-sync has not refreshed a match list for $age_min minutes (limit $MAX_AGE_MINUTES). Check bouncer-match-sync's executions in the Console: a paused project, a failed deploy, a spent executions quota or a Cricbuzz block."
+            exit 1
+          fi
+          echo "Healthy: newest match list is $age_min minutes old."
