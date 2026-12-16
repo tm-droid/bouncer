@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.tanush.bouncer.utils.PrefsRegistry
+import com.tanush.bouncer.utils.runCatchingCancellable
 import io.sentry.Sentry
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -20,6 +21,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -54,6 +58,18 @@ import kotlinx.coroutines.runBlocking
  * emitted [Preferences] — the same in-memory-after-first-load shape SharedPreferences had. New code
  * should prefer [observe].
  *
+ * ### Nothing reads the store on the main thread at startup
+ *
+ * [initialize] constructs the store and starts its first read on [Dispatchers.IO]; it does no I/O
+ * itself. `BouncerApp.onCreate` used to follow it with a `runBlocking` read on the main thread, which
+ * every process start paid — FCM, WorkManager, widget and boot wakes included — and which on the
+ * first launch after an upgrade also ran the whole SharedPreferences migration there. Code that
+ * needs the stored values before acting waits with [awaitHydrated], or watches [hydratedState]
+ * (a splash screen can hold on it). A synchronous [read] that arrives before the first load has
+ * finished still waits for it rather than answering a default: an onboarding flag or a 402 latch
+ * read as its default is a wrong answer, not a safe one. That wait now only happens to a caller
+ * that actually reads early, on its own thread, and it joins the load already in flight.
+ *
  * ### Migration
  *
  * [SharedPreferencesMigration] copies the whole `bouncer_prefs` XML across on first access and then
@@ -66,7 +82,10 @@ object PreferenceStore {
 
     @Volatile private var store: DataStore<Preferences>? = null
     @Volatile private var snapshot: Preferences = emptyPreferences()
-    @Volatile private var hydrated = false
+    private val hydrated = MutableStateFlow(false)
+
+    /** True once the installed store has been read once (or failed and fell back to defaults). */
+    val hydratedState: StateFlow<Boolean> = hydrated.asStateFlow()
 
     /**
      * True once a read of the store has failed and defaults were served in its place.
@@ -150,7 +169,7 @@ object PreferenceStore {
         pending.clear()
         store = null
         snapshot = emptyPreferences()
-        hydrated = false
+        hydrated.value = false
         readFailed = false
     }
 
@@ -161,7 +180,7 @@ object PreferenceStore {
         collector?.cancel()
         pending.clear()
         store = dataStore
-        hydrated = false
+        hydrated.value = false
         readFailed = false
         snapshot = emptyPreferences()
         collector = scope.launch {
@@ -176,21 +195,21 @@ object PreferenceStore {
                 }
                 .collect {
                     snapshot = it
-                    hydrated = true
+                    hydrated.value = true
                 }
         }
     }
 
     /**
-     * Blocks until the store has been read once.
+     * Suspends until the store has been read once, without blocking a thread.
      *
-     * Called from `BouncerApp.onCreate` so the one-time cost — including the SharedPreferences
-     * migration on the first launch after upgrade — lands at a known point in startup rather than
-     * under whichever composable happens to read a preference first. `getSharedPreferences` blocked
-     * at the same point for the same reason: something has to parse the file.
+     * The first read starts in [install], on [Dispatchers.IO]; this only waits for it. It includes
+     * the SharedPreferences migration on the first launch after an upgrade. Throws if [initialize]
+     * has not run, like every other entry point.
      */
-    fun warmUp() {
-        current()
+    suspend fun awaitHydrated() {
+        requireStore()
+        hydrated.first { it }
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -206,7 +225,7 @@ object PreferenceStore {
         // has to finish before the activity can pause.
         pending[key] = value as Any
         scope.launch {
-            runCatching { store.edit { it[key] = value } }
+            runCatchingCancellable { store.edit { it[key] = value } }
                 .onFailure { Sentry.captureException(it) }
             // Only if this exact write is still the pending one: a newer value must not be dropped
             // by an older write's completion.
@@ -223,7 +242,7 @@ object PreferenceStore {
         val keys = names.map { stringPreferencesKey(it) }
         keys.forEach { pending[it] = Removed }
         scope.launch {
-            runCatching { store.edit { prefs -> keys.forEach { prefs.remove(it) } } }
+            runCatchingCancellable { store.edit { prefs -> keys.forEach { prefs.remove(it) } } }
                 .onFailure { Sentry.captureException(it) }
             keys.forEach { pending.remove(it, Removed) }
         }
@@ -245,7 +264,7 @@ object PreferenceStore {
             .distinctUntilChanged()
 
     private fun current(): Preferences {
-        if (hydrated) return snapshot
+        if (hydrated.value) return snapshot
         val store = requireStore()
         val first = runBlocking {
             store.data
@@ -257,9 +276,9 @@ object PreferenceStore {
                 .first()
         }
         synchronized(lock) {
-            if (!hydrated) {
+            if (!hydrated.value) {
                 snapshot = first
-                hydrated = true
+                hydrated.value = true
             }
         }
         return snapshot

@@ -73,6 +73,9 @@ class SeriesSyncWorker(
                 Sentry.captureMessage("SeriesSyncWorker exhausted retries (no network) after $runAttemptCount attempts", SentryLevel.ERROR)
                 Result.failure()
             }
+        } catch (e: CancellationException) {
+            // WorkManager stopping the run is not an unexpected error.
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Unexpected error in SeriesSyncWorker", e)
             Sentry.captureException(e)

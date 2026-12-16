@@ -8,6 +8,7 @@ import com.tanush.bouncer.models.CricketMatch
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -144,6 +145,10 @@ object MatchCacheService {
             // Persist to disk for offline access. Off the caller's thread: the Live tab calls this
             // from viewModelScope (Main) on every 6 s poll, and encoding the list is the cost.
             withContext(Dispatchers.Default) { saveToDisk(status, matches) }
+        } catch (e: CancellationException) {
+            // The poll that called this was cancelled (the Live tab left, the app backgrounded):
+            // not a cache failure, and it reached Sentry on every such poll.
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
             throw e

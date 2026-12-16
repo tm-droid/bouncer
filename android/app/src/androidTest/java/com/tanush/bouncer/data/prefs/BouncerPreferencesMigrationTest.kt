@@ -33,7 +33,7 @@ class BouncerPreferencesMigrationTest {
 
     @Before
     fun clearStores() {
-        // BouncerApp.onCreate has already initialized and warmed the store in this process, and
+        // BouncerApp.onCreate has already initialized (and begun reading) the store in this process, and
         // DataStore evaluates its migrations once per instance on that instance's first read. Both
         // stores are wiped and the singleton dropped, so `initialize` below genuinely rebuilds —
         // otherwise the test writes to SharedPreferences after the migration window has closed and
@@ -54,7 +54,7 @@ class BouncerPreferencesMigrationTest {
             .commit()
 
         PreferenceStore.initialize(context)
-        PreferenceStore.warmUp()
+        runBlocking { PreferenceStore.awaitHydrated() }
 
         assertFalse(
             BouncerPreferences.getBoolean(
@@ -87,7 +87,7 @@ class BouncerPreferencesMigrationTest {
             .commit()
 
         PreferenceStore.initialize(context)
-        PreferenceStore.warmUp()
+        PreferenceStore.awaitHydrated()
 
         // Not cosmetic: while the XML survives, a consumer that was missed keeps reading a file
         // that is no longer the source of truth, and the two diverge silently.

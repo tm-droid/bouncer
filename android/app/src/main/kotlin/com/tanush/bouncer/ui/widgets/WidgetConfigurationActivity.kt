@@ -34,6 +34,7 @@ import com.tanush.bouncer.ui.theme.BouncerTheme
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.activity.enableEdgeToEdge
 
@@ -452,6 +453,9 @@ class WidgetConfigurationActivity : ComponentActivity() {
             setResult(RESULT_OK, resultValue)
             finish()
             
+        } catch (e: CancellationException) {
+            // The activity's scope ending under the update: not a failure to report.
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
             

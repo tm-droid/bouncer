@@ -1,5 +1,6 @@
 package com.tanush.bouncer.services
 
+import androidx.work.ListenableWorker
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -224,5 +225,30 @@ class RetryPolicyTest {
                 observed[i] >= d / 2 && observed[i] < d,
             )
         }
+    }
+
+    // ── cappedRetry: the shared Worker retry cap ────────────────────────────
+
+    @Test
+    fun `cappedRetry retries while attempts remain`() {
+        (0 until WORKER_MAX_RETRIES).forEach { attempt ->
+            assertEquals(ListenableWorker.Result.retry(), cappedRetry(attempt))
+        }
+    }
+
+    @Test
+    fun `cappedRetry fails at the cap instead of retrying for ever`() {
+        // CountdownUpdateWorker answered retry() to every exception, with no cap at all.
+        assertEquals(ListenableWorker.Result.failure(), cappedRetry(WORKER_MAX_RETRIES))
+        assertEquals(ListenableWorker.Result.failure(), cappedRetry(WORKER_MAX_RETRIES + 10))
+    }
+
+    @Test
+    fun `cappedRetry runs the give-up action only when it gives up`() {
+        var reArmed = 0
+        cappedRetry(0) { reArmed++ }
+        assertEquals(0, reArmed)
+        cappedRetry(WORKER_MAX_RETRIES) { reArmed++ }
+        assertEquals(1, reArmed)
     }
 }

@@ -31,23 +31,33 @@ class SentryOptionsConfigTest {
         assertEquals(15_000L, options.deadlineTimeout)
     }
 
-    // ── Cancellation filters ─────────────────────────────────────────────────
+    // ── Cancellations are not filtered ───────────────────────────────────────
+    //
+    // A cancellation reaches Sentry only when a catch in suspend code captured it instead of
+    // rethrowing. Those sites are fixed at the source (CoroutineHelpers.kt); the global filter that
+    // dropped every cancellation also hid the ones still unfixed, so these events are kept.
 
     @Test
-    fun `a cancellation is dropped whatever R8 has named its class`() {
-        // What a release build sends: the throwable is a CancellationException, and the type the
-        // SDK wrote for it is the minified class name, which no name test can match.
-        class Renamed : java.util.concurrent.CancellationException("The coroutine scope left the composition")
-        val event = SentryEvent(Renamed()).apply {
-            exceptions = mutableListOf(SentryException().apply { type = "a1"; value = "The coroutine scope left the composition" })
+    fun `a captured CancellationException is kept - it names a catch site to fix`() {
+        val event = SentryEvent(java.util.concurrent.CancellationException("Job was cancelled")).apply {
+            exceptions = mutableListOf(SentryException().apply { type = "JobCancellationException"; value = "Job was cancelled" })
         }
-        assertTrue(config.shouldDropEvent(event))
+        assertFalse(config.shouldDropEvent(event))
     }
 
     @Test
-    fun `an exception that only wraps a cancellation is dropped`() {
+    fun `an exception wrapping a cancellation is kept`() {
         val event = SentryEvent(RuntimeException("wrapper", java.util.concurrent.CancellationException("left")))
-        assertTrue(config.shouldDropEvent(event))
+        assertFalse(config.shouldDropEvent(event))
+    }
+
+    @Test
+    fun `a cancellation type in the chain is kept`() {
+        val event = buildEvent(
+            "RuntimeException" to "wrapper",
+            "JobCancellationException" to "StandaloneCoroutine was cancelled"
+        )
+        assertFalse(config.shouldDropEvent(event))
     }
 
     @Test
@@ -56,41 +66,6 @@ class SentryOptionsConfigTest {
             exceptions = mutableListOf(SentryException().apply { type = "IllegalStateException"; value = "boom" })
         }
         assertFalse(config.shouldDropEvent(event))
-    }
-
-    @Test
-    fun `JobCancellationException is dropped`() {
-        val event = buildEvent("JobCancellationException" to "Job was cancelled")
-        assertTrue(config.shouldDropEvent(event))
-    }
-
-    @Test
-    fun `CancellationException is dropped`() {
-        val event = buildEvent("CancellationException" to "Coroutine was cancelled")
-        assertTrue(config.shouldDropEvent(event))
-    }
-
-    @Test
-    fun `JobCancellationException as cause in chain is dropped`() {
-        val event = buildEvent(
-            "RuntimeException" to "wrapper",
-            "JobCancellationException" to "Job was cancelled"
-        )
-        assertTrue(config.shouldDropEvent(event))
-    }
-
-    @Test
-    fun `value containing 'was cancelled' is dropped (fallback for wrapped exceptions)`() {
-        // Some Sentry SDK versions store the fully-qualified class name in `type`,
-        // but the message still says "was cancelled". The value fallback catches this.
-        val event = buildEvent("kotlinx.coroutines.JobCancellationException" to "StandaloneCoroutine was cancelled")
-        assertTrue(config.shouldDropEvent(event))
-    }
-
-    @Test
-    fun `StandaloneCoroutine was cancelled dropped via value fallback`() {
-        val event = buildEvent("RuntimeException" to "StandaloneCoroutine was cancelled")
-        assertTrue(config.shouldDropEvent(event))
     }
 
     // ── Throttled upstream conditions ────────────────────────────────────────

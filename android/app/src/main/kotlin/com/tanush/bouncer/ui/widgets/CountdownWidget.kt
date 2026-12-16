@@ -27,9 +27,11 @@ import androidx.glance.unit.ColorProvider
 import androidx.work.*
 import com.tanush.bouncer.BouncerActivity
 import com.tanush.bouncer.R
+import com.tanush.bouncer.services.cappedRetry
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 import androidx.work.PeriodicWorkRequest
 import android.os.SystemClock
@@ -465,9 +467,13 @@ class CountdownUpdateWorker(
             })
             
             Result.success()
+        } catch (e: CancellationException) {
+            // WorkManager stopping the run: not a failure, and not one to report or retry.
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
-            Result.retry()
+            // Capped: this retried every failure without limit.
+            cappedRetry(runAttemptCount)
         }
     }
 }

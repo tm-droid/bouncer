@@ -12,6 +12,7 @@ import com.tanush.bouncer.data.CacheConfig
 import com.tanush.bouncer.data.local.BouncerDatabase
 import com.tanush.bouncer.utils.WorkerLogger
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 class DatabaseCleanupWorker(
     context: Context,
@@ -31,6 +32,9 @@ class DatabaseCleanupWorker(
             // grew for the life of the install and was not swept here at all.
             db.aiCacheDao().enforceRowCeiling(CacheConfig.AI_CACHE_MAX_ROWS)
             Result.success()
+        } catch (e: CancellationException) {
+            // WorkManager stopping the run: not a failed cleanup.
+            throw e
         } catch (e: Exception) {
             WorkerLogger.failed("database_cleanup", "DB cleanup failed", e)
             Result.failure()

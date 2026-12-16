@@ -2,7 +2,7 @@
 # ── Plugins ────────────────────────────────────────────────────────────────────
 agp = "9.3.0"
 kotlin = "2.4.20"
-sentry-gradle = "6.14.0"
+sentry-gradle = "6.29.0"
 # detekt 1.23.x embeds a Kotlin 1.9 frontend and cannot run on JDK 25 (see the jvmTarget pin and
 # the JBR-21 invocation in CLAUDE.md). Moving to the 2.x line is a separate change: 2.x reworks the
 # config schema, so it needs its own pass over app/config/detekt.yml.
@@ -46,8 +46,15 @@ ksp = "2.3.12"
 # ── Paging ────────────────────────────────────────────────────────────────────
 
 # ── Firebase ──────────────────────────────────────────────────────────────────
-firebase-bom = "33.7.0"
+firebase-bom = "35.0.0"
 google-services = "4.5.0"
+
+# ── Sentry ────────────────────────────────────────────────────────────────────
+# The runtime SDK. The Gradle plugin's autoInstallation adds sentry-android and its integrations
+# (OkHttp, SQLite, ...) at this version (app/build.gradle.kts), and the sentry-bom library below
+# aligns them, so this one entry moves them all and Dependabot can see it. It used to be a string
+# inside the `sentry {}` block, which nothing bumped.
+sentry-android = "8.68.0"
 
 # ── Debug ─────────────────────────────────────────────────────────────────────
 leakcanary = "2.14"
@@ -123,7 +130,12 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
 # ── Firebase ──────────────────────────────────────────────────────────────────
 firebase-bom-lib = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
-firebase-messaging = { module = "com.google.firebase:firebase-messaging-ktx" }
+# The plain artifact: it has carried the Kotlin extensions since BoM 32.5.0, and the -ktx modules
+# were removed from the BoM in 34.0.0, which is why the 35.x bump could not resolve before.
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+
+# ── Sentry ────────────────────────────────────────────────────────────────────
+sentry-bom = { module = "io.sentry:sentry-bom", version.ref = "sentry-android" }
 
 # ── Debug ─────────────────────────────────────────────────────────────────────
 leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
