@@ -2,92 +2,95 @@
 
 ## Data Safety Form
 
-All answers derived from codebase audit (June 2026).
+> **Owner action required.** This section is the source for Play Console > App content > Data
+> safety, but the Console does not read this file: **copy these answers into the Play Console form
+> by hand** and submit it. The answers below were re-derived from the code on 2026-12-16 and
+> replace the June 2026 answers, which were wrong in several places (they claimed
+> `sendDefaultPii(true)`, described the device UUID as a favourites-sync id after that sync was
+> deleted, omitted search history, app interactions and the SDK installation ids, and marked
+> Sentry as "shared"). Whenever a file cited below changes what leaves the device, update this
+> section and the Console form together.
 
-### Sentry Instrumentation — What Each Feature Captures
+### What leaves the device, and where (evidence)
 
-| InstrumentationFeature | What is captured | What is NOT captured |
-|------------------------|-----------------|----------------------|
-| `OKHTTP` | HTTP request URL, method, status code, duration (performance spans + custom breadcrumb interceptor in `HttpClientProvider`) | Request/response bodies, Authorization header values, cookies |
-| `DATABASE` | SQL query strings (table names, column names, WHERE clause structure), duration, success/failure | Row values returned by queries |
-| `FILE_IO` | File read/write operation type, file path, byte count, duration | File content |
+| What | Sent to | When | Evidence |
+|---|---|---|---|
+| Per-install random UUID (`appwrite_device_id`) as the `x-bouncer-device` header | Appwrite (`bouncer-api` function) | Every function execution: news, player search, presence pings | `app/.../data/remote/DeviceIdentity.kt:19-60`, `app/.../data/remote/AppwriteClient.kt:186-192` |
+| Its use on the server: per-device rate-limit bucket next to the caller IP (in memory); IP and device id logged when a request is rate-limited | Appwrite function logs | On a 429 | `appwrite/functions/api/src/rateLimit.js:52-61, 95-105`, `appwrite/functions/api/src/main.js:130` |
+| Ids of the matches the user has open or follows (presence pings, every 90 s while watching) | Appwrite (`bouncer-api/presence`) | Open match screen, Live Update service | `app/.../services/MatchPresenceReporter.kt:25-31, 61-87`; server stores match id and time only, no device id: `appwrite/functions/api/src/presence/main.js` |
+| Player search text | Appwrite (`bouncer-api/player-search`); the query text is written to the function log | Each search | `app/.../network/PlayerProfileScraper.kt` (`searchPlayersDetailed`), `appwrite/functions/api/src/player-search/main.js:57, 85` |
+| Crash reports, ANRs, performance traces (OkHttp and database spans), Sentry Logs and Metrics, breadcrumbs (incl. HTTP request URLs and "Searching players: <query>"), user-interaction tracing, screenshot and view hierarchy attached to a crash, Session Replay (10% of sessions, 25% on error, text and images masked) | Sentry (sentry.io, US ingest) | Only while diagnostics are on | `app/src/main/AndroidManifest.xml:227-261`, `app/.../SentryOptionsConfig.kt:56-115`, `app/build.gradle.kts` (`sentry { tracingInstrumentation }`: DATABASE, OKHTTP), `app/.../network/HttpClientProvider.kt:84-148` |
+| Sentry's own installation id, set as the event's `user.id` by the Android SDK by default (the app never calls `Sentry.setUser`) | Sentry | With every event, while diagnostics are on | SDK default; confirm on one event in Sentry before submitting |
+| Firebase installation ID and FCM registration token; FCM topic subscriptions for followed matches | Google (Firebase Cloud Messaging) | Push registration; following a match | `app/.../services/BouncerFirebaseMessagingService.kt:85-95` (token is not sent to our backend), `app/.../managers/MatchSubscriptionManager.kt:197-204` |
 
-`setSendDefaultPii(true)` additionally captures: IP address, user-agent string.  
-Screenshots on crash enabled (`attach-screenshot=true`).  
-Session replay enabled with `mask-all-text=true` and `mask-all-images=true` (UI text and images redacted).
+Not collected: `sendDefaultPii` is **false** (`AndroidManifest.xml:240`, `SentryOptionsConfig.kt:60`),
+so Sentry attaches no IP address or request detail. No account, name, email, phone, contacts,
+location permission, photos, files, or advertising ID (firebase-analytics is deliberately absent,
+`app/build.gradle.kts` dependencies block). Favourite teams stay on the device
+(`managers/FavouriteTeamsManager.kt:50`: "No remote favourites sync").
 
-Breadcrumb PII: `HttpClientProvider` logs full request URL (e.g. `https://api.groq.com/openai/v1/chat/completions`). No player names or match data appear in URLs. FCM breadcrumbs contain `type` and `match_id` only — not personally identifying.
+Diagnostics are on by default and can be switched off in Settings > Share diagnostics
+(`app/.../Diagnostics.kt`, `ui/screens/settings/SettingsGroups.kt:152`). Off means Sentry is
+never started, so nothing in the Sentry rows above is sent. The Appwrite and Firebase rows are not
+covered by that switch.
 
----
+### Data Safety Answers (copy into Play Console)
 
-### Data Safety Answers (Google Play Console)
+**Does your app collect or share any of the required user data types?** Yes.
 
-**Personal info** (name, email, phone, address)
-- Collected: No — no user registration or account system
+**Is all of the user data collected by your app encrypted in transit?** Yes. Appwrite
+(`https://sgp.cloud.appwrite.io/v1`, `local.properties.template`), Sentry (https DSN) and FCM are
+HTTPS-only, and the app (target SDK 36) does not enable cleartext traffic in its manifest.
 
-**Financial info**
-- Collected: No
+**Do you provide a way for users to request that their data is deleted?** No, as the app stands:
+there is no account, no in-app deletion request and no support address. (Play's account-deletion
+requirement does not apply, since no account can be created.) If you add a deletion contact (an
+email that can delete Sentry events by installation id and purge Appwrite execution logs), answer
+Yes and name it in the privacy policy.
 
-**Health and fitness**
-- Collected: No
+**Shared with third parties:** No, for every type below. Appwrite, Sentry and Firebase process data
+on the developer's behalf (service providers), which Play counts as *collection*, not *sharing*.
+The LLM providers that write commentary (Google Gemini and Groq, plus Cerebras and SambaNova in
+`appwrite/functions/match-sync/src/llm.js:78-100, 175-176`) receive match data only, never user
+data.
 
-**Messages**
-- Collected: No
+| Data type (Play category) | Collected | Required or optional | Ephemeral | Purposes |
+|---|---|---|---|---|
+| **App activity > App interactions** (matches viewed or followed, sent with the device id; Sentry breadcrumbs, interaction traces, session replay) | Yes | Required (presence pings have no switch; the Sentry part alone would be optional) | No | App functionality (presence decides which matches get live commentary), Analytics (Sentry) |
+| **App activity > In-app search history** (player search text) | Yes | Required (a search sends its text; no switch) | No (kept in Appwrite function logs) | App functionality |
+| **App info and performance > Crash logs** | Yes | Optional (Settings > Share diagnostics) | No | App functionality, Analytics |
+| **App info and performance > Diagnostics** (performance traces, ANRs, logs, metrics, crash screenshots, replay) | Yes | Optional (same switch) | No | App functionality, Analytics |
+| **Device or other IDs** (install UUID; Sentry installation id; Firebase installation ID) | Yes | Required (the install UUID and FCM's id are sent regardless of the diagnostics switch) | No | App functionality (push), Fraud prevention, security and compliance (per-device rate limits), Analytics (Sentry) |
+| Personal info, Financial info, Health and fitness, Messages, Photos and videos, Audio, Files and docs, Calendar, Contacts, Location, Web browsing history | No | | | |
 
-**Photos and videos**
-- Collected: No (highlight video URLs fetched and streamed, not stored locally)
-
-**Audio files**
-- Collected: No
-
-**Files and docs**
-- Collected: No
-
-**Calendar**
-- Collected: No
-
-**Contacts**
-- Collected: No
-
-**App activity**
-- Collected: Yes
-- What specifically: App crashes, ANRs, screen views, button taps (via Sentry session replay and user interaction breadcrumbs)
-- Shared with: Sentry (sentry.io) — crash reporting and performance monitoring
-- Ephemeral: No — retained by Sentry per their data retention policy
-- Encrypted in transit: Yes (HTTPS/TLS)
-- Can user request deletion: No self-service (data is anonymous, no user ID)
-
-**App info and performance**
-- Collected: Yes
-- What specifically: Crash logs, diagnostics, performance traces (HTTP request durations, DB query durations, file I/O durations), app version
-- Shared with: Sentry (sentry.io)
-- Encrypted in transit: Yes
-- Can user request deletion: No
-
-**Device or other identifiers**
-- Collected: Yes
-- What specifically: A random UUID generated on first launch (`appwrite_device_id` in SharedPreferences). Used solely to sync the user's favourite teams list to Appwrite. Not linked to a real-world identity.
-- Shared with: Appwrite (appwrite.io) as the row identifier for favourite teams document
-- Encrypted in transit: Yes (HTTPS)
-- Can user request deletion: No self-service (anonymous UUID, no account)
-
-**Location**
-- Collected: No (no location permissions declared)
-
-**Web browsing history**
-- Collected: No
-
----
+Notes for the form and the privacy policy:
+- The crash screenshot (`io.sentry.attach-screenshot=true`, `AndroidManifest.xml:256`) is not
+  covered by Session Replay's masking and can show whatever was on screen, including typed search
+  text. Declared above as Diagnostics. Turning it off would remove that exposure.
+- Location: not collected. Appwrite sees the caller IP for rate limiting and Sentry receives
+  connections from it, but neither derives a location for the app. To keep Sentry from storing IPs
+  at all, switch on "Prevent Storing of IP Addresses" in the Sentry project's security settings.
+- Outside the form, but for the privacy policy: the device itself fetches pages from cricbuzz.com
+  and espncricinfo.com (`app/.../network/ScrapeFetcher.kt`) and plays highlights in a YouTube
+  embed (`ui/components/HighlightEmbed.kt`), so those sites see the device's IP address and requests.
 
 ### Privacy Policy Disclosure Requirements
 
-These items must appear in the Privacy Policy:
+The policy (`PRIVACY_POLICY_URL` in `ui/screens/AboutScreenV2.kt:161`, a GitHub gist) must say:
 
-1. **Sentry crash reporting** — crash logs, ANRs, performance traces, session replay (masked), screenshots on crash, HTTP URLs, SQL query patterns, file I/O patterns
-2. **External LLM calls** — match context (team names, player names, ball-by-ball scores) is sent to Groq (groq.com), Cerebras (cerebras.ai) and SambaNova (sambanova.ai) for AI ball commentary generation. Since 2026-08-04 these calls are made by the Appwrite backend, not by the device, and no user identity is attached.
-3. **Highlightly API** — team names sent to Highlightly for fuzzy match highlight lookup
-4. **Firebase Cloud Messaging** — device registers with FCM (Google) to receive push notifications for match events. FCM token not forwarded to any backend.
-5. **Appwrite device sync** — anonymous device UUID synced to Appwrite cloud for favourite teams persistence
+1. **Sentry diagnostics, on by default with an in-app switch to turn them off** — crash logs, ANRs,
+   performance traces, logs and metrics, breadcrumbs (HTTP URLs, player search text), session
+   replay (masked), a screenshot and view hierarchy on crash, and Sentry's installation id.
+2. **Appwrite backend** — a random per-install id sent with every request and used for rate
+   limiting; the matches being watched or followed (presence); player search text, kept in
+   function logs; the caller IP, used for rate limiting and logged when a limit is hit.
+3. **Firebase Cloud Messaging** — Firebase installation ID and registration token for push
+   notifications, and topic subscriptions for followed matches. The token is not sent to our backend.
+4. **AI commentary** — generated on the server by Google Gemini and Groq (Cerebras and SambaNova as
+   fallbacks) from match data only; no user data is sent to them.
+5. **Highlightly** — team names only, sent by the server for highlight lookup.
+6. **Third-party sites the device contacts directly** — cricbuzz.com, espncricinfo.com, YouTube.
+7. **Deletion** — how a user can ask for deletion, once a contact exists (see above).
 
 ---
 

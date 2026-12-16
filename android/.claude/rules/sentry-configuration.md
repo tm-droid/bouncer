@@ -16,6 +16,9 @@ paths:
 - Why: Running these on iCloud-synced folders causes 30+ minute hangs
 
 **Release variant:** Uploads source context + ProGuard mappings for better error resolution
+- `-Pbouncer.sentryUpload=false` turns both uploads off (and source-context bundling). CI passes it on the non-bundling R8 check (`minifyReleaseWithR8`) so PR runs upload nothing and need no auth token.
+
+**Data safety:** `docs/PLAYSTORELISTING.md` states what Sentry collects (`sendDefaultPii`, screenshots, the diagnostics switch). Change it with any manifest `io.sentry.*` or `SentryOptionsConfig` change; `DataSafetyDocParityTest` fails when `send-default-pii` or `attach-screenshot` no longer match the doc.
 
 **Performance instrumentation:** Enabled for:
 - DATABASE (Room query tracing)

@@ -1,0 +1,50 @@
+# gitleaks configuration, read by .github/workflows/secret-scan.yml (and by a local
+# `gitleaks git --config .gitleaks.toml --redact`). It extends gitleaks' own default rules.
+title = "bouncer"
+
+[extend]
+useDefault = true
+
+# The default rules did not flag the RapidAPI key that sat in CricbuzzNewsApi.kt as an
+# x-rapidapi-key header default (security audit, 2026-12-16), so RapidAPI keys get a rule of
+# their own: the header name or a RAPIDAPI_KEY-style setting, then a long alphanumeric value.
+[[rules]]
+id = "rapidapi-key"
+description = "RapidAPI key"
+regex = '''(?i)(?:x-rapidapi-key|rapid_?api_?key)[^\n]{0,40}?\b([a-z0-9]{40,80})\b'''
+secretGroup = 1
+entropy = 3.5
+keywords = ["rapidapi"]
+
+# ---------------------------------------------------------------------------------------------
+# Known historical findings. Each one is allowed for exactly one commit AND one file, so the same
+# key anywhere else, or any other secret in those commits' other files, still fails the scan.
+# An allowlist entry only quiets the scanner: the commits stay public in this repository's
+# history (old remote branches still reach them), so EVERY KEY BELOW MUST BE REVOKED OR ROTATED
+# at its provider. Record the rotation (date, key prefix) in docs/going-public.md.
+# Never add an entry here for a new finding: rotate the key and fix the commit instead.
+# ---------------------------------------------------------------------------------------------
+
+# RapidAPI key (cricket-api-free-data), initial commit, 2026-02-28. docs/going-public.md
+# finding 1: revoked on 2026-11-21 (answers HTTP 403).
+[[allowlists]]
+description = "Historical RapidAPI key in TeamDirectory.kt (c939b754), revoked 2026-11-21"
+condition = "AND"
+commits = ["c939b754f0f1860e2002935f3c9d995efa454940"]
+paths = ['''(^|/)app/src/main/kotlin/com/tanush/bouncer/managers/TeamDirectory\.kt$''']
+
+# Second RapidAPI key (prefix fe2e), a hardcoded x-rapidapi-key default added in 8b9c9f11
+# (2026-03-02) and removed in 797c5340 (2026-03-10); still reachable from old remote branches.
+# NOT RECORDED AS REVOKED: revoke it in the RapidAPI dashboard now.
+[[allowlists]]
+description = "Historical RapidAPI key in CricbuzzNewsApi.kt (8b9c9f11): MUST BE REVOKED"
+condition = "AND"
+commits = ["8b9c9f1107dec106851e30c0bbc27ef28c4c87c1"]
+paths = ['''(^|/)app/src/main/kotlin/com/tanush/bouncer/network/CricbuzzNewsApi\.kt$''']
+
+# A false positive, not a secret: the SHA-256 of the sentry-cli download that ci.yml verifies
+# (docs/going-public.md finding 3).
+[[allowlists]]
+description = "sentry-cli download checksum in ci.yml"
+regexTarget = "line"
+regexes = ['''SENTRY_CLI_SHA256:\s*[0-9a-f]{64}''']

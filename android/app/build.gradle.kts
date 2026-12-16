@@ -310,6 +310,17 @@ android {
         inputs.files(rootProject.file("appwrite/functions/match-sync/src/main.js"))
             .withPropertyName("matchSyncMainParitySource")
             .withPathSensitivity(PathSensitivity.RELATIVE)
+
+        // BouncerDatabaseMigrationPathTest replays every Room migration against the exported
+        // schemas. Same reasoning: undeclared, a new or edited schema JSON leaves the task
+        // UP-TO-DATE and the migration check never sees it.
+        inputs.dir(file("schemas"))
+            .withPropertyName("roomExportedSchemas")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        // DataSafetyDocParityTest pins the Play Data safety answers to the manifest and code.
+        inputs.files(rootProject.file("docs/PLAYSTORELISTING.md"))
+            .withPropertyName("dataSafetyDoc")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     }
 
     // MigrationTestHelper loads the exported Room schemas from the instrumentation APK's assets.
@@ -502,7 +513,14 @@ sentry {
             ?: System.getenv("SENTRY_AUTH_TOKEN")
             ?: ""
     )
-    includeSourceContext.set(true)
+    // CI's R8 check (`minifyReleaseWithR8` on pull requests and on pushes that do not bundle) passes
+    // -Pbouncer.sentryUpload=false: that release build is never shipped, so it must not upload a
+    // mapping or a source bundle, and on fork or Dependabot runs there is no auth token to do it
+    // with. Every other build, the Play bundle included, keeps uploading.
+    val sentryUploads = providers.gradleProperty("bouncer.sentryUpload").map { it.toBoolean() }.orElse(true)
+    autoUploadProguardMapping.set(sentryUploads)
+    autoUploadSourceContext.set(sentryUploads)
+    includeSourceContext.set(sentryUploads)
 
     // ── Performance & Tracing ────────────────────────────────────────────
     tracingInstrumentation {
