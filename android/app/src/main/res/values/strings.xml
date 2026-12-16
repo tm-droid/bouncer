@@ -38,7 +38,7 @@
     <string name="home_empty_filtered_title">No %1$s matches here</string>
     <string name="home_empty_filtered_subtitle">This list is filtered</string>
     <string name="home_show_all">Show all</string>
-    <string name="commentary_line_actions">Line options</string>
+    <string name="commentary_line_actions">Copy or share</string>
     <string name="match_card_more_actions">More actions</string>
     <string name="home_filter_competition">Competition</string>
     <string name="home_filter_teams">Teams</string>
@@ -657,7 +657,7 @@
     <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
     <string name="widget_automatic_subtitle">A live match you follow, or else the first live match</string>
 
-    <!-- Workstream E: match detail cards and AI commentary -->
+    <!-- Workstream E: match detail cards -->
     <!-- DRS review card: only facts the review record carries. -->
     <string name="drs_latest_review">Latest review</string>
     <string name="drs_reviewed_by">Reviewed by</string>
@@ -705,11 +705,5 @@
     <!-- TalkBack: what a batter's "45 (32)" and a bowler's "4-0-30-2" mean, read when focused. -->
     <string name="a11y_batter_runs_balls">%1$s runs off %2$s balls</string>
     <string name="a11y_bowling_figures">%1$s for %2$s, overs %3$s, maidens %4$s</string>
-    <!-- AI commentary disclosure and the long-press report. -->
-    <string name="commentary_ai_badge">AI</string>
-    <string name="commentary_ai_disclosure">AI-written commentary. It can get details wrong; long-press a line to report it.</string>
-    <string name="commentary_action_report">Report this line</string>
-    <string name="commentary_report_sent">Thanks, the line was reported</string>
-    <string name="commentary_report_not_sent">Couldn\'t send the report: Share diagnostics is off in Settings</string>
     <!-- End Workstream E -->
 </resources>

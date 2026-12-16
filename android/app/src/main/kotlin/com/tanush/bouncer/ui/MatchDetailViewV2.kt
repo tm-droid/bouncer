@@ -486,7 +486,6 @@ fun MatchDetailViewV2(
                         },
                         isLive = phase == MatchPhase.IN_PLAY,
                         scrollToTop = topSignal,
-                        reportMatchId = liveMatch.id,
                     )
                     MatchTab.GRAPHS -> GraphsTabV2(
                         match = liveMatch,
