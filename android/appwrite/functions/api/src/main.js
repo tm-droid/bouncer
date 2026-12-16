@@ -5,10 +5,9 @@
 // highlights-sync, match-commentary-prune), each still a self-contained handler in its own
 // directory with its own tests. This file only decides which one an execution is for.
 //
-// Two node-appwrite majors are installed on purpose: the three on-demand handlers were written
-// against 15 (see storageJson.js for what its file download returns), the prune needs 26 for bulk
-// deletes, and highlights was already on 26. They import `node-appwrite` and `node-appwrite-26`
-// respectively; moving a handler across is a change to that handler, not to this file.
+// Every handler imports the one `node-appwrite` (33) installed here, and uses TablesDB, not the
+// deprecated Databases service. Until December 2026 two majors were installed side by side (15 for
+// news, player-search and presence; 26 for highlights and the prune's bulk deletes).
 
 import news from "./news/main.js";
 import playerSearch from "./player-search/main.js";

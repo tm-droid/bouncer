@@ -8,6 +8,6 @@
   "dependencies": {
     "@sentry/node": "^10.74.0",
     "cheerio": "^1.0.0",
-    "node-appwrite": "^15.0.0"
+    "node-appwrite": "^33.0.0"
   }
 }

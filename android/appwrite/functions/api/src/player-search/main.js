@@ -127,7 +127,7 @@ function parseBody(req) {
 
 async function readIndex(storage, log) {
   try {
-    // Via parseJsonFile, not Buffer.from: node-appwrite 15 returns an already-parsed object for an
+    // Via parseJsonFile, not Buffer.from: node-appwrite (15 and 33) returns a parsed object for an
     // `application/json` file, and the unconditional Buffer.from this replaced threw on every
     // read. The throw landed in the catch below as "no cached index", so each search rebuilt the
     // whole corpus — 39 Cricbuzz fetches and ~14s per query, with the 7-day TTL never once hit.

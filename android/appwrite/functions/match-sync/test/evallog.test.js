@@ -183,7 +183,7 @@ test("the run that ends a match hands its result and over history to the finalis
     let handed = null;
     const record = async (_db, _table, rowId) => ({ $id: rowId });
     const result = await syncMatch({
-      db: { updateDocument: record, createDocument: record, getDocument: async () => { const e = new Error("nf"); e.code = 404; throw e; } },
+      db: { updateRow: record, createRow: record, getRow: async () => { const e = new Error("nf"); e.code = 404; throw e; } },
       matchId: "99",
       title: "Southern Brave vs Birmingham Phoenix",
       commentaryCap: 0,
@@ -264,7 +264,7 @@ test("rival samples survive a container restart: stored as they arrive, merged a
     const saved = [];
     const record = async (_db, _table, rowId) => ({ $id: rowId });
     await syncMatch({
-      db: { updateDocument: record, createDocument: record, getDocument: async () => { const e = new Error("nf"); e.code = 404; throw e; } },
+      db: { updateRow: record, createRow: record, getRow: async () => { const e = new Error("nf"); e.code = 404; throw e; } },
       matchId: "77", title: "Southern Brave vs Birmingham Phoenix", commentaryCap: 0, storeCommentary: false,
       alreadyFinalised: false, model: null, log: () => {}, error: () => {},
       rivalStore: { load: async () => earlier, save: async (id, samples) => { saved.push({ id, samples }); } },
