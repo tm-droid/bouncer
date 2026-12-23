@@ -122,3 +122,22 @@ test("two containers racing for an expired lease leave a lease one of them holds
   const winners = [x, y].filter((r) => r.acquired && !r.degraded).map((r) => r.lease.runId);
   assert.ok(winners.includes(holder));
 });
+
+test("a run that never released does not hold this container past its lease", async () => {
+  const files = new Set();
+  const storage = {
+    createFile: async (_bucket, id) => {
+      if (files.has(id)) throw Object.assign(new Error("exists"), { code: 409 });
+      files.add(id);
+    },
+    deleteFile: async (_bucket, id) => files.delete(id),
+  };
+  const leases = createRunLease({ storage, bucketId: "b", makeInput: (bytes) => bytes, readJson: async () => ({ runId: "old", expiresAt: 150_000 }) });
+  const stuck = await leases.acquire(0);
+  assert.equal(stuck.acquired, true);
+  assert.equal((await leases.acquire(60_000)).reason, "in_container");
+  const next = await leases.acquire(180_000);
+  assert.equal(next.acquired, true);
+  await leases.release(stuck.lease, 180_001); // the old run wakes up: it must not free the new one
+  assert.equal((await leases.acquire(180_002)).acquired, false);
+});

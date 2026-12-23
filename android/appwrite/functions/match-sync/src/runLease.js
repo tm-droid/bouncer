@@ -58,7 +58,9 @@ export function createRunLease({
   ttlMs = LEASE_TTL_MS,
   newRunId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
 }) {
-  let inFlight = null; // this container's running run id
+  // This container's run, `{runId, expiresAt}`. It expires like the file does: a run that timed out with a call that
+  // never settles does not release, and would otherwise make every later run in this container skip.
+  let inFlight = null;
 
   async function create(lease) {
     const bytes = Buffer.from(JSON.stringify(lease), "utf8");
@@ -77,10 +79,10 @@ export function createRunLease({
 
   return {
     async acquire(now = Date.now()) {
-      if (inFlight) return { acquired: false, reason: "in_container", holder: inFlight };
+      if (inFlight && inFlight.expiresAt > now) return { acquired: false, reason: "in_container", holder: inFlight };
       const lease = { runId: newRunId(), startedAt: now, expiresAt: now + ttlMs };
       // Claimed before the first await, so a second run arriving in this container meanwhile sees it.
-      inFlight = lease.runId;
+      inFlight = { runId: lease.runId, expiresAt: lease.expiresAt };
       try {
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -131,7 +133,7 @@ export function createRunLease({
      */
     async release(lease, now = Date.now()) {
       if (!lease) return null;
-      if (inFlight === lease.runId) inFlight = null;
+      if (inFlight?.runId === lease.runId) inFlight = null;
       if (!lease.fileHeld) return null;
       try {
         if (now >= lease.expiresAt) {

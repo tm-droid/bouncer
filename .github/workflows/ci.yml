@@ -524,7 +524,7 @@ jobs:
                   + [$new + {status: "inProgress", userFraction: $fraction}]
                 end)}')
           call -X PUT -d "${body}" "${api}/${edit}/tracks/alpha" > /dev/null
-          call -X POST "${api}/${edit}:commit" > /dev/null
+          call -X POST -d '' "${api}/${edit}:commit" > /dev/null
           echo "Closed testing: versionCode ${VERSION_CODE} at ${FRACTION} of testers, priority ${PRIORITY}."
           echo "### Closed testing: versionCode ${VERSION_CODE} to ${FRACTION} of testers" >> "$GITHUB_STEP_SUMMARY"
 

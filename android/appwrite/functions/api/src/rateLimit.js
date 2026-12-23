@@ -97,10 +97,10 @@ export function createRateLimiter({ limits = ROUTE_LIMITS, maxKeys = 5_000 } = {
       const { ip, device } = callerKeys(headers);
       const limit = limits[route];
       if (!limit) return { limited: false, by: null, ip, device };
-      // Both buckets are always counted, so a device that is over its own bucket still spends its
-      // IP's allowance and cannot reset it by switching ids.
-      const ipOver = hit(`${route}|ip|${ip}`, limit.windowMs, limit.perIp, now);
+      // The device first: what it is refused is not charged to the IP, or one runaway phone would block everyone
+      // behind its address. A caller that switches ids to dodge this bucket still spends the IP's.
       const deviceOver = device ? hit(`${route}|device|${device}`, limit.windowMs, limit.perDevice, now) : false;
+      const ipOver = !deviceOver && hit(`${route}|ip|${ip}`, limit.windowMs, limit.perIp, now);
       bound(now);
       return { limited: ipOver || deviceOver, by: ipOver ? "ip" : deviceOver ? "device" : null, ip, device };
     },

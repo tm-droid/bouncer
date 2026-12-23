@@ -77,3 +77,10 @@ test("every route a device calls has a limit, and the IP bucket is the looser on
     assert.ok(l.windowMs > 0 && l.perDevice > 0, route);
   }
 });
+
+test("a runaway device does not spend the allowance of others behind its address", () => {
+  const limiter = createRateLimiter({ limits: { "/presence": { windowMs: 60_000, perDevice: 6, perIp: 40 } } });
+  const from = (device) => ({ "x-appwrite-client-ip": "1.2.3.4", "x-bouncer-device": device });
+  for (let i = 0; i < 200; i++) limiter.check("/presence", from("runaway"), 0);
+  assert.equal(limiter.check("/presence", from("neighbour"), 0).limited, false);
+});
