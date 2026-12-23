@@ -16,11 +16,15 @@ import com.tanush.bouncer.liveactivity.LiveUpdateContent
 import com.tanush.bouncer.liveactivity.LiveUpdateDismissals
 import com.tanush.bouncer.liveactivity.LiveUpdateLogoLoader
 import com.tanush.bouncer.liveactivity.LiveUpdateNotifier
+import com.tanush.bouncer.liveactivity.LiveUpdateTracking
 import com.tanush.bouncer.liveactivity.buildLiveUpdateContent
 import com.tanush.bouncer.liveactivity.cachedMatchEntry
 import com.tanush.bouncer.liveactivity.cachedLiveMatches
+import com.tanush.bouncer.liveactivity.foregroundCandidate
 import com.tanush.bouncer.liveactivity.liveUpdateNotificationId
 import com.tanush.bouncer.liveactivity.placeholderContent
+import com.tanush.bouncer.liveactivity.trackableIds
+import com.tanush.bouncer.managers.FollowFixture
 import com.tanush.bouncer.managers.MatchSubscriptionManager
 import com.tanush.bouncer.utils.sentryBreadcrumb
 import io.sentry.Sentry
@@ -33,6 +37,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -60,9 +65,6 @@ class LiveUpdateService : Service() {
 
     private val jobs = mutableMapOf<String, Job>()
     private val contents = mutableMapOf<String, LiveUpdateContent>()
-
-    /** Matches whose result is in. They keep their subscription but stop updating. */
-    private val finished = mutableSetOf<String>()
     private var subscriptionJob: Job? = null
 
     /**
@@ -76,6 +78,7 @@ class LiveUpdateService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         notifier.ensureChannel()
         // The previous stack could never be promoted and said nothing about it. Whether the system
         // will honour the request is now the first thing this service records.
@@ -88,15 +91,26 @@ class LiveUpdateService : Service() {
      * called `startForeground` — a latent `ForegroundServiceDidNotStartInTimeException`.
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        running = true
         MatchSubscriptionManager.initialize(applicationContext)
-        val first = (MatchSubscriptionManager.subscriptions.value - finished).firstOrNull()
+        val first = foregroundCandidate(eligibleIds(), LiveUpdateTracking.sightings.value.ids, anchorMatchId)
         if (first == null) {
-            stopSelf()
+            finish(this)
             return START_NOT_STICKY
         }
         // Synchronous, before any network work: the platform allows roughly five seconds between
         // startForegroundService and startForeground.
-        anchorTo(first)
+        try {
+            anchorTo(first)
+        } catch (e: IllegalStateException) {
+            // ForegroundServiceStartNotAllowedException (API 31+): a sticky restart in the
+            // background, or the day's dataSync budget already spent. The next time the app is
+            // opened starts the card again.
+            Sentry.captureException(e)
+            refused = true
+            finish(this)
+            return START_NOT_STICKY
+        }
         if (subscriptionJob == null) {
             subscriptionJob = scope.launch { followSubscriptions() }
             scope.launch { presenceHeartbeat { jobs.keys.toList() } }
@@ -105,6 +119,7 @@ class LiveUpdateService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         jobs.values.forEach(Job::cancel)
         jobs.keys.forEach(notifier::cancel)
         scope.cancel()
@@ -123,39 +138,50 @@ class LiveUpdateService : Service() {
             SentryLevel.WARNING,
             mapOf("tracked" to jobs.size),
         )
+        refused = true
         jobs.values.forEach(Job::cancel)
         jobs.clear()
         ScorePollingWorker.enqueueLiveFollowUp(applicationContext)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-        stopSelf()
+        finish(this)
     }
 
     /**
-     * Start a tracking job per newly subscribed live match, drop the ones that went away.
+     * Start a tracking job per followed match that is live, drop the ones that went away, and look
+     * again when either the subscriptions or the live matches change. This used to look only when a
+     * subscription changed, so a match followed before it started never got its card.
      *
      * A subscription can name a match that has not started, which has no `match-live-detail` row
      * and would leave a placeholder card up indefinitely — so the set is filtered against the
-     * cached live list. A cache with nothing to say is treated as unknown, not as "nothing is
-     * live": silently refusing to track is the failure mode this whole feature had.
+     * cached live list, plus the starts that arrived as a push. A match that already has a score
+     * stays however the list reads: one list without it must not take its card down. A cache with
+     * nothing to say is treated as unknown, not as "nothing is live": silently refusing to track is
+     * the failure mode this whole feature had.
      */
     private suspend fun followSubscriptions() {
-        MatchSubscriptionManager.subscriptions.collect { subscribed ->
-            val cached = cachedLiveMatches()
-            val trackable = subscribed.asSequence()
-                .filter { it !in finished && !LiveUpdateDismissals.isDismissed(it) }
-                .filter { id -> cached == null || cached.any { it.id == id } }
-                .toSet()
+        var followedBefore = emptySet<String>()
+        combine(MatchSubscriptionManager.subscriptions, LiveUpdateTracking.sightings, ::Pair).collect { (subscribed, sightings) ->
+            // Only an unfollow forgets a swipe: following the match again is a fresh decision. Doing
+            // it for every dropped job would put a swiped card straight back.
+            (followedBefore - subscribed).forEach(LiveUpdateDismissals::clear)
+            followedBefore = subscribed
+            val cached = cachedLiveMatches()?.map { it.id }
+            val trackable = trackableIds(
+                subscribed = subscribed,
+                live = cached?.let { sightings.ids + contents.keys + it },
+                finished = sightings.finished,
+                dismissed = dismissedAmong(subscribed),
+            )
 
             (jobs.keys - trackable).forEach { matchId ->
                 jobs.remove(matchId)?.cancel()
                 notifier.cancel(matchId)
                 contents.remove(matchId)
-                LiveUpdateDismissals.clear(matchId)
             }
             (trackable - jobs.keys).forEach { matchId ->
                 jobs[matchId] = scope.launch { track(matchId) }
             }
-            if (trackable.isEmpty()) stopSelf() else reanchor(trackable)
+            if (trackable.isEmpty()) finish(this) else reanchor(trackable)
         }
     }
 
@@ -186,11 +212,11 @@ class LiveUpdateService : Service() {
         // A finished match and a swiped-away one both stop updating; only the first is remembered
         // as finished, because a dismissal is about this notification and not about the match.
         if (content.isComplete || LiveUpdateDismissals.isDismissed(matchId)) {
-            if (content.isComplete) finished.add(matchId)
+            if (content.isComplete) LiveUpdateTracking.markFinished(matchId)
             jobs.remove(matchId)?.cancel()
             notifier.cancel(matchId)
             val remaining = jobs.keys.toSet()
-            if (remaining.isEmpty()) stopSelf() else reanchor(remaining)
+            if (remaining.isEmpty()) finish(this) else reanchor(remaining)
             return
         }
 
@@ -226,11 +252,50 @@ class LiveUpdateService : Service() {
     }
 
     companion object {
+        @Volatile private var running = false
+
+        /** Stops, and says so at once: a start arriving before onDestroy must not be taken for already running. */
+        private fun finish(service: Service) {
+            running = false
+            service.stopSelf()
+        }
+
+        /** The platform turned the service away. Set until something other than a list load starts it. */
+        @Volatile private var refused = false
+
+        /**
+         * A match list has loaded. The running service re-reads its set from this; a stopped one is
+         * started when a followed match is now live. Called for every list the screens load and by
+         * the daily background run, where the platform refuses the start and the next open makes it.
+         */
+        fun onMatchesListed(context: Context, fixtures: List<FollowFixture>) {
+            // No list, rather than a list with nothing live in it.
+            if (fixtures.isEmpty()) return
+            val live = fixtures.filter { it.started }.mapTo(linkedSetOf()) { it.matchId }
+            LiveUpdateTracking.noteListed(live, fixtures.filter { it.finished }.mapTo(HashSet()) { it.matchId })
+            if (!running && !refused && eligibleIds().any { it in live }) start(context)
+        }
+
+        /** The app came to the front. A start the platform refused earlier is allowed now. */
+        fun retryRefused(context: Context) {
+            if (refused && !running) start(context)
+        }
+
+        /** A followed match's start push. The caller has checked that its card may be shown. */
+        fun onMatchStarted(context: Context, matchId: String) {
+            LiveUpdateTracking.noteAnnounced(matchId)
+            if (!running) start(context)
+        }
+
         /**
          * Start tracking, or nudge an already-running service. Safe to call repeatedly: the
          * service reads the live subscription set rather than anything carried on the intent.
          */
         fun start(context: Context) {
+            // Every followed match is finished or swiped away: a service started now would have no
+            // card to enter the foreground with, which the platform answers with a crash.
+            if (eligibleIds().isEmpty()) return
+            refused = false
             val intent = Intent(context, LiveUpdateService::class.java)
             runCatching { context.startForegroundService(intent) }.onFailure {
                 // Starting a foreground service from the background is refused on API 31+. A
@@ -245,6 +310,14 @@ class LiveUpdateService : Service() {
         }
     }
 }
+
+/** The followed matches a card may still be shown for: not finished, not swiped away. */
+internal fun eligibleIds(): Set<String> {
+    val subscribed = MatchSubscriptionManager.subscriptions.value
+    return trackableIds(subscribed, live = null, finished = LiveUpdateTracking.finished, dismissed = dismissedAmong(subscribed))
+}
+
+private fun dismissedAmong(ids: Set<String>): Set<String> = ids.filterTo(HashSet(), LiveUpdateDismissals::isDismissed)
 
 /**
  * Enter the foreground with [matchId]'s card as the service notification.

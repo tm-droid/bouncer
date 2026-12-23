@@ -6,6 +6,7 @@ import com.tanush.bouncer.data.CricketRepository
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.MatchStatus
 import com.tanush.bouncer.network.models.SanwebMatchSummary
+import com.tanush.bouncer.services.LiveUpdateService
 import com.tanush.bouncer.utils.MatchReminders
 import com.tanush.bouncer.utils.PreferencesHelper
 import com.tanush.bouncer.utils.sentryBreadcrumb
@@ -52,6 +53,7 @@ object FixtureFollowUps {
         // Switched off, no team counts as followed, which is exactly what undoes their follows.
         FavouriteTeamFollows.reconcile(fixtures, if (teamAlerts) FavouriteTeamsManager.favourites.value else emptyList())
         MatchReminders.resolvePending(app, fixtures, nowMs)
+        LiveUpdateService.onMatchesListed(app, fixtures)
     }
 
     /** The background half: reads the Upcoming and Live lists only when something is waiting on them. */

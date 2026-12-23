@@ -25,6 +25,8 @@ data class PointsTableEntry(
     val points: Int,
     val recentForm: List<String> = emptyList(),
     val qualified: Boolean = false,
+    /** Cricbuzz's heading for the table this row is in ("Group A"); "Teams" when there is only one. */
+    val group: String = "",
 ) {
     val drawOrNR: Int get() = tied + noResult
 }

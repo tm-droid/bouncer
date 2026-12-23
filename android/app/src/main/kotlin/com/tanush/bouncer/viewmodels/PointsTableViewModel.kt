@@ -9,50 +9,60 @@ import com.tanush.bouncer.ui.components.v2.FailureKind
 import com.tanush.bouncer.ui.components.v2.failureKindOf
 import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class PointsTableViewModel : ViewModel() {
+class PointsTableViewModel(
+    private val fetchTable: suspend (String) -> List<PointsTableEntry> = { PointsTableScraper().fetchPointsTable(it) },
+) : ViewModel() {
     private val _entries = MutableStateFlow<List<PointsTableEntry>>(emptyList())
     val entries: StateFlow<List<PointsTableEntry>> = _entries.asStateFlow()
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
+    /** Why the last load failed, or null. A failed refresh leaves [entries] as they were. */
+    private val _failure = MutableStateFlow<FailureKind?>(null)
+    val failure: StateFlow<FailureKind?> = _failure.asStateFlow()
 
-    private val _failureKind = MutableStateFlow(FailureKind.Server)
-    /** What the last failed load was: offline or a server problem; read only while [error] is set. */
-    val failureKind: StateFlow<FailureKind> = _failureKind.asStateFlow()
-
-    private var lastSeriesId: String? = null
+    private var seriesId: String? = null
+    private var loadJob: Job? = null
 
     fun load(seriesId: String) {
-        if (seriesId == lastSeriesId && _entries.value.isNotEmpty()) return
-        lastSeriesId = seriesId
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-            try {
-                val result = PointsTableScraper().fetchPointsTable(seriesId)
-                _entries.value = result
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (isReportableScrapeFailure(e)) Sentry.captureException(e)
-                _failureKind.value = failureKindOf(e)
-                _error.value = "Rain delay — couldn't reach the scorers. Check your connection and retry."
-            } finally {
-                _isLoading.value = false
-            }
+        if (seriesId == this.seriesId && _entries.value.isNotEmpty()) return
+        if (seriesId != this.seriesId) {
+            _entries.value = emptyList()
+            loadJob?.cancel()
         }
+        this.seriesId = seriesId
+        fetch(seriesId)
     }
 
     fun retry() {
-        val seriesId = lastSeriesId ?: return
-        lastSeriesId = null
-        load(seriesId)
+        seriesId?.let(::fetch)
+    }
+
+    private fun fetch(seriesId: String) {
+        if (loadJob?.isActive == true) return
+        _isLoading.value = true
+        loadJob = viewModelScope.launch {
+            try {
+                val table = fetchTable(seriesId)
+                // The page sometimes answers 200 with no table on it. Standings that were there a
+                // moment ago have not gone, so over a loaded table that is a failed refresh.
+                val lost = table.isEmpty() && _entries.value.isNotEmpty()
+                _failure.value = if (lost) FailureKind.Server else null
+                if (!lost) _entries.value = table
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (isReportableScrapeFailure(e)) Sentry.captureException(e)
+                _failure.value = failureKindOf(e)
+            }
+            _isLoading.value = false
+        }
     }
 }

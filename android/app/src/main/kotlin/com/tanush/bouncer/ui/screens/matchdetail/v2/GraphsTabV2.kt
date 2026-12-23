@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.analysis.MatchProjections
+import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.Scorecard
 import com.tanush.bouncer.models.WinProbabilityPoint
@@ -39,6 +39,7 @@ internal fun GraphsTabV2(
     scorecard: Scorecard?,
     derived: OverviewDerivedData,
     probabilityHistory: List<WinProbabilityPoint>,
+    situation: LiveSituation?,
     requiredRunRate: String?,
 ) {
     val spacing = BouncerThemeV2.spacing
@@ -48,16 +49,17 @@ internal fun GraphsTabV2(
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         graphsWinProbability(match, probabilityHistory, derived)
-        graphsScoring(match, derived, requiredRunRate)
+        graphsScoring(match, derived, situation, requiredRunRate)
         if (derived.matchPhases.isNotEmpty() && match.teams.size >= 2) {
             item(key = "match_phases_card") {
-                val (team1Color, team2Color) = rememberMatchChartColors(match)
+                val (first, second) = phaseSideLabels(match, derived.worm, scorecard)
+                val (team1Color, team2Color) = rememberChartColorsFor(match, first)
                 MatchPhasesCard(
                     team1Color = team1Color,
                     team2Color = team2Color,
                     phases = derived.matchPhases,
-                    team1Name = match.teams[0].name,
-                    team2Name = match.teams[1].name,
+                    team1Name = first,
+                    team2Name = second,
                 )
             }
         }
@@ -130,10 +132,15 @@ private fun LazyListScope.graphsWinProbability(
 }
 
 /** The worm and manhattan from the server's over history, or from Cricinfo's milestones without it. */
-private fun LazyListScope.graphsScoring(match: CricketMatch, derived: OverviewDerivedData, requiredRunRate: String?) {
+private fun LazyListScope.graphsScoring(
+    match: CricketMatch,
+    derived: OverviewDerivedData,
+    situation: LiveSituation?,
+    requiredRunRate: String?,
+) {
     val worm = derived.worm
     if (worm != null) {
-        wormCharts(match, worm, requiredRunRate)
+        wormCharts(match, worm, situation, requiredRunRate)
         return
     }
     if (match.teams.size < 2) return
@@ -149,7 +156,7 @@ private fun LazyListScope.graphsScoring(match: CricketMatch, derived: OverviewDe
                     team1Scores = derived.cumulativeScores,
                     team2Scores = emptyList(),
                     currentOver = derived.cumulativeScores.size,
-                    projectedScore = MatchProjections.projectedTotalFor(match, derived.cumulativeScores),
+                    projectedScore = null,
                 ),
             )
         }

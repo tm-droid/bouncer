@@ -18,6 +18,7 @@ import com.tanush.bouncer.liveactivity.LiveUpdateNotifier
 import com.tanush.bouncer.managers.FavouriteTeamsManager
 import com.tanush.bouncer.managers.FixtureFollowUps
 import com.tanush.bouncer.managers.MatchSubscriptionManager
+import com.tanush.bouncer.services.LiveUpdateService
 import com.tanush.bouncer.managers.toFollowFixture
 import com.tanush.bouncer.services.AppUpdateGate
 import com.tanush.bouncer.viewmodels.LiveActivityViewModel
@@ -81,6 +82,11 @@ class BouncerActivity : ComponentActivity() {
                 onDeepLinkConsumed = { externalDeepLinkUri.value = null },
             )
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        LiveUpdateService.retryRefused(this)
     }
 
     override fun onResume() {

@@ -9,6 +9,8 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.tanush.bouncer.BouncerActivity
 import com.tanush.bouncer.R
+import com.tanush.bouncer.liveactivity.LiveCardGate
+import com.tanush.bouncer.liveactivity.startsLiveCard
 import com.tanush.bouncer.managers.MatchAlertPrefs
 import com.tanush.bouncer.managers.MatchSubscriptionManager
 import com.tanush.bouncer.managers.alertsFor
@@ -17,6 +19,7 @@ import com.tanush.bouncer.managers.NotificationItem
 import com.tanush.bouncer.ui.notifications.RichNotificationBuilder.CricketNotificationChannel
 import com.tanush.bouncer.ui.screens.NotificationPrefsManager
 import com.tanush.bouncer.utils.NotificationHelper
+import com.tanush.bouncer.utils.NotificationPermission
 import com.tanush.bouncer.utils.PreferencesHelper
 import com.tanush.bouncer.ui.widgets.WidgetSnapshotStore
 import com.tanush.bouncer.ui.widgets.WidgetUpdateWorker
@@ -143,6 +146,10 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
         // subscribed, but the preferences may have changed since, and the global switches and quiet
         // hours are never known server-side — so the decision is made here, every time.
         MatchSubscriptionManager.initialize(applicationContext)
+        // Before the alert's own gate: the score card and the alerts are two separate switches.
+        if (type == TYPE_MATCH_START && !isAlertStale(type, remoteMessage.sentTime, System.currentTimeMillis())) {
+            startLiveCard(matchId)
+        }
         val delivery = matchAlertDelivery(
             type = type,
             prefs = MatchSubscriptionManager.alertsFor(matchId),
@@ -188,6 +195,21 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
             body = body,
             subText = data[KEY_MATCH_TITLE],
         )
+    }
+
+    /**
+     * Brings up the score card of a followed match that has just started. A high-priority message
+     * lets the app start a foreground service from the background for a few seconds, and the server
+     * sends every alert at high priority (`fcm.js`); if FCM lowered this one, the start is refused
+     * and `LiveUpdateService.start` records it.
+     */
+    private fun startLiveCard(matchId: String) {
+        val quiet = NotificationPrefsManager.getInstance(applicationContext)
+        val gate = LiveCardGate(
+            notificationsAllowed = NotificationPermission.isGranted(applicationContext),
+            quietHours = quiet.isQuietHoursActive() && !quiet.settings.value.allowLiveMatchAlertsDuringQuietHours,
+        )
+        if (startsLiveCard(matchId, eligibleIds(), gate)) LiveUpdateService.onMatchStarted(applicationContext, matchId)
     }
 
     /** The inbox's own type vocabulary, which splits a boundary into four and six. */

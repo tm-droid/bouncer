@@ -1,14 +1,5 @@
 package com.tanush.bouncer.ui.screens
 
-import java.time.temporal.ChronoUnit
-import java.time.format.DateTimeFormatter
-import java.time.LocalDate
-import java.time.Instant
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.ZoneId
@@ -21,19 +12,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tanush.bouncer.utils.formatEpochDateRange
@@ -50,9 +34,6 @@ import com.tanush.bouncer.R
 import com.tanush.bouncer.viewmodels.SeriesListViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.models.Series
 import com.tanush.bouncer.ui.components.v2.BouncerTopBarV2
@@ -67,11 +48,11 @@ import com.tanush.bouncer.ui.components.v2.TextTabBarV2
 import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
 import com.tanush.bouncer.ui.components.v2.ShimmerListItem
 import com.tanush.bouncer.ui.components.v2.TextMenuV2
-import com.tanush.bouncer.ui.components.v2.TextTabBarV2
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
-private val SERIES_FILTER_OPTIONS = listOf("All", "International", "League", "Domestic", "Women")
+private const val FILTER_ALL = "All"
+private val SERIES_FILTER_OPTIONS = listOf(FILTER_ALL, "International", "League", "Domestic", "Women")
 
 /**
  * Screen showing a list of active cricket series/tournaments.
@@ -91,7 +72,7 @@ fun SeriesListScreen(
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
     val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
-    var selectedFilter by rememberSaveable { mutableStateOf("All") }
+    var selectedFilter by rememberSaveable { mutableStateOf(FILTER_ALL) }
 
     val filteredSeries = filterSeries(allSeries, selectedFilter)
 
@@ -260,6 +241,18 @@ private fun SeriesListContent(
 
         items(filteredSeries, key = { it.id }) { series ->
             SeriesCard(series = series, onClick = { onSeriesClick(series.id) })
+        }
+        // The list itself is not empty here, only this filter's share of it.
+        if (filteredSeries.isEmpty()) {
+            item(key = "filter_empty") {
+                EmptyStateV2(
+                    title = stringResource(R.string.series_no_series_found),
+                    subtitle = stringResource(R.string.series_none_for_filter, selectedFilter),
+                    icon = Icons.Outlined.EmojiEvents,
+                    onRetry = { onFilterSelected(FILTER_ALL) },
+                    actionLabel = stringResource(R.string.home_show_all),
+                )
+            }
         }
 
         item(key = "bottom") { Spacer(Modifier.height(80.dp)) }

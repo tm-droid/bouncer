@@ -52,9 +52,14 @@ private val STATED_LEAD = Regex("""lead by|trail by|\bneeds?\b""", RegexOption.I
 /**
  * The hero's Test line, or null when the status text already states a lead, trail or target: the
  * status ("Day 2: Stumps - India lead by 207") is shown in full, so the sentence appears once.
+ * Null too until both sides have batted: on day one nobody leads, and the side in the field is not
+ * "trailing by 250".
  */
-fun testHeroLine(match: CricketMatch): HeroLine? =
-    if (STATED_LEAD.containsMatchIn(match.currentStatus)) null else testLeadLine(match)
+fun testHeroLine(match: CricketMatch): HeroLine? {
+    if (STATED_LEAD.containsMatchIn(match.currentStatus)) return null
+    val bothBatted = match.teams.size >= 2 && match.teams.take(2).all { splitInningsScore(it.score).isNotEmpty() }
+    return if (bothBatted) testLeadLine(match) else null
+}
 
 /** `"Day 2: Stumps"` → day 2, Stumps. Null when the status names no day. */
 fun testDayFor(match: CricketMatch): TestDay? {

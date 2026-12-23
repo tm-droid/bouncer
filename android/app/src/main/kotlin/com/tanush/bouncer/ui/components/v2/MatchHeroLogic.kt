@@ -2,6 +2,7 @@ package com.tanush.bouncer.ui.components.v2
 
 import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
+import kotlin.math.roundToInt
 
 /** What the hero's requirement line says. The UI formats these with the hero_* strings. */
 sealed interface HeroLine {
@@ -49,8 +50,8 @@ fun isTestMatch(match: CricketMatch, situation: LiveSituation? = null): Boolean 
  * The requirement line of a chase. Cricbuzz's status text wins when it already states the runs;
  * [situation] fills in only when it does not. Null when no chase is under way.
  *
- * `oversRemaining` is decimal overs, not cricket notation: the server turns it into balls as
- * `round(oversRemaining * 6)` (`winprob.js` `ballsRemainingFor`), so 2.5 is 15 balls, not 17.
+ * `oversRemaining` is cricket notation, as `winprob.js` `ballsRemainingFor` reads it: 3.4 is 22
+ * balls, not 20. A figure that is not valid notation is taken as decimal overs, as there.
  */
 fun chaseLineFor(match: CricketMatch, situation: LiveSituation? = null): HeroLine? {
     val test = isTestMatch(match, situation)
@@ -69,7 +70,7 @@ private fun derivedChase(match: CricketMatch, situation: LiveSituation?, test: B
     val needed = runsNeeded(s)?.takeIf { it > 0 } ?: return null
     val team = battingTeamName(match, s) ?: return null
     if (test) return HeroLine.TestNeed(team, needed)
-    val balls = s.oversRemaining?.takeIf { it > 0 }?.let { Math.round(it * BALLS_PER_OVER).toInt() }
+    val balls = s.oversRemaining?.takeIf { it > 0 }?.let { ballsFromOvers(it) ?: (it * BALLS_PER_OVER).roundToInt() }
     return HeroLine.Chase(team, needed, balls)
 }
 

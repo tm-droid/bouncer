@@ -152,4 +152,30 @@ class MatchDetailFeedPagingTest {
             unmockkObject(MatchPresenceReporter)
         }
     }
+
+    @Test
+    fun `a failed page leaves the way to ask again`() = runTest(dispatcher) {
+        var fail = true
+        val pages = PagingSource(emptyFlow())
+        val source = object : LiveMatchDetailSource by pages {
+            override suspend fun getOlderCommentary(matchId: String, olderThan: Double) =
+                if (fail) null else pages.getOlderCommentary(matchId, olderThan)
+        }
+        val store = ViewModelStore()
+        val vm = MatchDetailViewModel(baseMatch, repository(), source, PastMatchSource.None).also { store.put("match", it) }
+        try {
+            runCurrent()
+            vm.loadOlderCommentary()
+            runCurrent()
+            assertEquals(48, vm.uiState.value.commentary.size)
+            assertTrue("one failure is not the end of the feed", vm.uiState.value.hasOlderCommentary)
+
+            fail = false
+            vm.loadOlderCommentary()
+            runCurrent()
+            assertEquals(198, vm.uiState.value.commentary.size)
+        } finally {
+            store.clear()
+        }
+    }
 }

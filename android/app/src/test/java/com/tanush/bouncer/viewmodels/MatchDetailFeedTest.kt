@@ -5,6 +5,7 @@ import com.tanush.bouncer.models.TimelineEventType
 import com.tanush.bouncer.models.WinProbabilityPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -58,13 +59,13 @@ class MatchDetailFeedTest {
         // match-sync rewrites the detail row every minute whether or not a ball was bowled;
         // recording every rewrite would fill the series with duplicates and flatten the chart.
         val history = listOf(WinProbabilityPoint(over = 10f, team1Probability = 0.6f, team2Probability = 0.4f))
-        assertSame(history, appendProbabilityPoint(history, over = 10f, team1Percent = 60.0))
+        assertSame(history, appendProbabilityPoint(history, at = MatchOver(10f, null, null), team1Percent = 60.0))
     }
 
     @Test
     fun `a moved probability adds a point`() {
         val history = listOf(WinProbabilityPoint(over = 10f, team1Probability = 0.6f, team2Probability = 0.4f))
-        val next = appendProbabilityPoint(history, over = 10.1f, team1Percent = 72.0)
+        val next = appendProbabilityPoint(history, at = MatchOver(10.1f, null, null), team1Percent = 72.0)
         assertEquals(2, next.size)
         assertEquals(0.72f, next.last().team1Probability, 0.0001f)
         assertEquals(0.28f, next.last().team2Probability, 0.0001f)
@@ -73,20 +74,29 @@ class MatchDetailFeedTest {
     @Test
     fun `a null probability is not a point`() {
         val history = listOf(WinProbabilityPoint(over = 10f, team1Probability = 0.6f, team2Probability = 0.4f))
-        assertSame(history, appendProbabilityPoint(history, over = 11f, team1Percent = null))
+        assertSame(history, appendProbabilityPoint(history, at = MatchOver(11f, null, null), team1Percent = null))
     }
 
     @Test
     fun `the series is bounded`() {
         var history = emptyList<WinProbabilityPoint>()
-        repeat(400) { i -> history = appendProbabilityPoint(history, over = i.toFloat(), team1Percent = i % 100 + 1.0) }
+        repeat(400) { i ->
+            history = appendProbabilityPoint(history, at = MatchOver(i.toFloat(), null, null), team1Percent = i % 100 + 1.0)
+        }
         assertEquals(240, history.size)
     }
 
     @Test
-    fun `the batting over is the one still advancing`() {
-        assertEquals(66.5f, battingOverOf("12.3", "66.5"), 0.001f)
-        assertEquals(12.3f, battingOverOf("12.3", ""), 0.001f)
-        assertEquals(0f, battingOverOf("", ""), 0.001f)
+    fun `a chase keeps the line moving past the first innings' last over`() {
+        val early = matchOverOf("20", "5.3", innings = 2, ballsBowled = 33)
+        assertEquals(25.5f, early.running, 0.001f)
+        assertEquals(5.3f, early.inningsOver!!, 0.001f)
+        assertTrue(matchOverOf("20", "6", innings = 2, ballsBowled = 36).running > early.running)
+    }
+
+    @Test
+    fun `an over Cricbuzz writes as 19 6 is twenty, not nothing`() {
+        assertEquals(20f, matchOverOf("19.6", "", innings = 1, ballsBowled = 120).running, 0.001f)
+        assertEquals(0f, matchOverOf("", "", innings = null, ballsBowled = null).running, 0.001f)
     }
 }

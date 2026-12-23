@@ -1,6 +1,8 @@
 package com.tanush.bouncer.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.*
+import com.tanush.bouncer.ui.components.premium.OverAxisLabels
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -26,10 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.analysis.MatchProjections
 import com.tanush.bouncer.ui.theme.*
 import kotlin.math.max
-import kotlin.math.min
 import com.tanush.bouncer.ui.theme.GoldPrimary
 import java.util.Locale
 
@@ -38,11 +38,16 @@ import java.util.Locale
  */
 data class OverRunRate(
     val over: Int,
-    val team1Runs: Int,
+    val team1Runs: Int?,
     val team2Runs: Int?,
-    val team1Wickets: Int = 0,
-    val team2Wickets: Int? = null
+    /** The side's total when the over ended, which the rate is read from. */
+    val team1Total: Int? = null,
+    val team2Total: Int? = null,
 )
+
+/** A side's run rate after each over it has a total for: (over, runs per over). */
+internal fun runRatesOf(overs: List<OverRunRate>, total: (OverRunRate) -> Int?): List<Pair<Int, Float>> =
+    overs.mapNotNull { data -> total(data)?.takeIf { data.over > 0 }?.let { data.over to it.toFloat() / data.over } }
 
 /**
  * Premium Run Rate Comparison Chart
@@ -64,17 +69,16 @@ fun RunRateComparisonCard(
     // secondary ink rather than the live red.
     val requiredColor = colors.textSecondary
     // Ambient shimmer removed: it drove nothing that reported a state change.
-    // Calculate cumulative runs for run rate
-    val team1Cumulative = overData.runningFold(0) { acc, data -> acc + data.team1Runs }.drop(1)
-    val team2Cumulative = overData.mapNotNull { it.team2Runs }.runningFold(0) { acc, runs -> acc + runs }.drop(1)
-    
-    val team1RunRates = MatchProjections.cumulativeRunRates(team1Cumulative)
-    val team2RunRates = MatchProjections.cumulativeRunRates(team2Cumulative)
-    
+    val team1RunRates = runRatesOf(overData) { it.team1Total }
+    val team2RunRates = runRatesOf(overData) { it.team2Total }
+    // The strip for the rates beside the plot, wide enough for "10.0" at the reader's font size.
+    val gutter = 40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val lastOver = (overData.maxOfOrNull { it.over } ?: 1).coerceAtLeast(1)
+
     val maxRunRate = max(
-        team1RunRates.maxOrNull() ?: 0f,
-        team2RunRates.maxOrNull() ?: 0f
-    ).coerceAtLeast(requiredRunRate?.toFloat() ?: 6f)
+        team1RunRates.maxOfOrNull { it.second } ?: 0f,
+        team2RunRates.maxOfOrNull { it.second } ?: 0f
+    ).coerceAtLeast(requiredRunRate?.toFloat() ?: 6f).coerceAtLeast(1f)
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -112,16 +116,13 @@ fun RunRateComparisonCard(
             Spacer(modifier = Modifier.height(16.dp))
             
             // Legend
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
             ) {
                 LegendDot(color = team1Color, label = team1Name)
-                Spacer(modifier = Modifier.width(24.dp))
                 LegendDot(color = team2Color, label = team2Name)
                 if (requiredRunRate != null) {
-                    Spacer(modifier = Modifier.width(24.dp))
                     LegendDot(
                         color = requiredColor,
                         label = stringResource(
@@ -146,12 +147,11 @@ fun RunRateComparisonCard(
                 ) {
                     val width = size.width
                     val height = size.height
-                    val chartPadding = 40.dp.toPx()
+                    val chartPadding = gutter.toPx()
                     val chartWidth = width - chartPadding
                     val chartHeight = height - 30.dp.toPx()
                     
-                    val maxOvers = overData.size.coerceAtLeast(1)
-                    val xStep = chartWidth / maxOvers
+                    val xStep = chartWidth / lastOver
                     
                     // Draw grid lines
                     val gridLines = 5
@@ -185,8 +185,8 @@ fun RunRateComparisonCard(
                     // Draw Team 2 line (if available)
                     if (team2RunRates.isNotEmpty()) {
                         val team2Path = Path()
-                        team2RunRates.forEachIndexed { index, runRate ->
-                            val x = chartPadding + (index + 1) * xStep
+                        team2RunRates.forEachIndexed { index, (over, runRate) ->
+                            val x = chartPadding + over * xStep
                             val y = chartHeight - (chartHeight * (runRate / maxRunRate))
                             if (index == 0) {
                                 team2Path.moveTo(x, y)
@@ -198,8 +198,8 @@ fun RunRateComparisonCard(
                         // Draw area under curve
                         val team2AreaPath = Path().apply {
                             addPath(team2Path)
-                            lineTo(chartPadding + team2RunRates.size * xStep, chartHeight)
-                            lineTo(chartPadding + xStep, chartHeight)
+                            lineTo(chartPadding + team2RunRates.last().first * xStep, chartHeight)
+                            lineTo(chartPadding + team2RunRates.first().first * xStep, chartHeight)
                             close()
                         }
                         drawPath(
@@ -220,8 +220,8 @@ fun RunRateComparisonCard(
                         )
                         
                         // Draw points
-                        team2RunRates.forEachIndexed { index, runRate ->
-                            val x = chartPadding + (index + 1) * xStep
+                        team2RunRates.forEach { (over, runRate) ->
+                            val x = chartPadding + over * xStep
                             val y = chartHeight - (chartHeight * (runRate / maxRunRate))
                             drawCircle(team2Color, 4.dp.toPx(), Offset(x, y))
                             drawCircle(colors.surface, 2.dp.toPx(), Offset(x, y))
@@ -231,8 +231,8 @@ fun RunRateComparisonCard(
                     // Draw Team 1 line
                     if (team1RunRates.isNotEmpty()) {
                         val team1Path = Path()
-                        team1RunRates.forEachIndexed { index, runRate ->
-                            val x = chartPadding + (index + 1) * xStep
+                        team1RunRates.forEachIndexed { index, (over, runRate) ->
+                            val x = chartPadding + over * xStep
                             val y = chartHeight - (chartHeight * (runRate / maxRunRate))
                             if (index == 0) {
                                 team1Path.moveTo(x, y)
@@ -244,8 +244,8 @@ fun RunRateComparisonCard(
                         // Draw area under curve
                         val team1AreaPath = Path().apply {
                             addPath(team1Path)
-                            lineTo(chartPadding + team1RunRates.size * xStep, chartHeight)
-                            lineTo(chartPadding + xStep, chartHeight)
+                            lineTo(chartPadding + team1RunRates.last().first * xStep, chartHeight)
+                            lineTo(chartPadding + team1RunRates.first().first * xStep, chartHeight)
                             close()
                         }
                         drawPath(
@@ -266,8 +266,8 @@ fun RunRateComparisonCard(
                         )
                         
                         // Draw points
-                        team1RunRates.forEachIndexed { index, runRate ->
-                            val x = chartPadding + (index + 1) * xStep
+                        team1RunRates.forEach { (over, runRate) ->
+                            val x = chartPadding + over * xStep
                             val y = chartHeight - (chartHeight * (runRate / maxRunRate))
                             drawCircle(team1Color, 5.dp.toPx(), Offset(x, y))
                             drawCircle(colors.surface, 2.5.dp.toPx(), Offset(x, y))
@@ -279,7 +279,9 @@ fun RunRateComparisonCard(
                 Column(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .width(36.dp)
+                        // Up half a line, so each rate is level with its grid line.
+                        .offset(y = -with(LocalDensity.current) { typography.labelSmall.lineHeight.toDp() } / 2)
+                        .width(gutter - 4.dp)
                 ) {
                     for (i in 5 downTo 0) {
                         val value = maxRunRate * i / 5
@@ -293,25 +295,8 @@ fun RunRateComparisonCard(
                 }
             }
             
-            // X-axis labels
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 40.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val labelCount = min(6, overData.size)
-                val interval = max(1, overData.size / labelCount)
-                (1..overData.size step interval).forEach { over ->
-                    Text(
-                        "$over",
-                        style = typography.labelSmall,
-                        color = colors.textSecondary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-            
+            OverAxisLabels(maxOvers = lastOver, modifier = Modifier.padding(start = gutter))
+
             Text(
                 stringResource(R.string.run_rate_axis_overs),
                 style = typography.labelSmall,
@@ -331,12 +316,12 @@ fun RunRateComparisonCard(
             ) {
                 RunRateIndicator(
                     label = team1Name,
-                    runRate = team1RunRates.lastOrNull() ?: 0f,
+                    runRate = team1RunRates.lastOrNull()?.second,
                     color = team1Color
                 )
                 RunRateIndicator(
                     label = team2Name,
-                    runRate = team2RunRates.lastOrNull() ?: 0f,
+                    runRate = team2RunRates.lastOrNull()?.second,
                     color = team2Color
                 )
             }
@@ -388,7 +373,7 @@ private fun LegendDot(
 @Composable
 private fun RunRateIndicator(
     label: String,
-    runRate: Float,
+    runRate: Float?,
     color: Color
 ) {
     val colors = BouncerThemeV2.colors
@@ -410,7 +395,7 @@ private fun RunRateIndicator(
             )
         }
         Text(
-            String.format(Locale.US, "%.2f", runRate),
+            runRate?.let { String.format(Locale.US, "%.2f", it) } ?: "–",
             style = BouncerThemeV2.typography.numeric,
             color = colors.onSurface,
             fontWeight = FontWeight.Bold

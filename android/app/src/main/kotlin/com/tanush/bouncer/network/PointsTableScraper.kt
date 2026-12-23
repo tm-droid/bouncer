@@ -4,6 +4,7 @@ import com.tanush.bouncer.services.WORKER_MAX_RETRIES
 import com.tanush.bouncer.services.backoffDelayMs
 import com.tanush.bouncer.managers.TeamAcronymManager
 import com.tanush.bouncer.models.PointsTableEntry
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import io.sentry.Breadcrumb
@@ -126,7 +127,7 @@ internal fun seriesSlugOf(html: String, seriesId: String): String? {
     return pattern.find(html)?.groupValues?.get(1)
 }
 
-/** Every standings row on the page, in the order Cricbuzz lists them. */
+/** Every standings row on the page, in the order Cricbuzz lists them, numbered within its group. */
 internal fun parsePointsTableFlight(html: String): List<PointsTableEntry> {
     val entries = mutableListOf<PointsTableEntry>()
     forEachNextFlightPayload(html) { data ->
@@ -140,23 +141,30 @@ internal fun parsePointsTableFlight(html: String): List<PointsTableEntry> {
 private fun collectPointsTableGroups(element: JsonElement, into: MutableList<PointsTableEntry>) {
     if (element.isJsonObject) {
         val obj = element.asJsonObject
-        obj.getAsJsonArray("pointsTableInfo")?.forEach { row ->
-            if (row.isJsonObject) parsePointsTableRow(row.asJsonObject, into.size + 1)?.let(into::add)
-        }
+        obj.getAsJsonArray("pointsTableInfo")?.let { rows -> into += parsePointsTableGroup(rows, obj.groupName()) }
         obj.keySet().forEach { collectPointsTableGroups(obj.get(it), into) }
     } else if (element.isJsonArray) {
         element.asJsonArray.forEach { collectPointsTableGroups(it, into) }
     }
 }
 
-private fun parsePointsTableRow(row: JsonObject, position: Int): PointsTableEntry? {
+/** One table. A World Cup page has six ("Super 8 Group 1", "Group A"), and each ranks from 1. */
+private fun parsePointsTableGroup(rows: JsonArray, group: String): List<PointsTableEntry> =
+    rows.filter { it.isJsonObject }
+        .mapNotNull { parsePointsTableRow(it.asJsonObject, group) }
+        .mapIndexed { index, entry -> entry.copy(position = index + 1) }
+
+private fun JsonObject.groupName(): String =
+    get("groupName")?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
+
+private fun parsePointsTableRow(row: JsonObject, group: String): PointsTableEntry? {
     // `teamName` on this row is the short code ("GAW"); the full name is `teamFullName`.
     val name = row.get("teamFullName")?.asString?.takeIf { it.isNotBlank() } ?: return null
     val shortName = row.get("teamName")?.asString?.takeIf { it.isNotBlank() }
     val imageId = row.get("teamImageId")?.asString?.takeIf { it.isNotBlank() }
 
     return PointsTableEntry(
-        position = position,
+        position = 0, // its place in the group, set once the group's unreadable rows are dropped
         teamName = name,
         teamAcronym = shortName ?: TeamAcronymManager.getAcronym(name),
         teamId = row.get("teamId")?.asString ?: "",
@@ -173,6 +181,7 @@ private fun parsePointsTableRow(row: JsonObject, position: Int): PointsTableEntr
             runCatching { it.asString }.getOrNull()
         } ?: emptyList(),
         qualified = row.get("teamQualifyStatus")?.asString.equals("Q", ignoreCase = true),
+        group = group,
     )
 }
 

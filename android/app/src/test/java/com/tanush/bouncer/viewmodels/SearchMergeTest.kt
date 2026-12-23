@@ -4,12 +4,19 @@ import com.tanush.bouncer.data.SearchRepository
 import com.tanush.bouncer.data.SearchRepository.SearchResult.PlayerResult
 import com.tanush.bouncer.data.history.HistoryNameRow
 import com.tanush.bouncer.network.PlayerSearchResult
+import com.tanush.bouncer.data.SearchRepository.SearchResults
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SearchMergeTest {
 
     private val kohli = PlayerSearchResult(id = "1413", name = "Virat Kohli", country = "India")
@@ -101,9 +108,64 @@ class SearchMergeTest {
     @Test
     fun `a perfect history player never makes the Cricbuzz lookup redundant`() {
         val results = SearchRepository.SearchResults(pastPlayers = listOf(histKohli.copy(relevanceScore = 1.0)))
-        assertFalse(hasConfidentPlayer(results.players))
+        assertFalse(hasConfidentPlayer("v kohli", results.players))
         assertFalse(results.isEmpty)
-        assertTrue(hasConfidentPlayer(listOf(cricbuzzKohli.copy(relevanceScore = 0.95))))
         assertEquals(listOf(cricbuzzKohli), mergeLocalPlayers(listOf(cricbuzzKohli)))
+    }
+
+    @Test
+    fun `only a full name makes the Cricbuzz lookup redundant`() {
+        val paudel = PlayerResult("Rohit Paudel", "Nepal", "Batter", 0.97)
+        assertFalse("Rohit Sharma is still to be found", hasConfidentPlayer("rohit", listOf(paudel)))
+        assertFalse(hasConfidentPlayer("rohit paud", listOf(paudel)))
+        assertTrue(hasConfidentPlayer(" Rohit  PAUDEL", listOf(paudel)))
+        // One word is a surname as often as it is a whole name.
+        assertFalse(hasConfidentPlayer("kohli", listOf(cricbuzzKohli.copy(playerName = "Kohli"))))
+    }
+
+    @Test
+    fun `on-device results are published before the network parts answer`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val published = mutableListOf<SearchResults>()
+        val job = launch {
+            publishInStages(
+                SearchResults(players = listOf(cricbuzzKohli)), previous = null,
+                pastPlayers = { gate.await(); listOf(histKohli) }, headToHead = { null },
+            ) { published += it }
+        }
+        runCurrent()
+        assertEquals(listOf(SearchResults(players = listOf(cricbuzzKohli))), published)
+        gate.complete(Unit)
+        job.join()
+        assertEquals(2, published.size)
+        assertEquals(listOf(histKohli), published.last().pastPlayers)
+        assertEquals(listOf(cricbuzzKohli), published.last().players)
+    }
+
+    @Test
+    fun `a refresh of the same query keeps the past players on screen meanwhile`() = runTest {
+        val published = mutableListOf<SearchResults>()
+        publishInStages(
+            SearchResults(), previous = SearchResults(pastPlayers = listOf(histKohli)),
+            pastPlayers = { listOf(histKohli) }, headToHead = { null },
+        ) { published += it }
+        assertEquals(listOf(histKohli), published.first().pastPlayers)
+    }
+
+    @Test
+    fun `a cancelled search publishes nothing more`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val published = mutableListOf<SearchResults>()
+        val job = launch {
+            publishInStages(
+                SearchResults(), previous = null,
+                pastPlayers = { gate.await(); listOf(histKohli) }, headToHead = { null },
+            ) { published += it }
+        }
+        runCurrent()
+        job.cancel()
+        gate.complete(Unit)
+        job.join()
+        assertEquals(1, published.size)
     }
 }

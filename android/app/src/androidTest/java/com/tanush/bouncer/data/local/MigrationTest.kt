@@ -245,4 +245,26 @@ class MigrationTest {
         series.close()
         db.close()
     }
+
+    @Test
+    fun migrate15to16_addsANullProfileJsonAndKeepsTheCachedPlayer() {
+        val v15 = helper.createDatabase("test-db-15", 15)
+        v15.execSQL(
+            "INSERT INTO player_cache (playerId, name, country, role, teamName, statsJson, lastUpdated) " +
+                "VALUES ('cb_1413', 'Virat Kohli', 'India', 'Batsman', 'India', '{}', 100)"
+        )
+        v15.close()
+
+        val db = helper.runMigrationsAndValidate(
+            "test-db-15", 16, true,
+            BouncerDatabase.MIGRATION_15_16
+        )
+
+        val row = db.query("SELECT name, profileJson FROM player_cache WHERE playerId = 'cb_1413'")
+        row.moveToFirst()
+        assertEquals("Virat Kohli", row.getString(0))
+        assertEquals(true, row.isNull(1))
+        row.close()
+        db.close()
+    }
 }

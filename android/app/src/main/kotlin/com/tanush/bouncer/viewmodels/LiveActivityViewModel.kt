@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -72,6 +73,21 @@ internal fun matchesForStatus(
  */
 internal fun pollFailureNeedsBanner(statusIsFresh: Boolean, onScreen: Boolean, kind: FailureKind): Boolean =
     onScreen && (!statusIsFresh || kind == FailureKind.Offline)
+
+/**
+ * How the three lists stand together, for a screen that reads [LiveActivityViewModel.allMatches]
+ * rather than one status. [failure] is why at least one list is missing or stale, so an empty
+ * result can be told from one that could not be loaded.
+ */
+data class AllStatusesLoad(
+    val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val failure: FailureKind? = null,
+)
+
+/** Offline explains the others: a device with no network cannot learn anything about the server. */
+internal fun worstFailure(failures: Collection<FailureKind>): FailureKind? =
+    failures.firstOrNull { it == FailureKind.Offline } ?: failures.firstOrNull()
 
 /**
  * What the list says when it could not load. Never the exception's own text: that read
@@ -153,13 +169,21 @@ class LiveActivityViewModel(
     private val _loadingState = MutableStateFlow<LoadingState>(LoadingState.Idle)
     val loadingState: StateFlow<LoadingState> = _loadingState.asStateFlow()
 
+    private val _allStatuses = MutableStateFlow(AllStatusesLoad())
+    val allStatuses: StateFlow<AllStatusesLoad> = _allStatuses.asStateFlow()
+
     private var lastManualRefreshMs = 0L
+    private var lastAllRefreshMs = 0L
 
     private val cachedMatches = mutableMapOf<String, List<CricketMatch>>()
 
     // Statuses fetched this session. [cachedMatches] also holds lists seeded from disk at start,
     // so "has an entry" no longer means "has been fetched".
     private val freshStatuses = mutableSetOf<String>()
+
+    // Statuses a fetch has answered for this session, well or badly, and why the bad ones failed.
+    private val attemptedStatuses = mutableSetOf<String>()
+    private val statusFailures = mutableMapOf<String, FailureKind>()
     private val pollingTasks = ConcurrentHashMap<String, Job>()
     @Volatile private var isPollingActive = false
     private var hasCompletedInitialFetch = false
@@ -227,6 +251,57 @@ class LiveActivityViewModel(
             if (_loadingState.value == LoadingState.Refreshing) {
                 _loadingState.value = LoadingState.Idle
             }
+        }
+    }
+
+    /**
+     * [refreshMatches] for all three lists at once, whichever tab Home is on: a team page draws on
+     * every one of them. Repeating it within [MIN_MANUAL_REFRESH_INTERVAL_MS] does nothing unless
+     * the last attempt failed, so a retry is never swallowed.
+     */
+    fun refreshAllStatuses() {
+        val now = System.currentTimeMillis()
+        val load = _allStatuses.value
+        val tooSoon = load.failure == null && now - lastAllRefreshMs < MIN_MANUAL_REFRESH_INTERVAL_MS
+        if (load.isRefreshing || tooSoon) return
+        lastAllRefreshMs = now
+        viewModelScope.launch(bouncerExceptionHandler) {
+            breadcrumb("user.action", "Manual refresh of every status triggered")
+            _allStatuses.update { it.copy(isRefreshing = true) }
+            try {
+                coroutineScope { FETCHABLE_STATUSES.forEach { status -> launch { refreshStatus(status) } } }
+            } finally {
+                _allStatuses.update { it.copy(isRefreshing = false) }
+            }
+        }
+    }
+
+    private suspend fun refreshStatus(status: String) {
+        try {
+            updateMatches(status)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            breadcrumb("data.error", "Could not refresh $status: ${e.message}", SentryLevel.WARNING)
+            // The scraper has already reported what it could not fetch.
+            if (e !is MatchListUnavailableException && isReportableScrapeFailure(e)) Sentry.captureException(e)
+            // Asked for by hand, so said even over a list fetched moments ago.
+            recordFailure(status, failureKindOf(e))
+        }
+    }
+
+    /** Keeps the reason already known when the new one says nothing. */
+    private fun recordFailure(status: String, kind: FailureKind) {
+        if (kind != FailureKind.Unknown || status !in statusFailures) statusFailures[status] = kind
+        publishAllStatuses()
+    }
+
+    private fun publishAllStatuses() {
+        _allStatuses.update {
+            it.copy(
+                isLoading = !attemptedStatuses.containsAll(FETCHABLE_STATUSES),
+                failure = worstFailure(statusFailures.values),
+            )
         }
     }
 
@@ -527,7 +602,24 @@ class LiveActivityViewModel(
             .groupBy { it.id }
             .mapValues { (_, copies) -> copies.firstOrNull { it.venue.isNotBlank() } ?: copies.first() }
 
+    /** Fetches and stores [status], keeping [allStatuses] told of how it went whoever asked. */
     private suspend fun updateMatches(status: String) {
+        try {
+            fetchAndStore(status)
+            attemptedStatuses += status
+            publishAllStatuses()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            attemptedStatuses += status
+            val kind = failureKindOf(e)
+            if (pollFailureNeedsBanner(status in freshStatuses, onScreen = true, kind)) recordFailure(status, kind)
+            publishAllStatuses()
+            throw e
+        }
+    }
+
+    private suspend fun fetchAndStore(status: String) {
         val distinctMatches = fetchListFor(status) ?: run {
             // The Live loader has nothing new: no server list, and the fallback scrape ran under a
             // minute ago. What is held stays; with nothing held this is a failure like any other.
@@ -581,6 +673,9 @@ class LiveActivityViewModel(
         MatchCacheService.updateCache(matches, status)
         cachedMatches[status] = matches
         freshStatuses += status
+        attemptedStatuses += status
+        statusFailures -= status
+        publishAllStatuses()
         publish(status)
     }
 
@@ -599,10 +694,11 @@ class LiveActivityViewModel(
     /**
      * Fetches whichever of Live, Upcoming and Recent has not been loaded yet, so search can find a
      * match on a status Home never opened. Each fetch is the same cached, single-flight path the
-     * tabs use, so an already-warm status costs nothing.
+     * tabs use, so an already-warm status costs nothing. One whose last fetch failed is asked again.
+     * A failure is not thrown, but [allStatuses] carries it.
      */
     fun warmAllStatuses() {
-        val missing = FETCHABLE_STATUSES.filterNot(freshStatuses::contains)
+        val missing = FETCHABLE_STATUSES.filter { it !in freshStatuses || it in statusFailures }
         if (missing.isEmpty()) return
         viewModelScope.launch(bouncerExceptionHandler) {
             missing.forEach { status ->
@@ -611,7 +707,8 @@ class LiveActivityViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // Search still has whatever else is loaded; the tabs report their own failures.
+                    // Search still has whatever else is loaded, and updateMatches has recorded the
+                    // failure in allStatuses for the screens that show one.
                     breadcrumb("search.warm", "Could not warm $status: ${e.message}")
                 }
             }

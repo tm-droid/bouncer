@@ -44,6 +44,48 @@ internal fun pendingReminderStep(minutesBefore: Int, fixture: FollowFixture?, no
     }
 }
 
+/** What to do with a reminder already set, now that a list shows its match. */
+sealed interface ReminderMove {
+    data object Keep : ReminderMove
+    data object Cancel : ReminderMove
+
+    /** [leadMinutes] is how long before the start it now fires; [minutesBefore] stays what the user chose. */
+    data class Reschedule(val triggerAt: Long, val minutesBefore: Int, val leadMinutes: Int) : ReminderMove
+}
+
+/**
+ * Whether an upcoming [reminder] still fires at the right moment for [fixture], its match as a list
+ * shows it now (null when no loaded list has it, which says nothing about the match).
+ *
+ * A start brought so far forward that the chosen offset has passed reminds at the start instead, as
+ * [pendingReminderStep] does; the chosen offset is kept, so a later move restores it. A match can be
+ * listed as started from the toss, so [FollowFixture.started] only cancels once the start has come.
+ */
+internal fun reminderMove(reminder: Reminder, fixture: FollowFixture?, nowMs: Long): ReminderMove {
+    if (fixture == null) return ReminderMove.Keep
+    if (fixture.finished) return ReminderMove.Cancel
+    val startMs = fixture.startMs ?: return ReminderMove.Keep
+    if (startMs <= nowMs) return if (fixture.started) ReminderMove.Cancel else ReminderMove.Keep
+    val minutesBefore = reminder.chosenOffset() ?: return ReminderMove.Keep
+    val leadMinutes = if (startMs - minutesBefore * MS_PER_MINUTE > nowMs) minutesBefore else 0
+    val triggerAt = startMs - leadMinutes * MS_PER_MINUTE
+    return if (triggerAt == reminder.triggerAt) {
+        ReminderMove.Keep
+    } else {
+        ReminderMove.Reschedule(triggerAt, minutesBefore, leadMinutes)
+    }
+}
+
+/** The longest offset an old record's id is trusted to carry; the sheet offers up to two hours. */
+private const val MAX_OFFSET_MINUTES = 24 * 60
+
+/** The offset the user chose. Records from before it was stored still have it in their id. */
+internal fun Reminder.chosenOffset(): Int? =
+    minutesBefore ?: matchId?.let { id - matchReminderId(it, 0) }?.takeIf { it in 0..MAX_OFFSET_MINUTES }
+
+private fun reminderBody(leadMinutes: Int): String =
+    if (leadMinutes == 0) "Starting now" else "Starts in $leadMinutes minutes"
+
 /** The alarm id of a match reminder; one per match and offset, so setting it again replaces it. */
 internal fun matchReminderId(matchId: String, minutesBefore: Int): Int = matchId.hashCode() + minutesBefore
 
@@ -52,7 +94,8 @@ internal fun matchReminderId(matchId: String, minutesBefore: Int): Int = matchId
  *
  * The sheet used to answer a match with no start time with "Reminder saved" and a preference that
  * nothing ever read, so the reminder never fired. It is kept here instead and scheduled by
- * [resolvePending] from the match lists (on screen, and the daily background run).
+ * [resolvePending] from the match lists (on screen, and the daily background run), which also moves
+ * the reminders already set when their match's start time changes.
  */
 object MatchReminders {
     private const val TAG = "MatchReminders"
@@ -74,12 +117,20 @@ object MatchReminders {
         return schedule(context, matchId, title, startMs, minutesBefore)
     }
 
-    /** Whether any reminder still waits for a start time, so the background run has work. */
-    fun hasPending(context: Context): Boolean =
-        prefs(context).all.keys.any { it.startsWith(PrefsRegistry.Reminders.PENDING_PREFIX) }
+    /**
+     * Whether the match lists can still change a reminder, so the background run has work: one waits
+     * for a start time, or one is set and its match may move.
+     */
+    fun hasPending(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean =
+        prefs(context).all.keys.any { it.startsWith(PrefsRegistry.Reminders.PENDING_PREFIX) } ||
+            upcomingOf(RemindersManager.getReminders(context), nowMs).any { it.matchId != null }
 
-    /** Schedules each kept reminder whose match now has a start time; forgets ones that can no longer fire. */
+    /**
+     * Schedules each kept reminder whose match now has a start time, forgets ones that can no longer
+     * fire, and moves the ones already set whose match has a new start time.
+     */
     fun resolvePending(context: Context, fixtures: List<FollowFixture>, nowMs: Long) {
+        moveScheduled(context, fixtures.associateBy { it.matchId }, nowMs)
         try {
             val store = prefs(context)
             val byId = fixtures.associateBy { it.matchId }
@@ -95,6 +146,41 @@ object MatchReminders {
             if (done.isNotEmpty() || legacy.isNotEmpty()) store.edit { (done + legacy).forEach { remove(it) } }
         } catch (e: Exception) {
             Sentry.captureException(e)
+        }
+    }
+
+    private fun moveScheduled(context: Context, byId: Map<String, FollowFixture>, nowMs: Long) {
+        if (byId.isEmpty()) return
+        upcomingOf(RemindersManager.getReminders(context), nowMs).forEach { reminder ->
+            try {
+                applyMove(context, reminder, reminderMove(reminder, byId[reminder.matchId], nowMs), nowMs)
+            } catch (e: Exception) {
+                // ReminderScheduler and RemindersManager have reported it; the other reminders still move.
+                Log.w(TAG, "Could not move reminder ${reminder.id}", e)
+            }
+        }
+    }
+
+    private fun applyMove(context: Context, reminder: Reminder, move: ReminderMove, nowMs: Long) {
+        when (move) {
+            ReminderMove.Keep -> Unit
+            ReminderMove.Cancel -> {
+                ReminderScheduler.cancelReminder(context, reminder.id)
+                RemindersManager.deleteReminder(context, reminder.id)
+            }
+            is ReminderMove.Reschedule -> {
+                // Cancelled by the user since this pass read the list: moving it would bring it back.
+                if (RemindersManager.getReminders(context).none { it.id == reminder.id }) return
+                // The same id, so this replaces the alarm and the record instead of adding a second.
+                val body = reminderBody(move.leadMinutes)
+                ReminderScheduler.scheduleReminder(
+                    context, reminder.id, reminder.title, body, move.triggerAt - nowMs, reminder.matchId,
+                )
+                RemindersManager.updateReminder(
+                    context,
+                    reminder.copy(body = body, triggerAt = move.triggerAt, minutesBefore = move.minutesBefore),
+                )
+            }
         }
     }
 
@@ -116,10 +202,10 @@ object MatchReminders {
         if (triggerAt <= nowMs) return MatchReminderResult.TOO_LATE
         return try {
             val id = matchReminderId(matchId, minutesBefore)
-            val body = if (minutesBefore == 0) "Starting now" else "Starts in $minutesBefore minutes"
+            val body = reminderBody(minutesBefore)
             ReminderScheduler.scheduleReminder(context, id, title, body, triggerAt - nowMs, matchId)
             // Listed so Notifications › Reminders can show and cancel it.
-            RemindersManager.updateReminder(context, Reminder(id, title, body, triggerAt, matchId))
+            RemindersManager.updateReminder(context, Reminder(id, title, body, triggerAt, matchId, minutesBefore))
             MatchReminderResult.SCHEDULED
         } catch (e: Exception) {
             // ReminderScheduler and RemindersManager have reported it.

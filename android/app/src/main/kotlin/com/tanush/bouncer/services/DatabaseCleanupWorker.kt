@@ -43,7 +43,8 @@ class DatabaseCleanupWorker(
 
     companion object {
         private val MATCH_RETENTION_MS            = 7L  * 24 * 3_600_000
-        private val PLAYER_CACHE_RETENTION_MS     = 7L  * 24 * 3_600_000
+        // Longer than a row counts as fresh (7 days): an old profile is what a player page shows offline.
+        private const val PLAYER_CACHE_RETENTION_MS = 30L * 24 * 3_600_000
         private val HIGHLIGHTS_RETENTION_MS       = 14L * 24 * 3_600_000
         private val SERIES_CACHE_RETENTION_MS     = 30L * 24 * 3_600_000
 

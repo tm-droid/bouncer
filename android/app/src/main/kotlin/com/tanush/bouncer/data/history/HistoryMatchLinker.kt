@@ -15,9 +15,9 @@ import java.time.ZoneOffset
  *
  * - the dates must be within a day (Cricsheet records the local date, Cricbuzz an epoch);
  * - the gender must agree;
- * - both sides must be the same name once normalised, or one side exactly and the other sharing a
- *   significant word (a renamed franchise: "Kings XI Punjab" / "Punjab Kings"), and only when that
- *   leaves exactly one candidate;
+ * - both sides must be the same name once normalised, or one side exactly and the other renamed
+ *   ([sameOrRenamed]: "Kings XI Punjab" / "Punjab Kings"), and only when that leaves exactly one
+ *   candidate;
  * - a qualifier ("A", "U19", "Emerging") on one side and not the other vetoes, because "India A"
  *   playing on the same day as "India" is real;
  * - two candidates link to nothing.
@@ -77,11 +77,22 @@ object HistoryMatchLinker {
         return QUALIFIERS.filterTo(mutableSetOf()) { q -> q.split(" ").all { it in words } }
     }
 
+    private fun significantWords(name: String): Set<String> =
+        canonical(name).split(" ").filterTo(mutableSetOf()) { it.isNotBlank() && it !in NOISE && it !in QUALIFIERS }
+
+    /** The significant words two names share; none when a qualifier sets them apart. */
+    internal fun sharedWords(a: String, b: String): Set<String> =
+        if (qualifiers(a) != qualifiers(b)) emptySet() else significantWords(a) intersect significantWords(b)
+
+    /**
+     * The same side, or one side under two names. One shared word is enough only when it is all there is
+     * of the shorter name ("Otago" / "Otago Volts"): Melbourne Stars and Melbourne Renegades share their
+     * city and each has a nickname of its own, which makes them two teams.
+     */
     internal fun sameOrRenamed(a: String, b: String): Boolean {
         if (canonical(a) == canonical(b)) return true
-        if (qualifiers(a) != qualifiers(b)) return false
-        val wa = canonical(a).split(" ").filter { it.isNotBlank() && it !in NOISE && it !in QUALIFIERS }.toSet()
-        val wb = canonical(b).split(" ").filter { it.isNotBlank() && it !in NOISE && it !in QUALIFIERS }.toSet()
-        return wa.intersect(wb).isNotEmpty()
+        val shared = sharedWords(a, b)
+        val shorter = minOf(significantWords(a).size, significantWords(b).size)
+        return shared.isNotEmpty() && (shared.size > 1 || shared.size == shorter)
     }
 }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -337,7 +338,7 @@ private fun OverSeparatorCard(overNumber: Int, balls: List<ParsedBall>) {
     val totalRuns = overTotalRuns(balls)
     val isMaiden = isMaidenOver(balls)
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = spacing.lg, vertical = spacing.sm),
@@ -394,7 +395,11 @@ private fun OverSeparatorCard(overNumber: Int, balls: List<ParsedBall>) {
             Spacer(Modifier.height(spacing.xs))
             // Oldest-first, the order they were bowled. `balls` arrives in feed order, which is
             // newest-first, so the chips used to read right to left against the lines under them.
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            // Wrapped, so an over of extras or a large font goes to a second line.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
                 balls.asReversed().forEach { ball ->
                     // An en dash, not a dot: the over keeps its six positions, and an unknown ball
                     // stays visibly distinct from one that was actually a dot.

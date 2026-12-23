@@ -12,6 +12,8 @@ import com.tanush.bouncer.utils.SearchScore
 import com.tanush.bouncer.utils.normalizeForSearch
 import com.tanush.bouncer.utils.parseQuery
 import com.tanush.bouncer.utils.resolveSide
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /** State of the billed online player lookup, shown inline in the Players section. */
 enum class PlayerLookupState { IDLE, SEARCHING, UNAVAILABLE }
@@ -21,9 +23,6 @@ enum class PlayerLookupState { IDLE, SEARCHING, UNAVAILABLE }
  * fuzzy tier caught. Just above the entity threshold: it is a real hit, and a weak one.
  */
 internal const val NETWORK_TYPO_FLOOR = 0.45
-
-/** A local player hit at least this good makes the network lookup redundant. */
-private const val CONFIDENT_PLAYER_SCORE = 0.95
 
 /** Past players rank below current ones in the same query, as past matches do. */
 private const val PAST_PLAYER_WEIGHT = 0.5
@@ -97,11 +96,34 @@ internal fun mergeLocalPlayers(vararg sources: List<PlayerResult>): List<PlayerR
         .take(MAX_PLAYER_RESULTS)
 
 /**
- * Whether the Cricbuzz lookup can be skipped. Reads [PlayerResult]s only: a perfect Cricsheet name
- * ([PastPlayerResult]) says nothing about a current player's profile, so it never counts.
+ * Whether the Cricbuzz lookup can be skipped: only when [query] is a player's full name, two words or
+ * more. A prefix used to count, so "rohit" with only Rohit Paudel cached never found Rohit Sharma.
+ * Reads [PlayerResult]s only: a perfect Cricsheet name ([PastPlayerResult]) says nothing about a
+ * current player's profile, so it never counts.
  */
-internal fun hasConfidentPlayer(players: List<PlayerResult>): Boolean =
-    players.any { it.relevanceScore >= CONFIDENT_PLAYER_SCORE }
+internal fun hasConfidentPlayer(query: String, players: List<PlayerResult>): Boolean {
+    val q = normalizeForSearch(query)
+    return ' ' in q && players.any { normalizeForSearch(it.playerName) == q }
+}
+
+/**
+ * Publishes [onDevice] at once, then again with the two parts that may need the network.
+ *
+ * The first publish carries [previous]'s two parts when it answers the same query, so a score tick does
+ * not blink them off the screen. Cancelling the caller stops the second publish.
+ */
+internal suspend fun publishInStages(
+    onDevice: SearchRepository.SearchResults,
+    previous: SearchRepository.SearchResults?,
+    pastPlayers: suspend () -> List<PastPlayerResult>,
+    headToHead: suspend () -> H2HPair?,
+    publish: (SearchRepository.SearchResults) -> Unit,
+): SearchRepository.SearchResults = coroutineScope {
+    publish(onDevice.copy(pastPlayers = previous?.pastPlayers.orEmpty(), headToHead = previous?.headToHead))
+    val history = async { pastPlayers() }
+    val h2h = async { headToHead() }
+    onDevice.copy(pastPlayers = history.await(), headToHead = h2h.await()).also(publish)
+}
 
 /**
  * The Cricsheet players that [players] (Cricbuzz) do not already stand for. A history player is hidden

@@ -6,6 +6,9 @@ enum class FormResult(val letter: String) { WON("W"), LOST("L"), DRAWN("D"), TIE
 
 private val WON_BY = Regex("""^(.+?)\s+won\b""", RegexOption.IGNORE_CASE)
 
+/** "Match tied (Joburg Super Kings won the Super Over)": the side that won the tie-break won the match. */
+private val TIE_BREAK_WON_BY = Regex("""\btied\b\W*(.+?)\s+won\b""", RegexOption.IGNORE_CASE)
+
 /**
  * [team]'s result in a finished [match], read from Cricbuzz's own status line ("India won by 5
  * wkts", "Match drawn"). Null when the line names a winner that is neither side as the app spells
@@ -14,7 +17,8 @@ private val WON_BY = Regex("""^(.+?)\s+won\b""", RegexOption.IGNORE_CASE)
 internal fun formResult(match: CricketMatch, team: String): FormResult? {
     if (!match.isCompleted || match.teams.none { sameTeamName(it.name, team) }) return null
     val status = match.currentStatus.ifBlank { match.status }.trim()
-    val winner = WON_BY.find(status)?.groupValues?.get(1)?.trim() ?: return undecidedResult(status.lowercase())
+    val winner = (TIE_BREAK_WON_BY.find(status) ?: WON_BY.find(status))?.groupValues?.get(1)?.trim()
+        ?: return undecidedResult(status.lowercase())
     return when {
         sameTeamName(winner, team) -> FormResult.WON
         match.teams.any { sameTeamName(it.name, winner) } -> FormResult.LOST

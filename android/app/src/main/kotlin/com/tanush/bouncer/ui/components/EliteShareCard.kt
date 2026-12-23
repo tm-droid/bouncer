@@ -7,10 +7,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.os.Build
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -38,6 +43,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.ui.theme.*
@@ -46,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.roundToInt
 import io.sentry.Sentry
 import com.tanush.bouncer.ui.theme.GoldPrimary
 import com.tanush.bouncer.ui.theme.GoldLight
@@ -75,6 +83,8 @@ data class ShareCardData(
     // Null when the server supplied no probability — the share card then omits the bar rather
     // than printing a fabricated 50/50.
     val winProbability: Float? = null,
+    /** The share of a draw, in a match that can be drawn: neither side's. */
+    val drawProbability: Float = 0f,
     val keyPlayer: String? = null,
     val keyPlayerStat: String? = null,
     val isLive: Boolean = false,
@@ -93,448 +103,18 @@ enum class ShareCardFormat(val width: Int, val height: Int) {
     WHATSAPP_STATUS(1080, 1920)
 }
 
-/**
- * Main composable for the Elite Share Card preview
- */
-@Composable
-fun EliteShareCardPreview(
-    data: ShareCardData,
-    modifier: Modifier = Modifier,
-    onShareClick: () -> Unit = {}
-) {
-    val colors = BouncerDesignSystem.colors
-    val hierarchy = BouncerDesignSystem.hierarchy
-    Box(
-        modifier = modifier
-            .shadow(
-                elevation = 16.dp,
-                shape = RoundedCornerShape(20.dp),
-                spotColor = GoldPrimary.copy(alpha = 0.3f)
-            )
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        colors.backgroundBase,
-                        Color.White.copy(alpha = 0.08f),
-                        colors.backgroundBase
-                    )
-                )
-            )
-            .border(
-                width = 1.5.dp,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        GoldPrimary.copy(alpha = 0.5f),
-                        GoldLight.copy(alpha = 0.2f),
-                        GoldPrimary.copy(alpha = 0.5f)
-                    )
-                ),
-                shape = RoundedCornerShape(20.dp)
-            )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Header: Live Indicator + Match Type
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (data.isLive) {
-                    Box(
-                        modifier = Modifier
-                            .background(colors.statusLive, BouncerThemeV2.shapes.small)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .background(Color.White, CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "LIVE",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                letterSpacing = 1.sp
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-                
-                Text(
-                    text = data.matchType.uppercase(),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textTertiary,
-                    letterSpacing = 2.sp
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Teams Section
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Team 1
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    // Team Avatar
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        GoldPrimary.copy(alpha = 0.3f),
-                                        Color.Transparent
-                                    )
-                                ),
-                                CircleShape
-                            )
-                            .border(2.dp, GoldPrimary.copy(alpha = 0.5f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = data.team1Name.take(3).uppercase(),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black,
-                            color = GoldPrimary
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    Text(
-                        text = data.team1Name.uppercase(),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary,
-                        letterSpacing = 1.sp
-                    )
-                    
-                    Text(
-                        text = data.team1Score,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Black,
-                        color = GoldPrimary
-                    )
-                }
-                
-                // VS
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .background(Color.White.copy(alpha = 0.08f), CircleShape)
-                            .border(1.dp, GlassBorder, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "VS",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Black,
-                            color = colors.textTertiary
-                        )
-                    }
-                }
-                
-                // Team 2
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    // Team Avatar
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        colors.textSecondary.copy(alpha = 0.2f),
-                                        Color.Transparent
-                                    )
-                                ),
-                                CircleShape
-                            )
-                            .border(2.dp, colors.textSecondary.copy(alpha = 0.3f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = data.team2Name.take(3).uppercase(),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black,
-                            color = colors.textSecondary
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.height(12.dp))
-                    
-                    Text(
-                        text = data.team2Name.uppercase(),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.textPrimary,
-                        letterSpacing = 1.sp
-                    )
-                    
-                    Text(
-                        text = data.team2Score ?: "-",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Black,
-                        color = colors.textSecondary
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(20.dp))
-            
-            // Status
-            Text(
-                text = data.matchStatus,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-            
-            Spacer(modifier = Modifier.height(20.dp))
-            
-            // Win Probability Bar
-            data.winProbability?.let { probability ->
-                WinProbabilityShareBar(
-                    probability = probability,
-                    team1Name = data.team1Name,
-                    team2Name = data.team2Name
-                )
-            }
-            
-            // Key Player Highlight
-            data.keyPlayer?.let { player ->
-                Spacer(modifier = Modifier.height(20.dp))
-                
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    GoldPrimary.copy(alpha = 0.1f),
-                                    GoldPrimary.copy(alpha = 0.2f),
-                                    GoldPrimary.copy(alpha = 0.1f)
-                                )
-                            ),
-                            BouncerThemeV2.shapes.medium
-                        )
-                        .border(1.dp, GoldPrimary.copy(alpha = 0.3f), BouncerThemeV2.shapes.medium)
-                        .padding(16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = stringResource(R.string.share_key_performer),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = GoldLight,
-                            letterSpacing = 1.5.sp
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = player,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = GoldPrimary
-                        )
-                        data.keyPlayerStat?.let { stat ->
-                            Text(
-                                text = stat,
-                                fontSize = 14.sp,
-                                color = colors.textSecondary
-                            )
-                        }
-                    }
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Bouncer Branding
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .height(1.dp)
-                        .weight(1f)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(Color.Transparent, GlassBorder)
-                            )
-                        )
-                )
-                
-                Text(
-                    text = "BOUNCER",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    color = GoldPrimary,
-                    letterSpacing = 4.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-                
-                Box(
-                    modifier = Modifier
-                        .height(1.dp)
-                        .weight(1f)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(GlassBorder, Color.Transparent)
-                            )
-                        )
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(20.dp))
-            
-            // Share Button
-            Button(
-                onClick = onShareClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.goldPrimary
-                ),
-                shape = BouncerThemeV2.shapes.medium
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = stringResource(R.string.common_share),
-                    tint = colors.backgroundBase,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "SHARE",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.backgroundBase,
-                    letterSpacing = 1.sp
-                )
-            }
-        }
-    }
+/** Whole percentages for the bar's slices, adding up to 100. */
+internal data class ShareSplit(val team1: Int, val draw: Int, val team2: Int)
+
+/** Null with no number to show. The draw is its own share: it was printed as the second side's chance. */
+internal fun shareSplit(team1: Float?, draw: Float): ShareSplit? {
+    if (team1 == null) return null
+    val drawPercent = (draw.coerceIn(0f, 1f) * WHOLE).roundToInt()
+    val first = (team1.coerceIn(0f, 1f) * WHOLE).roundToInt().coerceAtMost(WHOLE - drawPercent)
+    return ShareSplit(first, drawPercent, WHOLE - drawPercent - first)
 }
 
-@Composable
-private fun WinProbabilityShareBar(
-    probability: Float,
-    team1Name: String,
-    team2Name: String
-) {
-    val hierarchy = BouncerDesignSystem.hierarchy
-    val colors = BouncerDesignSystem.colors
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "${(probability * 100).toInt()}%",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (probability > 0.5f) colors.statusSuccess else hierarchy.secondary.primary
-            )
-            Text(
-                text = stringResource(R.string.common_win_probability),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.textTertiary,
-                letterSpacing = 1.sp
-            )
-            Text(
-                text = "${((1 - probability) * 100).toInt()}%",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (probability < 0.5f) colors.statusLive else colors.textSecondary
-            )
-        }
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(GlassSurface)
-        ) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                // Team 1 bar
-                Box(
-                    modifier = Modifier
-                        .weight(probability.coerceIn(0.05f, 0.95f))
-                        .fillMaxHeight()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(hierarchy.secondary.primary, hierarchy.secondary.primary)
-                            )
-                        )
-                )
-                
-                // Team 2 bar
-                Box(
-                    modifier = Modifier
-                        .weight((1 - probability).coerceIn(0.05f, 0.95f))
-                        .fillMaxHeight()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(colors.textSecondary.copy(alpha = 0.5f), colors.textSecondary)
-                            )
-                        )
-                )
-            }
-        }
-        
-        Spacer(modifier = Modifier.height(4.dp))
-        
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = team1Name.take(10),
-                fontSize = 10.sp,
-                color = colors.textTertiary
-            )
-            Text(
-                text = team2Name.take(10),
-                fontSize = 10.sp,
-                color = colors.textTertiary
-            )
-        }
-    }
-}
+private const val WHOLE = 100
 
 /**
  * Generates a bitmap image of the share card
@@ -578,9 +158,11 @@ object ShareCardGenerator {
         currentY += 70f
         if (data.isLive) {
             paint.color = SHARE_LIVE
-            canvas.drawCircle(centerX - 70f, currentY - 12f, 10f, paint)
             paint.textSize = 32f
-            canvas.drawText("LIVE", centerX + 10f, currentY, paint)
+            // The dot and the word are centred as one.
+            val half = (LIVE_DOT_SPACE + paint.measureText("LIVE")) / 2
+            canvas.drawCircle(centerX - half + 10f, currentY - 12f, 10f, paint)
+            canvas.drawText("LIVE", centerX + LIVE_DOT_SPACE / 2, currentY, paint)
             currentY += 60f
         }
         currentY += 80f
@@ -594,12 +176,11 @@ object ShareCardGenerator {
 
         paint.color = SHARE_TEXT_SECONDARY
         paint.textSize = 40f
-        canvas.drawText(data.matchStatus, centerX, currentY + 20f, paint)
-        currentY += 140f
+        currentY += drawStatus(canvas, paint, data.matchStatus, width, currentY - STATUS_LIFT) + STATUS_GAP
 
         // Win probability — omitted entirely when the server supplied no probability.
-        data.winProbability?.let { probability ->
-            drawProbability(canvas, paint, probability, key1, key2, data.team1Name, data.team2Name, width, currentY)
+        shareSplit(data.winProbability, data.drawProbability)?.let { split ->
+            drawProbability(canvas, paint, split, data, width, currentY)
         }
 
         // The wordmark: the one place gold is not an affordance.
@@ -626,34 +207,53 @@ object ShareCardGenerator {
     private fun inkFor(team: String): Int =
         if (TeamColorRegistry.isKnown(team)) TeamColorRegistry.forTeam(team).ink.toArgb() else SHARE_TEXT
 
+    /**
+     * The status centred over as many lines as it needs, and the height it took. A single drawText
+     * ran "Day 3: 2nd Session - Australia lead by 207 runs" off both edges of the card.
+     */
+    private fun drawStatus(canvas: Canvas, paint: Paint, status: String, width: Int, top: Float): Int {
+        // Its own paint, left aligned: a layout places its own lines, and a centred paint shifts them again.
+        val textPaint = TextPaint(paint).apply { textAlign = Paint.Align.LEFT }
+        val textWidth = (width * BAR_FRACTION).toInt()
+        val layout = StaticLayout.Builder.obtain(status, 0, status.length, textPaint, textWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setMaxLines(STATUS_MAX_LINES)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+        canvas.withTranslation((width - textWidth) / 2f, top) { layout.draw(this) }
+        return layout.height
+    }
+
     /** Team colours on the bar only when both sides are known; two neutrals otherwise. */
-    private fun drawProbability(
-        canvas: Canvas,
-        paint: Paint,
-        probability: Float,
-        key1: String,
-        key2: String,
-        code1: String,
-        code2: String,
-        width: Int,
-        top: Float,
-    ) {
+    private fun drawProbability(canvas: Canvas, paint: Paint, split: ShareSplit, data: ShareCardData, width: Int, top: Float) {
+        val key1 = data.team1FullName ?: data.team1Name
+        val key2 = data.team2FullName ?: data.team2Name
         val bothKnown = TeamColorRegistry.isKnown(key1) && TeamColorRegistry.isKnown(key2)
         val left = width * (1 - BAR_FRACTION) / 2
         val right = left + width * BAR_FRACTION
-        val split = left + (right - left) * probability.coerceIn(0f, 1f)
-        val barHeight = 24f
-        paint.color = if (bothKnown) TeamColorRegistry.forTeam(key2).primary.toArgb() else SHARE_MUTED
-        canvas.drawRoundRect(RectF(left, top, right, top + barHeight), barHeight / 2, barHeight / 2, paint)
-        paint.color = if (bothKnown) TeamColorRegistry.forTeam(key1).primary.toArgb() else SHARE_TEXT
-        canvas.drawRoundRect(RectF(left, top, split, top + barHeight), barHeight / 2, barHeight / 2, paint)
+        val firstEnd = left + (right - left) * split.team1 / PERCENT
+        val secondStart = right - (right - left) * split.team2 / PERCENT
+        val bar = RectF(left, top, right, top + BAR_HEIGHT)
+        // One rounded outline with square slices inside it, so a thin slice keeps its true width.
+        val outline = Path().apply { addRoundRect(bar, BAR_HEIGHT / 2, BAR_HEIGHT / 2, Path.Direction.CW) }
+        canvas.withClip(outline) {
+            paint.color = SHARE_DRAW
+            drawRect(bar, paint)
+            paint.color = if (bothKnown) TeamColorRegistry.forTeam(key1).primary.toArgb() else SHARE_TEXT
+            drawRect(left, top, firstEnd, bar.bottom, paint)
+            paint.color = if (bothKnown) TeamColorRegistry.forTeam(key2).primary.toArgb() else SHARE_MUTED
+            drawRect(secondStart, top, right, bar.bottom, paint)
+        }
+
+        val labelY = bar.bottom + BAR_LABEL_DROP
         paint.color = SHARE_TEXT_SECONDARY
         paint.textSize = 32f
         paint.textAlign = Paint.Align.LEFT
-        canvas.drawText("$code1 ${(probability * PERCENT).toInt()}%", left, top + barHeight + 44f, paint)
+        canvas.drawText("${data.team1Name} ${split.team1}%", left, labelY, paint)
         paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("${((1 - probability) * PERCENT).toInt()}% $code2", right, top + barHeight + 44f, paint)
+        canvas.drawText("${split.team2}% ${data.team2Name}", right, labelY, paint)
         paint.textAlign = Paint.Align.CENTER
+        if (split.draw > 0) canvas.drawText("Draw ${split.draw}%", width / 2f, labelY, paint)
     }
 
     private const val SHARE_BACKGROUND = 0xFF0C1015.toInt()
@@ -665,7 +265,16 @@ object ShareCardGenerator {
     private const val MAX_NAME_CHARS = 22
     private const val TOP_FRACTION = 0.22f
     private const val BAR_FRACTION = 0.8f
-    private const val PERCENT = 100
+    private const val PERCENT = 100f
+    private const val BAR_HEIGHT = 24f
+    private const val BAR_LABEL_DROP = 44f
+    private const val SHARE_DRAW = 0xFF334155.toInt()
+    private const val STATUS_MAX_LINES = 3
+    // From the old baseline to the top of the first line, and the space below the last.
+    private const val STATUS_LIFT = 20f
+    private const val STATUS_GAP = 70f
+    /** The live dot and the gap after it. */
+    private const val LIVE_DOT_SPACE = 34f
     
     fun generatePlayerInningsCard(
         playerName: String,

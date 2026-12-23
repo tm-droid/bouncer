@@ -1,9 +1,11 @@
 package com.tanush.bouncer.viewmodels
 
+import com.tanush.bouncer.analysis.CricketConstants
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.OverPoint
 import com.tanush.bouncer.models.Scorecard
 import com.tanush.bouncer.models.WinProbabilityPoint
+import com.tanush.bouncer.utils.displayOvers
 
 /**
  * The match's win-probability series as `bouncer-match-sync` recorded it, one point per over.
@@ -49,6 +51,8 @@ internal fun probabilityHistoryFrom(
                 team1Probability = team1,
                 team2Probability = 1f - team1,
                 keyEvent = keyEventOf(point, previous),
+                innings = point.innings,
+                inningsOver = point.over.toFloat(),
             )
         }
         previous = point
@@ -100,3 +104,24 @@ internal fun mergedProbabilityHistory(
 }
 
 private const val HALF_OVER = 0.5f
+
+/** Where in the match a session reading was taken; see [matchOverOf]. */
+internal data class MatchOver(val running: Float, val innings: Int?, val inningsOver: Float?)
+
+/**
+ * The over a session reading is plotted at: every over bowled so far, both sides together, so the
+ * line keeps moving in a chase. It was the larger side's figure, which stood at 20 for as long as
+ * the second innings was shorter than the first.
+ *
+ * [ballsBowled] and [innings] are the live situation's, and only label the reading.
+ */
+internal fun matchOverOf(team1Overs: String, team2Overs: String, innings: Int?, ballsBowled: Int?): MatchOver {
+    val balls = listOf(team1Overs, team2Overs).sumOf { CricketConstants.ballsFromOvers(displayOvers(it)) ?: 0 }
+    val inInnings = ballsBowled?.takeIf { innings != null }?.let {
+        it / CricketConstants.BALLS_PER_OVER + (it % CricketConstants.BALLS_PER_OVER) / NOTATION
+    }
+    return MatchOver(balls.toFloat() / CricketConstants.BALLS_PER_OVER, innings, inInnings)
+}
+
+/** "5.3" is five overs and three balls. */
+private const val NOTATION = 10f

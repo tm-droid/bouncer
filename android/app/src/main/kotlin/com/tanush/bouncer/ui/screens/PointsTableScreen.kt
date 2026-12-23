@@ -1,18 +1,26 @@
 package com.tanush.bouncer.ui.screens
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,9 +30,12 @@ import com.tanush.bouncer.models.PointsTableEntry
 import com.tanush.bouncer.ui.components.v2.DelayedSkeleton
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.components.v2.FailedState
-import com.tanush.bouncer.ui.components.v2.FailureKind
 import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
+import com.tanush.bouncer.ui.components.v2.ScreenState
+import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import com.tanush.bouncer.ui.components.v2.ShimmerTableRows
+import com.tanush.bouncer.ui.components.v2.StaleDataBanner
+import com.tanush.bouncer.ui.components.v2.screenStateOf
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.viewmodels.PointsTableViewModel
@@ -44,79 +55,114 @@ fun PointsTableTab(
 ) {
     val entries by viewModel.entries.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-    val error by viewModel.error.collectAsStateWithLifecycle()
-    val failureKind by viewModel.failureKind.collectAsStateWithLifecycle()
+    val failure by viewModel.failure.collectAsStateWithLifecycle()
 
     LaunchedEffect(seriesId) { viewModel.load(seriesId) }
 
-    val screenState = when {
-        isLoading -> PointsTableState.Loading
-        error != null && entries.isEmpty() -> PointsTableState.Error
-        // Fetched fine, but the series has no table (knockouts, bilateral tours): not a failure.
-        entries.isEmpty() -> PointsTableState.Empty
-        else -> PointsTableState.Content
-    }
+    val screenState = screenStateOf(entries.isNotEmpty(), isLoading, failure)
     PullRefreshWrapperV2(isRefreshing = isLoading, onRefresh = viewModel::retry) {
-        // Fade between skeleton/error/content instead of hard-swapping.
-        Crossfade(
-            targetState = screenState,
-            animationSpec = if (BouncerMotion.reducedMotionEnabled) {
-                BouncerMotion.Specs.ReducedFadeIn
-            } else {
-                BouncerMotion.Specs.FadeIn
-            },
-            label = "pointsTableState",
-        ) { state ->
-            PointsTableBody(state, entries, failureKind, viewModel::retry, onTeamClick)
+        Column(Modifier.fillMaxSize()) {
+            if (screenState is ScreenState.ContentWithBanner) {
+                StaleDataBanner(screenState.kind, screenState.savedAtMs, onRetry = viewModel::retry)
+            }
+            // Fade between skeleton/error/content instead of hard-swapping. The banner is outside
+            // it, and not a state of its own, so a failed refresh leaves the table where it was.
+            Crossfade(
+                targetState = if (screenState is ScreenState.ContentWithBanner) ScreenState.Content else screenState,
+                animationSpec = if (BouncerMotion.reducedMotionEnabled) {
+                    BouncerMotion.Specs.ReducedFadeIn
+                } else {
+                    BouncerMotion.Specs.FadeIn
+                },
+                label = "pointsTableState",
+            ) { state ->
+                PointsTableBody(state, entries, viewModel::retry, onTeamClick)
+            }
         }
     }
 }
 
 @Composable
 private fun PointsTableBody(
-    state: PointsTableState,
+    state: ScreenState,
     entries: List<PointsTableEntry>,
-    failureKind: FailureKind,
     onRetry: () -> Unit,
     onTeamClick: (String) -> Unit,
 ) {
     when (state) {
-        PointsTableState.Loading -> DelayedSkeleton(isLoading = true) {
+        ScreenState.Loading -> DelayedSkeleton(isLoading = true) {
             ShimmerTableRows(modifier = Modifier.fillMaxSize())
         }
-        PointsTableState.Error -> FailedState(failureKind, onRetry, Modifier.fillMaxSize())
-        PointsTableState.Empty -> EmptyStateV2(
+        is ScreenState.Failed -> FailedState(state.kind, onRetry, Modifier.fillMaxSize())
+        // Fetched fine, but the series has no table (knockouts, bilateral tours): not a failure.
+        ScreenState.Empty -> EmptyStateV2(
             icon = Icons.Outlined.TableChart,
             title = stringResource(R.string.points_no_standings_available),
             subtitle = stringResource(R.string.points_no_table_for_series),
             modifier = Modifier.fillMaxSize(),
         )
-        PointsTableState.Content -> StandingsList(entries = entries, onTeamClick = onTeamClick)
+        ScreenState.Content, is ScreenState.ContentWithBanner -> StandingsList(entries = entries, onTeamClick = onTeamClick)
+    }
+}
+
+/** Every table of the series. Each group of several has its own heading, ranks and qualification line. */
+@Composable
+private fun StandingsList(entries: List<PointsTableEntry>, onTeamClick: (String) -> Unit) {
+    val groups = remember(entries) { standingsGroups(entries) }
+    // Tied and no-result columns only where a side has one: most tables would carry two of zeros.
+    val showDrawn = entries.any { it.drawOrNR > 0 }
+    val scroll = rememberScrollState()
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val layout = remember(maxWidth, fontScale, showDrawn) { standingsLayout(maxWidth, fontScale, showDrawn) }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = BouncerThemeV2.spacing.sm),
+        ) {
+            groups.forEachIndexed { groupIndex, group ->
+                if (groups.size > 1) {
+                    item(key = "group_$groupIndex") {
+                        SectionHeaderV2(title = group.name, modifier = Modifier.padding(top = BouncerThemeV2.spacing.sm))
+                    }
+                }
+                item(key = "header_$groupIndex") { StandingsHeader(layout, scroll) }
+                itemsIndexed(group.entries, key = { index, e -> "row_${groupIndex}_${index}_${e.teamName}" }) { index, entry ->
+                    StandingsRow(
+                        entry = entry,
+                        rank = entry.position.takeIf { it > 0 } ?: (index + 1),
+                        cutoffBelow = index == group.cutoff,
+                        layout = layout,
+                        scroll = scroll,
+                        onClick = { onTeamClick(entry.teamName) },
+                    )
+                }
+            }
+            if (groups.any { it.cutoff >= 0 }) item(key = "note") { QualificationNote() }
+            item(key = "bottom") { Spacer(Modifier.height(80.dp)) }
+        }
     }
 }
 
 @Composable
-private fun StandingsList(entries: List<PointsTableEntry>, onTeamClick: (String) -> Unit) {
-    val cutoff = qualificationCutoff(entries)
-    // Tied and no-result columns only where a side has one: most tables would carry two of zeros.
-    val showDrawn = entries.any { it.drawOrNR > 0 }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = BouncerThemeV2.spacing.sm),
-    ) {
-        item(key = "header") { StandingsHeader(showDrawn) }
-        itemsIndexed(entries, key = { index, e -> "row_${index}_${e.teamName}" }) { index, entry ->
-            StandingsRow(
-                entry = entry,
-                rank = entry.position.takeIf { it > 0 } ?: (index + 1),
-                cutoffBelow = index == cutoff,
-                showDrawn = showDrawn,
-                onClick = { onTeamClick(entry.teamName) },
-            )
-        }
-        if (cutoff >= 0) item(key = "note") { QualificationNote() }
-        item(key = "bottom") { Spacer(Modifier.height(80.dp)) }
-    }
+private fun QualificationNote() {
+    Text(
+        text = stringResource(R.string.points_qualification_note),
+        style = BouncerThemeV2.typography.bodySmall,
+        color = BouncerThemeV2.colors.textSecondary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+    )
 }
 
-private enum class PointsTableState { Loading, Error, Empty, Content }
+/** One of a series' tables. [name] is Cricbuzz's heading for it, blank on a table saved without one. */
+@Immutable
+internal data class StandingsGroup(val name: String, val entries: List<PointsTableEntry>) {
+    val cutoff: Int = qualificationCutoff(entries)
+}
+
+/** [entries] split into the series' tables, in the order Cricbuzz lists them. */
+internal fun standingsGroups(entries: List<PointsTableEntry>): List<StandingsGroup> =
+    entries.groupBy { it.group }.map { (name, rows) -> StandingsGroup(name, rows) }
+
+/** The row under which the qualification line falls: the last qualified side, if any qualified. */
+internal fun qualificationCutoff(entries: List<PointsTableEntry>): Int =
+    if (entries.all { it.qualified } || entries.none { it.qualified }) -1 else entries.indexOfLast { it.qualified }

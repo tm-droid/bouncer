@@ -63,6 +63,20 @@ class HistoryMatchLinkerTest {
     }
 
     @Test
+    fun `two sides that share only a city are two teams, whichever side is listed first`() {
+        val rows = listOf(row("bbl", "2026-01-04", "Melbourne Renegades", "Sydney Sixers"))
+        assertNull(HistoryMatchLinker.link(match("2026-01-04", "Melbourne Stars", "Sydney Sixers"), rows))
+        assertNull(HistoryMatchLinker.link(match("2026-01-04", "Sydney Sixers", "Melbourne Stars"), rows))
+        assertEquals("bbl", HistoryMatchLinker.link(match("2026-01-04", "Sydney Sixers", "Melbourne Renegades"), rows))
+    }
+
+    @Test
+    fun `a side known by its short name still links`() {
+        val rows = listOf(row("ss", "2026-01-04", "Otago", "Canterbury"))
+        assertEquals("ss", HistoryMatchLinker.link(match("2026-01-04", "Otago Volts", "Canterbury"), rows))
+    }
+
+    @Test
     fun `India is not West Indies`() {
         val rows = listOf(row("1", "2011-03-20", "West Indies", "Sri Lanka"))
         assertNull(HistoryMatchLinker.link(match("2011-03-20", "India", "Sri Lanka"), rows))

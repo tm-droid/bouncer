@@ -58,6 +58,9 @@ data class HighlightMoment(
     val team1Probability: Float,
     /** How far that probability moved since the reading before, in percentage points; null for the first reading. */
     val swingPoints: Int?,
+    /** Which innings, and the over within it, for the label; [overNumber] runs on across the match. */
+    val innings: Int? = null,
+    val inningsOver: Float? = null,
 )
 
 /** What kind of moment, for the marker's colour. Colour comes from the theme, never from here. */
@@ -75,6 +78,15 @@ internal fun overLabel(over: Float): String {
     val whole = over.roundToInt()
     return if (abs(over - whole) < OVER_EPSILON) whole.toString() else displayOvers(over.toString())
 }
+
+/** "Innings 2, over 12" where the reading knows its innings; it read "Over 32" there. */
+@Composable
+internal fun matchOverText(over: Float, innings: Int?, inningsOver: Float?): String =
+    if (innings != null && inningsOver != null) {
+        stringResource(R.string.winprob_innings_over_label, innings, overLabel(inningsOver))
+    } else {
+        stringResource(R.string.winprob_over_label, overLabel(over.toInt().toFloat()))
+    }
 
 /**
  * The moments that moved the win probability, on a timeline of the match and as a list.
@@ -112,7 +124,8 @@ fun HighlightMomentsCard(
 private fun MomentsTimeline(moments: List<HighlightMoment>, modifier: Modifier = Modifier) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val maxOver = moments.maxOfOrNull { it.overNumber }?.takeIf { it > 0f } ?: 1f
+    val last = moments.maxByOrNull { it.overNumber }
+    val maxOver = last?.overNumber?.takeIf { it > 0f } ?: 1f
     val axis = colors.divider
     val markers = moments.map { it.overNumber / maxOver to momentColor(colors, it.type) }
     Column(modifier = modifier.fillMaxWidth().clearAndSetSemantics { }) {
@@ -130,7 +143,11 @@ private fun MomentsTimeline(moments: List<HighlightMoment>, modifier: Modifier =
             Spacer(Modifier.weight(1f))
             Text(text = stringResource(R.string.moments_overs), style = typography.labelSmall, color = colors.textSecondary)
             Spacer(Modifier.weight(1f))
-            Text(text = overLabel(maxOver), style = typography.numericSmall, color = colors.textSecondary)
+            Text(
+                text = matchOverText(maxOver, last?.innings, last?.inningsOver),
+                style = typography.numericSmall,
+                color = colors.textSecondary,
+            )
         }
     }
 }
@@ -143,6 +160,7 @@ private fun MomentRow(moment: HighlightMoment, team1Name: String) {
     val spacing = BouncerThemeV2.spacing
     val percent = (moment.team1Probability.coerceIn(0f, 1f) * PERCENT).roundToInt()
     val swing = moment.swingPoints
+    val large = isLargeFont()
     val detail = if (swing != null) {
         pluralStringResource(R.plurals.key_moment_probability_swing, abs(swing), team1Name, percent, swing)
     } else {
@@ -167,15 +185,22 @@ private fun MomentRow(moment: HighlightMoment, team1Name: String) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(text = detail, style = typography.bodySmall, color = colors.textSecondary)
+            if (large) MomentOver(moment)
         }
-        Spacer(Modifier.width(spacing.sm))
-        Text(
-            text = stringResource(R.string.winprob_over_label, overLabel(moment.overNumber)),
-            style = typography.numericSmall,
-            color = colors.textSecondary,
-        )
+        if (!large) {
+            Spacer(Modifier.width(spacing.sm))
+            MomentOver(moment)
+        }
     }
 }
+
+/** Beside the moment, or under it when a large font needs the whole row for the words. */
+@Composable
+private fun MomentOver(moment: HighlightMoment) = Text(
+    text = matchOverText(moment.overNumber, moment.innings, moment.inningsOver),
+    style = BouncerThemeV2.typography.numericSmall,
+    color = BouncerThemeV2.colors.textSecondary,
+)
 
 @Composable
 private fun ShowAllRow(expanded: Boolean, total: Int, onToggle: () -> Unit) {

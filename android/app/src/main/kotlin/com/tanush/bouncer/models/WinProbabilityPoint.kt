@@ -12,4 +12,7 @@ data class WinProbabilityPoint(
     val keyEvent: String? = null,
     /** What moved this reading, largest first. Empty when the model read no context. */
     val factors: List<WinProbFactor> = emptyList(),
+    /** Which innings the reading is from and the over within it; [over] runs on across the match. */
+    val innings: Int? = null,
+    val inningsOver: Float? = null,
 )

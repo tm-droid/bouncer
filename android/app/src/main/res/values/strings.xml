@@ -252,6 +252,16 @@
 
     <string name="commentary_action_copy">Copy text</string>
     <string name="commentary_action_share">Share</string>
+    <string name="onboarding_no_teams_found">No teams found</string>
+    <string name="commentary_paused_stumps">Commentary paused: stumps</string>
+    <string name="commentary_paused_lunch">Commentary paused: lunch</string>
+    <string name="commentary_paused_tea">Commentary paused: tea</string>
+    <string name="commentary_paused_drinks">Commentary paused: drinks</string>
+    <string name="commentary_paused_innings_break">Commentary paused: innings break</string>
+    <string name="commentary_paused_break">Commentary paused: session break</string>
+    <string name="commentary_paused_rain">Commentary paused: rain delay</string>
+    <string name="commentary_paused_bad_light">Commentary paused: bad light</string>
+    <string name="commentary_waiting">Waiting for commentary…</string>
     <string name="commentary_empty_stumps_title">Stumps</string>
     <string name="commentary_empty_stumps_subtitle">Commentary will resume at start of play</string>
     <string name="commentary_empty_break_title">Session Break</string>
@@ -312,8 +322,6 @@
     <string name="common_share">Share</string>
     <string name="common_undo">Undo</string>
     <string name="common_win_probability">Win probability</string>
-    <string name="share_key_performer">KEY PERFORMER</string>
-    <string name="share_match_momentum_stream">MATCH MOMENTUM STREAM</string>
     <string name="favorites_add">Add</string>
     <string name="favorites_add_team">Add Team</string>
     <string name="favorites_add_teams_to_quickly_access_fixtures">Add teams to quickly access fixtures and updates.</string>
@@ -322,6 +330,13 @@
     <string name="favorites_move_up">Move up</string>
     <string name="favorites_no_favorite_teams_yet">No favorite teams yet</string>
     <string name="favorites_quick_access_to_your_teams">Quick access to your teams</string>
+    <string name="favorites_done">Done</string>
+    <string name="favorites_edit">Edit</string>
+    <string name="favorites_drag_to_reorder">Drag to reorder</string>
+    <string name="favorites_saved_teams">Saved teams</string>
+    <string name="favorites_order_saved_hint">Your order is saved as you go</string>
+    <string name="favorites_edit_hint">Tap the edit button to reorder teams</string>
+    <string name="series_none_for_filter">Nothing under %1$s in this list.</string>
     <string name="favorites_team_removed">%1$s removed</string>
     <string name="favorites_search_teams">Search teams...</string>
     <string name="h2h_draws">Draws</string>
@@ -488,7 +503,9 @@
     <string name="matches_filter_format">Format</string>
     <string name="news_none_yet">No news yet</string>
     <string name="winprob_over_label">Over %1$s</string>
-    <string name="winprob_draw">Draw</string>
+    <string name="winprob_innings_over_label">Innings %1$d, over %2$s</string>
+    <string name="winprob_draw_percent">Draw %1$d%%</string>
+    <string name="winprob_prematch">Pre-match estimate</string>
     <string name="match_trend_rising">%1$s\'s chances improving</string>
     <string name="scorecard_fall_of_wickets">Fall of wickets</string>
     <string name="scorecard_partnerships">Partnerships</string>
@@ -684,8 +701,12 @@
     <string name="graph_projected_score">Projected: %1$d</string>
     <string name="graph_of_overs">of %1$d</string>
     <plurals name="graph_required_from">
-        <item quantity="one">%1$d from %2$d over</item>
-        <item quantity="other">%1$d from %2$d overs</item>
+        <item quantity="one">%1$d from %2$d ball</item>
+        <item quantity="other">%1$d from %2$d balls</item>
+    </plurals>
+    <plurals name="graph_required_runs">
+        <item quantity="one">%1$d run needed</item>
+        <item quantity="other">%1$d runs needed</item>
     </plurals>
     <string name="run_rate_comparison_title">Run rate comparison</string>
     <string name="run_rate_required_legend">Required (%1$s)</string>

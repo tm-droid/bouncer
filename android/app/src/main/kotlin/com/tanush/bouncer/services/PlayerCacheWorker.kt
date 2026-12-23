@@ -3,7 +3,9 @@ package com.tanush.bouncer.services
 import android.content.Context
 import android.util.Log
 import androidx.work.*
+import com.tanush.bouncer.data.AppJson
 import com.tanush.bouncer.data.local.BouncerDatabase
+import com.tanush.bouncer.data.local.dao.PlayerCacheDao
 import com.tanush.bouncer.data.local.entities.PlayerCacheEntity
 import com.tanush.bouncer.data.remote.AppwritePlayerProfilesClient
 import com.tanush.bouncer.models.FormatStats
@@ -79,7 +81,7 @@ class PlayerCacheWorker(
         // Check global Appwrite cache before hitting the scraper.
         val remoteProfile = AppwritePlayerProfilesClient.pullProfile(playerId)
         if (remoteProfile != null) {
-            db.playerCacheDao().upsert(remoteProfile)
+            keepShared(db.playerCacheDao(), remoteProfile)
             Log.d(TAG, "Appwrite hit for '$playerName' — skipped scrape, warmed Room")
             sentryBreadcrumb("player_cache", "Appwrite cache hit for '$playerName' — skipped scrape")
             return Result.success()
@@ -143,28 +145,32 @@ class PlayerCacheWorker(
          * The detail screen scrapes the full profile to render it, and used to enqueue this worker
          * on open as well — which, on an Appwrite miss, searched and scraped the same player a
          * second time. The screen now hands its own result here instead. Skips the write when Room
-         * already holds a copy younger than [FRESH_MS], which is the worker's own dedupe window.
+         * already holds a complete copy younger than [FRESH_MS]. A young copy with stats only is
+         * filled in, in Room alone: the shared table holds stats only and has them already.
          */
         suspend fun storeProfile(
             context: Context,
             playerId: String,
-            profile: com.tanush.bouncer.models.PlayerProfile,
+            profile: PlayerProfile,
             teamName: String,
         ) {
             val dao = BouncerDatabase.getInstance(context).playerCacheDao()
-            val lastUpdated = dao.getLastUpdated(playerId)
-            if (lastUpdated != null && System.currentTimeMillis() - lastUpdated < FRESH_MS) return
-            val entity = PlayerCacheEntity(
-                playerId = playerId,
-                name = profile.name,
-                country = profile.country,
-                role = profile.role,
-                teamName = teamName,
-                statsJson = serializeStats(profile.stats)
-            )
+            val write = profileWriteFor(dao.getById(playerId), System.currentTimeMillis())
+            if (write == ProfileWrite.SKIP) return
+            val entity = entityFor(playerId, profile, teamName)
             dao.upsert(entity)
-            AppwritePlayerProfilesClient.pushProfile(entity)
+            if (write == ProfileWrite.ROOM_AND_SHARED) AppwritePlayerProfilesClient.pushProfile(entity)
         }
+
+        internal fun entityFor(playerId: String, profile: PlayerProfile, teamName: String) = PlayerCacheEntity(
+            playerId = playerId,
+            name = profile.name,
+            country = profile.country,
+            role = profile.role,
+            teamName = teamName,
+            statsJson = serializeStats(profile.stats),
+            profileJson = AppJson.encodeToString(PlayerProfile.serializer(), profile),
+        )
 
         fun playerIdFor(playerName: String): String = playerName.lowercase().replace(" ", "_")
 
@@ -176,48 +182,30 @@ class PlayerCacheWorker(
          * the right player's screen. Id-keyed rows are new rows; existing name-keyed ones stay.
          */
         fun cacheKeyFor(playerName: String, cricbuzzId: String?): String =
-            cricbuzzId?.takeIf { it.isNotBlank() }?.let { "cb_$it" } ?: playerIdFor(playerName)
+            cricbuzzId?.takeIf { it.isNotBlank() }?.let { CRICBUZZ_KEY_PREFIX + it } ?: playerIdFor(playerName)
 
         /**
-         * A cached profile for [playerName], from Room and then the shared Appwrite table.
+         * Loads [playerName] from Room, then the shared Appwrite table, then Cricbuzz; see [loadTiered].
          *
-         * The same order this worker already uses, exposed so the profile screen can take it too.
-         * That screen scraped Cricbuzz on every open and read neither cache, which meant a page
-         * load per visit, a different answer from the one search gives, and a global cache whose
-         * whole purpose — the first device to scrape a player saves every other device the
-         * scrape — applied to everything except the screen that shows the player.
-         *
-         * Null when neither tier has a usable copy: no row, a row older than [FRESH_MS], or a row
-         * whose stats did not survive. A profile with a name and no figures is worse than a
-         * scrape, so it is not offered as one.
+         * The screens used to scrape Cricbuzz on every open and read neither cache, which meant a page
+         * load per visit and a different answer from the one search gives. Returns the profile when
+         * it was scraped, for the caller to [storeProfile]; null when a cache answered or nothing did.
          */
-        suspend fun cachedProfile(
+        suspend fun loadProfile(
             context: Context,
             playerName: String,
             cricbuzzId: String? = null,
+            fillDetails: Boolean = true,
+            onLoaded: (PlayerProfile) -> Unit,
         ): PlayerProfile? {
             val playerId = cacheKeyFor(playerName, cricbuzzId)
             val dao = BouncerDatabase.getInstance(context).playerCacheDao()
-            val local = dao.getById(playerId)
-            if (local != null && System.currentTimeMillis() - local.lastUpdated < FRESH_MS) {
-                return profileFrom(local)
-            }
-            val remote = AppwritePlayerProfilesClient.pullProfile(playerId) ?: return null
-            dao.upsert(remote)
-            return profileFrom(remote)
-        }
-
-        private fun profileFrom(entity: PlayerCacheEntity): PlayerProfile? {
-            val stats = deserializeStats(entity.statsJson)
-            if (stats.isEmpty()) return null
-            return PlayerProfile(
-                id = entity.playerId,
-                name = entity.name,
-                country = entity.country,
-                role = entity.role,
-                teams = listOf(entity.teamName).filter { it.isNotBlank() },
-                stats = stats,
+            val tiers = ProfileTiers(
+                local = { dao.getById(playerId) },
+                remote = { AppwritePlayerProfilesClient.pullProfile(playerId)?.also { keepShared(dao, it) } },
+                scrape = { PlayerProfileScraper.scrapeProfile(playerName, cricbuzzId) },
             )
+            return loadTiered(tiers, System.currentTimeMillis(), fillDetails, onLoaded)
         }
 
         /**
@@ -253,7 +241,7 @@ class PlayerCacheWorker(
             }
         }.getOrDefault(emptyMap())
 
-        private const val FRESH_MS = 7L * 24 * 60 * 60 * 1000
+        internal const val FRESH_MS = 7L * 24 * 60 * 60 * 1000
 
         private fun serializeStats(stats: Map<String, com.tanush.bouncer.models.FormatStats>): String {
             val root = JSONObject()
@@ -281,3 +269,100 @@ class PlayerCacheWorker(
         }
     }
 }
+
+/** The places a profile can come from, in the order [loadTiered] asks them. */
+internal class ProfileTiers(
+    val local: suspend () -> PlayerCacheEntity?,
+    val remote: suspend () -> PlayerCacheEntity?,
+    val scrape: suspend () -> PlayerProfile?,
+)
+
+/** What [PlayerCacheWorker.storeProfile] writes over an existing row. */
+internal enum class ProfileWrite { SKIP, ROOM_ONLY, ROOM_AND_SHARED }
+
+/** A cached profile; [complete] when it carries everything a scrape does, not the stats alone. */
+internal class CachedProfile(val profile: PlayerProfile, val complete: Boolean)
+
+/**
+ * Hands [onLoaded] the best profile the tiers have, and returns it when it was scraped.
+ *
+ * - A fresh Room row, else the shared row, is shown at once.
+ * - With [fillDetails], one that holds stats only is then filled in by one scrape, so [onLoaded] runs a
+ *   second time. A scrape that fails or comes back without figures leaves the shown profile alone.
+ * - With neither, the scrape is shown; if it fails too, the Room row is, however old it is.
+ */
+internal suspend fun loadTiered(
+    tiers: ProfileTiers,
+    nowMs: Long,
+    fillDetails: Boolean,
+    onLoaded: (PlayerProfile) -> Unit,
+): PlayerProfile? {
+    val local = tiers.local()
+    val saved = local?.let(::cachedProfileOf)
+    val cached = if (local != null && isFresh(local, nowMs)) saved else sharedProfile(tiers, saved)
+    if (cached != null) {
+        onLoaded(cached.profile)
+        if (cached.complete || !fillDetails) return null
+    }
+    val fallback = cached ?: saved
+    val scraped = tiers.scrape()?.takeIf { it.stats.isNotEmpty() || fallback == null }
+    val late = scraped ?: fallback?.profile?.takeIf { cached == null }
+    late?.let(onLoaded)
+    return scraped
+}
+
+/** The shared row's figures. It has nothing else, so an old full copy on the device supplies the rest. */
+private suspend fun sharedProfile(tiers: ProfileTiers, saved: CachedProfile?): CachedProfile? {
+    val shared = tiers.remote()?.let(::cachedProfileOf) ?: return null
+    val full = saved?.takeIf { it.complete }?.profile ?: return shared
+    return CachedProfile(full.copy(stats = shared.profile.stats), complete = false)
+}
+
+/** A complete young row is kept, a young stats-only one is filled in, anything else is written everywhere. */
+internal fun profileWriteFor(existing: PlayerCacheEntity?, nowMs: Long): ProfileWrite = when {
+    existing == null || !isFresh(existing, nowMs) -> ProfileWrite.ROOM_AND_SHARED
+    cachedProfileOf(existing)?.complete == true -> ProfileWrite.SKIP
+    else -> ProfileWrite.ROOM_ONLY
+}
+
+/** Saves a shared row, but never over a full local copy: it holds stats only, and would erase the bio. */
+internal suspend fun keepShared(dao: PlayerCacheDao, shared: PlayerCacheEntity) {
+    if (dao.getById(shared.playerId)?.profileJson == null) dao.upsert(shared)
+}
+
+private fun isFresh(entity: PlayerCacheEntity, nowMs: Long): Boolean =
+    nowMs - entity.lastUpdated < PlayerCacheWorker.FRESH_MS
+
+/**
+ * The profile in [entity]: all of it when `profileJson` is there and readable, else the stats columns.
+ * Null when it has no figures: a name with none is worse than a scrape, so it is not offered as one.
+ */
+internal fun cachedProfileOf(entity: PlayerCacheEntity): CachedProfile? {
+    val full = entity.profileJson?.let(::decodeProfile)
+    if (full != null) return CachedProfile(full, complete = true).takeIf { full.stats.isNotEmpty() }
+    val stats = PlayerCacheWorker.deserializeStats(entity.statsJson)
+    if (stats.isEmpty()) return null
+    val profile = PlayerProfile(
+        id = plainIdOf(entity.playerId),
+        name = entity.name,
+        country = entity.country,
+        role = entity.role,
+        teams = listOf(entity.teamName).filter { it.isNotBlank() },
+        stats = stats,
+    )
+    return CachedProfile(profile, complete = false)
+}
+
+/** The Cricbuzz id in a `cb_1413` key; a name key ("virat_kohli") holds none and stays as it is. */
+private fun plainIdOf(playerId: String): String =
+    playerId.removePrefix(CRICBUZZ_KEY_PREFIX).takeIf { id -> id.all(Char::isDigit) } ?: playerId
+
+private fun decodeProfile(json: String): PlayerProfile? = try {
+    AppJson.decodeFromString(PlayerProfile.serializer(), json)
+} catch (e: IllegalArgumentException) {
+    // An unreadable row still has its stats columns, and counts as incomplete, so a scrape replaces it.
+    Sentry.captureException(e)
+    null
+}
+
+private const val CRICBUZZ_KEY_PREFIX = "cb_"

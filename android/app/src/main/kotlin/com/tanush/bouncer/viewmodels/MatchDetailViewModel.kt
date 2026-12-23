@@ -587,13 +587,14 @@ class MatchDetailViewModel(
         // abandoned. Null (an unreadable `updated_at`) is not treated as old — see
         // [LiveDetailSnapshot] — so it is recorded as "seen, age unknown".
         detailUpdatedAtMs = snapshot.updatedAtMs
+        val opening = !hasAppliedDetail
         hasAppliedDetail = true
         // Judged from the state BEFORE this payload, so the update that finishes the match still
         // lands and only the re-reads of that frozen row afterwards are ignored. See [UiState.merge].
         val alreadyOver = isMatchOver(match, _uiState.value.liveStatus)
         _uiState.update { st -> st.merge(p, alreadyOver).withScoreStamp(st, System.currentTimeMillis()) }
         if (alreadyOver) return
-        p.batsmen.forEach { handleBatsmanMilestone(it) }
+        p.batsmen.forEach { handleBatsmanMilestone(it, announce = !opening) }
     }
 
     // New server commentary line: prepend to the feed (dedup) and typewriter-reveal it.
@@ -643,7 +644,8 @@ class MatchDetailViewModel(
      *
      * Reader-driven rather than eager: reads bill per row returned, so a full Test innings is only
      * paid for by someone who scrolls back through it. A page that comes back empty clears
-     * [UiState.hasOlderCommentary] and the affordance goes away.
+     * [UiState.hasOlderCommentary] and the affordance goes away. A page that failed or timed out
+     * leaves it, so the reader can ask again.
      */
     fun loadOlderCommentary() {
         val st = _uiState.value
@@ -653,7 +655,11 @@ class MatchDetailViewModel(
         viewModelScope.launch(bouncerExceptionHandler) {
             val page = withTimeoutOrNull(COMMENTARY_FETCH_TIMEOUT_MS) {
                 liveSource.getOlderCommentary(match.id, oldest)
-            }.orEmpty()
+            }
+            if (page == null) {
+                _uiState.update { it.copy(olderCommentaryLoading = false) }
+                return@launch
+            }
             _uiState.update { state ->
                 val known = state.commentary.mapNotNull { it.sortKey }.toSet()
                 val fresh = page.filter { it.sortKey != null && it.sortKey !in known }
@@ -670,10 +676,12 @@ class MatchDetailViewModel(
         }
     }
 
-    private fun handleBatsmanMilestone(b: ScrapedBatsman) {
+    /** The first payload only records what was already reached: opening a match on 74* is not news of a fifty. */
+    private fun handleBatsmanMilestone(b: ScrapedBatsman, announce: Boolean) {
         val runs = b.runs.toIntOrNull() ?: 0
         val milestoneType = milestoneTypeFor(runs) ?: return
-        if (firedMilestones.add("${b.name}_${milestoneType.runs}")) emitBatsmanMilestone(b, runs, milestoneType)
+        val isNew = firedMilestones.add("${b.name}_${milestoneType.runs}")
+        if (isNew && announce) emitBatsmanMilestone(b, runs, milestoneType)
     }
 
     private fun emitBatsmanMilestone(b: ScrapedBatsman, runs: Int, milestoneType: MilestoneType) {
@@ -815,18 +823,6 @@ internal suspend fun resolveScorecard(
 }
 
 /**
- * The over the chart plots against: the batting side's, which is the one still advancing.
- *
- * Both figures arrive as Cricbuzz's `"66.5"` notation, where the fraction is a ball count and not a
- * decimal — but only their ordering matters here, and `66.5 < 67.1` holds either way.
- */
-internal fun battingOverOf(team1Overs: String, team2Overs: String): Float {
-    val first = team1Overs.trim().toFloatOrNull() ?: 0f
-    val second = team2Overs.trim().toFloatOrNull() ?: 0f
-    return maxOf(first, second)
-}
-
-/**
  * Adds one point to the swing series, or returns [history] unchanged.
  *
  * A point is worth keeping only when the probability actually moved: match-sync rewrites the detail
@@ -838,9 +834,11 @@ private fun appendProbabilityPoint(
     payload: MatchLiveDetailPayload,
 ): List<WinProbabilityPoint> = appendProbabilityPoint(
     history = state.probabilityHistory,
-    over = battingOverOf(
+    at = matchOverOf(
         payload.team1Overs ?: state.liveTeam1Overs,
         payload.team2Overs ?: state.liveTeam2Overs,
+        innings = payload.situation?.inningsId,
+        ballsBowled = payload.situation?.ballsBowled,
     ),
     team1Percent = payload.winProbabilityTeam1?.times(PERCENT_SCALE) ?: state.liveWinProbability,
     factors = payload.winProbabilityFactors,
@@ -848,7 +846,7 @@ private fun appendProbabilityPoint(
 
 internal fun appendProbabilityPoint(
     history: List<WinProbabilityPoint>,
-    over: Float,
+    at: MatchOver,
     team1Percent: Double?,
     factors: List<WinProbFactor> = emptyList(),
 ): List<WinProbabilityPoint> {
@@ -856,12 +854,14 @@ internal fun appendProbabilityPoint(
     val team1 = (team1Percent / PERCENT_SCALE).toFloat()
     val last = history.lastOrNull()
     if (last != null && kotlin.math.abs(last.team1Probability - team1) < PROBABILITY_EPSILON &&
-        over <= last.over
+        at.running <= last.over
     ) {
         return history
     }
     val point = WinProbabilityPoint(
-        over = over,
+        over = at.running,
+        innings = at.innings,
+        inningsOver = at.inningsOver,
         team1Probability = team1,
         team2Probability = 1f - team1,
         factors = factors,

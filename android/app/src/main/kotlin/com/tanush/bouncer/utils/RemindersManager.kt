@@ -7,18 +7,27 @@ import org.json.JSONArray
 import org.json.JSONObject
 import io.sentry.Sentry
 
-/** [matchId] is null on records written before reminders carried one; those open Home when tapped. */
+/**
+ * [matchId] is null on records written before reminders carried one; those open Home when tapped.
+ * [minutesBefore] is the offset the user chose, null on records written before it was kept
+ * ([chosenOffset] recovers it). [triggerAt] can be later than that offset asks for: see [reminderMove].
+ */
 data class Reminder(
     val id: Int,
     val title: String,
     val body: String,
     val triggerAt: Long,
     val matchId: String? = null,
+    val minutesBefore: Int? = null,
 )
 
 object RemindersManager {
     private const val KEY = "reminders"
 
+    // The mutators are @Synchronized: each rewrites the whole record, and a moved fixture is written
+    // from a background thread while the Reminders list can cancel one from the main thread.
+
+    @Synchronized
     fun saveReminder(context: Context, reminder: Reminder) {
         try {
             PreferenceStore.initialize(context)
@@ -49,6 +58,7 @@ object RemindersManager {
                         body = o.getString("body"),
                         triggerAt = o.getLong("triggerAt"),
                         matchId = o.optString("matchId").takeIf { it.isNotBlank() },
+                        minutesBefore = if (o.has("minutesBefore")) o.getInt("minutesBefore") else null,
                     )
                 )
             }
@@ -59,6 +69,7 @@ object RemindersManager {
         }
     }
 
+    @Synchronized
     fun deleteReminder(context: Context, id: Int) {
         try {
             PreferenceStore.initialize(context)
@@ -75,6 +86,7 @@ object RemindersManager {
     }
 
     /** Throws on failure: the caller tells the user the reminder was not set. */
+    @Synchronized
     fun updateReminder(context: Context, reminder: Reminder) {
         try {
             // Replace reminder with same id
@@ -134,6 +146,7 @@ object RemindersManager {
         }
     }
 
+    @Synchronized
     fun clearAll(context: Context) {
         try {
             PreferenceStore.initialize(context)
@@ -149,6 +162,7 @@ object RemindersManager {
         put("body", body)
         put("triggerAt", triggerAt)
         matchId?.let { put("matchId", it) }
+        minutesBefore?.let { put("minutesBefore", it) }
     }
 }
 

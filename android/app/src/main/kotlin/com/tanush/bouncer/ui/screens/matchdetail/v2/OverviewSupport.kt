@@ -3,6 +3,7 @@ package com.tanush.bouncer.ui.screens.matchdetail.v2
 import com.tanush.bouncer.R
 import com.tanush.bouncer.analysis.CricketConstants
 import com.tanush.bouncer.analysis.MatchProjections
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -19,10 +20,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Flare
-import androidx.compose.material.icons.filled.HeartBroken
-import androidx.compose.material.icons.filled.Security
 import com.tanush.bouncer.models.BatsmanStats
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.ScrapedBatsman
@@ -32,18 +29,14 @@ import com.tanush.bouncer.ui.components.PredictionFactor
 import kotlin.math.roundToInt
 import com.tanush.bouncer.ui.components.MatchPredictionInfo
 import com.tanush.bouncer.ui.components.PredictionTrend
-import com.tanush.bouncer.ui.components.premium.MomentumEvent
 import com.tanush.bouncer.ui.components.v2.AnimatedScoreText
 import com.tanush.bouncer.network.CricBuzzUrls
 import com.tanush.bouncer.ui.components.premium.playerLink
-import com.tanush.bouncer.ui.components.v2.BouncerCard
 import com.tanush.bouncer.ui.components.v2.PersonAvatar
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.ui.theme.Gold400
-import com.tanush.bouncer.ui.theme.StatusInfo
-import com.tanush.bouncer.ui.theme.StatusLive
-import com.tanush.bouncer.ui.theme.StatusSuccess
+import com.tanush.bouncer.utils.getMatchPhase
 import java.util.Locale
+import com.tanush.bouncer.utils.MatchPhase as StatusPhase
 
 // Shared, pure helpers + player cards for OverviewTabV2 sections.
 
@@ -71,14 +64,6 @@ internal fun computeEconomy(overs: String, runs: String, declared: String): Stri
         // would render "8,33".
         MatchProjections.currentRunRate(r, balls)?.let { String.format(Locale.US, "%.2f", it) }
     }
-
-internal fun momentumEventFor(overLabel: String, ball: String): MomentumEvent? = when (ball.uppercase()) {
-    "W" -> MomentumEvent(overLabel, "WICKET", "Fall of wicket", "W", Icons.Default.HeartBroken, StatusLive)
-    "6" -> MomentumEvent(overLabel, "SIX", "Boundary — 6 runs", "6", Icons.Default.Flare, StatusSuccess)
-    "4" -> MomentumEvent(overLabel, "FOUR", "Boundary — 4 runs", "4", Icons.Default.Flare, Gold400)
-    "0" -> MomentumEvent(overLabel, "DOT BALL", "Pressure on batting side", "·", Icons.Default.Security, StatusInfo)
-    else -> null
-}
 
 internal fun predictionTrendFor(delta: Float): PredictionTrend = when {
     delta > 0.05f -> PredictionTrend.TEAM1_RISING
@@ -130,13 +115,20 @@ internal fun predictionInfoFor(
     )
 }
 
-internal fun commentaryPausedMessage(match: CricketMatch, isCompleted: Boolean): String = when {
-    match.currentStatus.lowercase().contains("stumps") -> "Commentary paused — Stumps"
-    match.currentStatus.lowercase().contains("break") -> "Commentary paused — Session break"
-    match.currentStatus.lowercase().contains("rain") -> "Commentary paused — Rain delay"
-    isCompleted -> "Match completed"
-    else -> "Waiting for commentary..."
-}
+private val pausedMessages = mapOf(
+    StatusPhase.STUMPS to R.string.commentary_paused_stumps,
+    StatusPhase.LUNCH to R.string.commentary_paused_lunch,
+    StatusPhase.TEA to R.string.commentary_paused_tea,
+    StatusPhase.DRINKS_BREAK to R.string.commentary_paused_drinks,
+    StatusPhase.INNINGS_BREAK to R.string.commentary_paused_innings_break,
+    StatusPhase.RAIN_DELAY to R.string.commentary_paused_rain,
+    StatusPhase.BAD_LIGHT to R.string.commentary_paused_bad_light,
+)
+
+/** Why a live match has no lines, from its status: the stoppage it names, else that none came yet. */
+@StringRes
+internal fun commentaryPausedMessage(status: String): Int = pausedMessages[getMatchPhase(status)]
+    ?: if (status.contains("break", ignoreCase = true)) R.string.commentary_paused_break else R.string.commentary_waiting
 
 internal fun cleanCommentary(line: String): String =
     line.replace(Regex("^\\[AI Fused\\]\\s*"), "").trimEnd('/').trim()
@@ -216,6 +208,8 @@ internal fun FallbackBatsmanRow(bat: BatsmanStats) {
                     text = bat.name,
                     style = typography.titleSmall,
                     color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -230,7 +224,7 @@ internal fun FallbackBatsmanRow(bat: BatsmanStats) {
                 append("SR: ${bat.strikeRate}")
                 if (bat.fours != "0") append(" • 4s: ${bat.fours}")
                 if (bat.sixes != "0") append(" • 6s: ${bat.sixes}")
-                if (bat.dismissal.isNotBlank() && !bat.dismissal.lowercase().contains("not out")) {
+                if (!bat.isNotOut) {
                     append(" • ${bat.dismissal}")
                 }
             }

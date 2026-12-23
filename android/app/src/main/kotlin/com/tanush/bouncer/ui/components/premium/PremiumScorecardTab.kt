@@ -85,7 +85,8 @@ fun PremiumScorecardTab(
             contentPadding = PaddingValues(bottom = 140.dp),
         ) {
             item(key = "summary") {
-                InningsSummary(innings, requiredRate = if (battingNow) calculateRequiredRunRate(scorecard, selected) else null)
+                val chase = LocalScorecardChase.current
+                InningsSummary(innings, requiredRate = if (battingNow) calculateRequiredRunRate(scorecard, selected, chase) else null)
             }
             battingItems(innings, battingNow)
             if (notBatted.isNotEmpty()) {

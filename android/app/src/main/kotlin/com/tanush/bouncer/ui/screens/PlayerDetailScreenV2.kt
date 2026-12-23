@@ -60,7 +60,6 @@ import com.tanush.bouncer.R
 import com.tanush.bouncer.models.FormatStats
 import com.tanush.bouncer.models.PlayerProfile
 import com.tanush.bouncer.network.PlayerImages
-import com.tanush.bouncer.network.PlayerProfileScraper
 import com.tanush.bouncer.services.PlayerCacheWorker
 import com.tanush.bouncer.ui.screens.player.playerBioItems
 import com.tanush.bouncer.ui.screens.player.playerRecentFormItems
@@ -109,8 +108,7 @@ fun PlayerDetailScreenV2(
         loadPlayerProfile(context, playerName, cricbuzzId) { loaded ->
             profile = loaded
             PlayerImages.register(loaded.id, loaded.name, loaded.imageUrl)
-            // Open on the first format that has stats.
-            PROFILE_FORMATS.firstOrNull { loaded.stats.containsKey(it) }?.let { selectedFormat = it }
+            selectedFormat = formatToOpen(selectedFormat, loaded)
             loadState = LoadState.Success
         }
         if (profile == null) loadState = LoadState.Error
@@ -167,6 +165,14 @@ private fun PlayerTopBar(onBack: () -> Unit, onShare: () -> Unit, onCompareClick
     )
 }
 
+/**
+ * The format tab a loaded profile opens on: the one already chosen when the player has it, else the
+ * first they have. Loading runs again on the way back from Compare and on rotation.
+ */
+internal fun formatToOpen(selected: String, profile: PlayerProfile): String =
+    if (profile.stats.containsKey(selected)) selected
+    else PROFILE_FORMATS.firstOrNull(profile.stats::containsKey) ?: selected
+
 /** Shares the player's name and, when a numeric Cricbuzz id is known, the profile link. */
 private fun Context.sharePlayer(profile: PlayerProfile?, playerName: String, cricbuzzId: String?) {
     val name = profile?.name ?: playerName
@@ -188,9 +194,9 @@ private fun careerLinkFor(
  * (which answers from Room) about the same player and spent a page load on every open of a profile
  * some other device had already scraped.
  *
- * [onLoaded] runs as soon as a profile exists; a scrape then warms the global player-profiles cache
- * (Room + Appwrite) rather than leaving it to a worker that would search and scrape the same player
- * again. A cache failure must not fail the screen that already has its profile.
+ * [onLoaded] runs as soon as a profile exists, and again when a scrape fills in a copy that held only
+ * stats. A scrape is stored here rather than left to a worker that would search and scrape the same
+ * player again. A cache failure must not fail the screen that already has its profile.
  */
 private suspend fun loadPlayerProfile(
     context: Context,
@@ -198,9 +204,7 @@ private suspend fun loadPlayerProfile(
     cricbuzzId: String?,
     onLoaded: (PlayerProfile) -> Unit,
 ) {
-    PlayerCacheWorker.cachedProfile(context, playerName, cricbuzzId)?.let { return onLoaded(it) }
-    val scraped = PlayerProfileScraper.scrapeProfile(playerName, cricbuzzId) ?: return
-    onLoaded(scraped)
+    val scraped = PlayerCacheWorker.loadProfile(context, playerName, cricbuzzId, onLoaded = onLoaded) ?: return
     try {
         PlayerCacheWorker.storeProfile(
             context,

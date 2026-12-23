@@ -39,7 +39,9 @@ class MatchHeroLogicTest {
     @Test
     fun `derives chase from situation when status lacks it`() {
         val situation = LiveSituation(runsNeeded = 40, oversRemaining = 2.5, battingTeamIsTeam1 = false)
-        assertEquals(HeroLine.Chase("Australia", 40, 15), chaseLineFor(match("Live"), situation))
+        assertEquals(HeroLine.Chase("Australia", 40, 17), chaseLineFor(match("Live"), situation))
+        val later = situation.copy(oversRemaining = 3.4)
+        assertEquals(HeroLine.Chase("Australia", 40, 22), chaseLineFor(match("Live"), later))
     }
 
     @Test
@@ -119,6 +121,12 @@ class MatchHeroLogicTest {
         assertEquals(HeroLine.Lead("India", 207), testHeroLine(match("Day 2: Stumps", "Test", a = a, b = b)))
         assertNull(testHeroLine(match("Day 2: Stumps - India lead by 207 runs", "Test", a = a, b = b)))
         assertNull(testHeroLine(match("Day 4: Australia need 120 runs", "Test", a = a, b = b)))
+    }
+
+    @Test
+    fun `nobody leads or trails until both sides have batted`() {
+        val batting = team("Australia", "250/3", batting = true)
+        assertNull(testHeroLine(match("Day 1: 2nd Session", "Test", a = team("India"), b = batting)))
     }
 
     @Test

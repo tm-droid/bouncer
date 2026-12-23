@@ -257,9 +257,11 @@ object AppwriteMatchCommentaryClient : AppwriteTableClient("AppwriteMatchComment
      * means nothing in sort order, whereas the key the feed is ordered by is already in hand from
      * the last row on screen. Reads bill per row, so a page is only fetched when a reader asks for
      * one.
+     *
+     * Null when the read failed, which is not "there is nothing older".
      */
-    suspend fun getOlderThan(matchId: String, olderThan: Double): List<CommentaryEntry> =
-        fetchPage(matchId, olderThan).orEmpty()
+    suspend fun getOlderThan(matchId: String, olderThan: Double): List<CommentaryEntry>? =
+        fetchPage(matchId, olderThan)
 
     /**
      * Rows strictly newer than [newerThan], newest-first, capped at one deep page — what the feed

@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
 import com.google.firebase.messaging.FirebaseMessaging
+import com.tanush.bouncer.liveactivity.LiveUpdateDismissals
 import com.tanush.bouncer.services.LiveUpdateService
 import com.tanush.bouncer.utils.PrefsRegistry
 import io.sentry.Sentry
@@ -79,6 +80,8 @@ object MatchSubscriptionManager {
             if (current.add(matchId)) {
                 save(current)
                 Log.d(TAG, "Subscribed to $matchId (total: ${current.size})")
+                // Following again is a fresh decision, also when no service is running to notice it.
+                LiveUpdateDismissals.clear(matchId)
                 // The service decides for itself which subscriptions are actually live and stops
                 // when none are, so this only nudges it. A no-op in the background, where the
                 // platform refuses a foreground-service start; the next foreground entry starts it.

@@ -8,7 +8,7 @@ import org.junit.Test
 class MatchPhasesTallyTest {
 
     private fun phase(shift: MomentumShift?) =
-        MatchPhaseData(phaseName = "p", description = "", overs = "1-6", team1Runs = 40, team1Wickets = 1, momentumShift = shift)
+        MatchPhaseData(phaseName = "p", overs = "1-6", team1Runs = 40, team1Wickets = 1, momentumShift = shift)
 
     @Test
     fun `counts each side's phases and the level ones`() {
@@ -34,5 +34,11 @@ class MatchPhasesTallyTest {
     fun `a level count has no leader`() {
         assertNull(phaseTally(listOf(phase(MomentumShift.TEAM1_STRONG), phase(MomentumShift.TEAM2_STRONG))).leader)
         assertNull(phaseTally(emptyList()).leader)
+    }
+
+    @Test
+    fun `the phase being played is not won yet`() {
+        val live = phase(MomentumShift.TEAM2_STRONG).copy(isActive = true)
+        assertEquals(PhaseTally(team1 = 1, team2 = 0, balanced = 0), phaseTally(listOf(phase(MomentumShift.TEAM1_STRONG), live)))
     }
 }

@@ -5,6 +5,9 @@ import com.tanush.bouncer.FakePreferences
 import com.tanush.bouncer.managers.FollowFixture
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,6 +21,9 @@ class PendingReminderTest {
 
     private val now = 1_800_000_000_000L
     private val minute = 60_000L
+
+    @After
+    fun tearDown() = unmockkObject(RemindersManager)
 
     private fun fixture(startMs: Long?, started: Boolean = false, finished: Boolean = false) =
         FollowFixture("161777", "India v England", listOf("India", "England"), startMs, started, finished)
@@ -50,6 +56,8 @@ class PendingReminderTest {
         val prefs = FakePreferences()
         val context = mockk<Context>(relaxed = true)
         every { context.getSharedPreferences(any(), any()) } returns prefs
+        mockkObject(RemindersManager)
+        every { RemindersManager.getReminders(any()) } returns emptyList()
         // What the sheet wrote before: never read, only cleaned up.
         prefs.values["${PrefsRegistry.Reminders.REMINDER_PREFIX}old"] = 15
 

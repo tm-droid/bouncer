@@ -1,16 +1,12 @@
 package com.tanush.bouncer.ui.screens
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import java.time.ZoneId
 import java.time.LocalDate
 import java.time.Instant
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -35,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.platform.LocalContext
 import com.tanush.bouncer.network.CricBuzzUrls
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,8 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -65,12 +57,15 @@ import com.tanush.bouncer.ui.components.v2.FailedState
 import com.tanush.bouncer.ui.components.v2.MatchCardV2
 import com.tanush.bouncer.ui.components.v2.MatchStatusType
 import com.tanush.bouncer.ui.components.v2.determineMatchStatus
+import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
 import com.tanush.bouncer.ui.components.v2.ShimmerListItem
+import com.tanush.bouncer.ui.components.v2.StaleDataBanner
 import com.tanush.bouncer.ui.components.v2.TextMenuV2
 import com.tanush.bouncer.ui.components.v2.TextTabBarV2
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.openLink
 import com.tanush.bouncer.utils.shareText
+import com.tanush.bouncer.viewmodels.LiveActivityViewModel
 import com.tanush.bouncer.viewmodels.SeriesDetailViewModel
 import com.tanush.bouncer.viewmodels.SeriesTabState
 
@@ -87,6 +82,8 @@ private const val TAB_STATS = 2
 @Composable
 fun SeriesDetailScreen(
     seriesId: String,
+    // The app's own instance, required: a default would build a second one, with its own polling.
+    liveActivityViewModel: LiveActivityViewModel,
     onMatchClick: (CricketMatch) -> Unit,
     onPlayerClick: (name: String, cricbuzzId: String?) -> Unit,
     onTeamClick: (String) -> Unit,
@@ -97,7 +94,7 @@ fun SeriesDetailScreen(
     val schedule by viewModel.schedule.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_SCHEDULE) }
 
-    LaunchedEffect(seriesId) { viewModel.load(seriesId) }
+    LaunchedEffect(seriesId) { viewModel.load(seriesId, liveActivityViewModel.allMatches) }
     LaunchedEffect(selectedTab) { if (selectedTab == TAB_STATS) viewModel.ensureStats() }
 
     val title = (schedule as? SeriesTabState.Loaded)?.data
@@ -135,7 +132,7 @@ fun SeriesDetailScreen(
                 onSelect = { selectedTab = it },
             )
             when (selectedTab) {
-                TAB_SCHEDULE -> ScheduleTab(schedule, onMatchClick, viewModel::retrySchedule)
+                TAB_SCHEDULE -> ScheduleTab(schedule, viewModel, onMatchClick)
                 TAB_POINTS -> PointsTableTab(seriesId = seriesId, onTeamClick = onTeamClick)
                 TAB_STATS -> StatsTab(viewModel, onPlayerClick)
             }
@@ -146,28 +143,33 @@ fun SeriesDetailScreen(
 @Composable
 private fun ScheduleTab(
     state: SeriesTabState<List<SeriesMatchDay>>,
+    viewModel: SeriesDetailViewModel,
     onMatchClick: (CricketMatch) -> Unit,
-    onRetry: () -> Unit,
 ) {
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val refreshFailure by viewModel.refreshFailure.collectAsStateWithLifecycle()
     when (state) {
         SeriesTabState.Loading -> LoadingRows()
-        is SeriesTabState.Error -> FailedState(state.kind, onRetry, Modifier.fillMaxSize())
+        is SeriesTabState.Error -> FailedState(state.kind, viewModel::refreshSchedule, Modifier.fillMaxSize())
         SeriesTabState.Empty -> CenteredEmpty(
             icon = Icons.Outlined.CalendarMonth,
             title = stringResource(R.string.state_series_empty_title),
             subtitle = stringResource(R.string.state_series_empty_cause),
         )
-        is SeriesTabState.Loaded -> ScheduleList(state.data, onMatchClick)
+        is SeriesTabState.Loaded -> PullRefreshWrapperV2(isRefreshing, viewModel::refreshSchedule) {
+            Column(Modifier.fillMaxSize()) {
+                refreshFailure?.let { StaleDataBanner(it, savedAtMs = null, onRetry = viewModel::refreshSchedule) }
+                ScheduleList(state.data, onMatchClick)
+            }
+        }
     }
 }
 
 @Composable
 private fun ScheduleList(days: List<SeriesMatchDay>, onMatchClick: (CricketMatch) -> Unit) {
-    val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
-    // Opens on the day of the next match, results above it a scroll away. Computed once per
-    // schedule, so a rotation or a return from a match keeps wherever the reader scrolled to.
-    val listState = rememberSaveable(days, saver = LazyListState.Saver) {
+    // Opens on the day of the next match, results above it a scroll away. Computed once, not per
+    // schedule: a live score or a refresh replaces [days], and must leave the reader where they are.
+    val listState = rememberSaveable(saver = LazyListState.Saver) {
         LazyListState(firstVisibleItemIndex = scheduleAnchorIndex(days, System.currentTimeMillis()))
     }
     LazyColumn(

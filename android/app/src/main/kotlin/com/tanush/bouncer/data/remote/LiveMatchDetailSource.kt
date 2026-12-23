@@ -37,9 +37,10 @@ interface LiveMatchDetailSource {
 
     /**
      * The page of commentary strictly older than [olderThan], newest-first, or empty when there is
-     * none. Fetched only when a reader asks for it — reads bill per row.
+     * none, and null when it could not be read. Fetched only when a reader asks for it — reads bill
+     * per row.
      */
-    suspend fun getOlderCommentary(matchId: String, olderThan: Double): List<CommentaryEntry>
+    suspend fun getOlderCommentary(matchId: String, olderThan: Double): List<CommentaryEntry>?
 
     /**
      * Commentary strictly newer than [newerThan], newest-first — what a feed missed while its
@@ -140,8 +141,8 @@ object ProductionLiveDetailSource : LiveMatchDetailSource {
             if (keyed.isNotEmpty()) synchronized(liveFeeds) { liveFeeds[matchId] = keyed }
         }
 
-    override suspend fun getOlderCommentary(matchId: String, olderThan: Double): List<CommentaryEntry> =
-        AppwriteMatchCommentaryClient.getOlderThan(matchId, olderThan).also { liveFeeds.fold(matchId, it) }
+    override suspend fun getOlderCommentary(matchId: String, olderThan: Double): List<CommentaryEntry>? =
+        AppwriteMatchCommentaryClient.getOlderThan(matchId, olderThan)?.also { liveFeeds.fold(matchId, it) }
 
     // First pages of finished matches. Reopening one billed its 48 rows every time, for a feed that
     // cannot change. Small: the realistic re-open set is the handful of results on the Recent tab.
