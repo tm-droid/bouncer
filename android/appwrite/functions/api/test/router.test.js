@@ -4,38 +4,35 @@ import handler, { ROUTES, routeOf, scheduledJobs, withTimeout } from "../src/mai
 
 const at = (iso) => scheduledJobs(new Date(iso));
 
-test("each quarter-hour slot runs at most one job", () => {
-  // The three jobs together do not fit the 300 s timeout, so two in one tick is the failure.
+test("every hourly tick runs exactly one job, whatever minute Appwrite gives it", () => {
+  // The three jobs together do not fit the 300 s timeout. And a minute no job claimed is how all
+  // three stopped for two months when the Free plan's cron became an interval.
   for (let day = 1; day <= 31; day++) {
     for (let hour = 0; hour < 24; hour++) {
-      for (const minute of [0, 15, 30, 45]) {
-        const jobs = scheduledJobs(new Date(Date.UTC(2026, 9, day, hour, minute, 20)));
-        assert.ok(jobs.length <= 1, `${day} ${hour}:${minute} -> ${jobs}`);
+      const jobs = [0, 15, 30, 55].map((m) => scheduledJobs(new Date(Date.UTC(2026, 9, day, hour, m, 39))));
+      for (const j of jobs) {
+        assert.equal(j.length, 1, `${day} ${hour}`);
+        assert.deepEqual(j, jobs[0], `${day} ${hour}`);
       }
     }
   }
 });
 
-test("highlights runs on the first tick of every hour and on no other", () => {
-  assert.deepEqual(at("2026-10-13T09:00:20Z"), ["highlights"]);
-  for (const t of ["09:15:20", "09:30:20", "09:45:20"]) assert.ok(!at(`2026-10-13T${t}Z`).includes("highlights"), t);
+test("highlights runs every even hour, its sweep hours included", () => {
+  assert.deepEqual(at("2026-10-14T08:55:39Z"), ["highlights"]);
+  assert.deepEqual(at("2026-10-14T10:55:39Z"), ["highlights"]);
 });
 
-test("the prune is offered the third tick of every hour; its own window decides", () => {
-  const runs = [];
-  for (let hour = 0; hour < 24; hour++) {
-    for (const minute of [0, 15, 30, 45]) {
-      if (scheduledJobs(new Date(Date.UTC(2026, 9, 13, hour, minute))).includes("prune")) runs.push(minute);
-    }
-  }
-  assert.equal(runs.length, 24);
-  assert.ok(runs.every((m) => m === 30));
+test("the prune gets five or six ticks in the last twelve hours of a cycle; its own window decides", () => {
+  const hours = [];
+  for (let hour = 12; hour < 24; hour++) if (at(`2026-10-14T${hour}:55:39Z`).includes("prune")) hours.push(hour);
+  assert.deepEqual(hours, [13, 15, 17, 19, 21, 23]);
 });
 
 test("the player index is rebuilt every third day of the month", () => {
   const days = [];
   for (let day = 1; day <= 31; day++) {
-    if (scheduledJobs(new Date(Date.UTC(2026, 9, day, 4, 15))).includes("player-index")) days.push(day);
+    if (scheduledJobs(new Date(Date.UTC(2026, 9, day, 5, 55))).includes("player-index")) days.push(day);
   }
   assert.deepEqual(days, [1, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31]);
 });

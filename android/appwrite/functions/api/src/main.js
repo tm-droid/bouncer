@@ -56,28 +56,22 @@ export async function withTimeout(work, ms, onTimeout) {
 }
 
 /**
- * Which scheduled jobs a quarter-hourly tick runs, as a pure function of the clock (UTC).
+ * Which scheduled job an hourly tick runs, as a pure function of the clock (UTC).
  *
- * One schedule drives three cadences, so each job claims a quarter-hour slot and no two share
- * one: together they would not fit the 300 s timeout (the prune alone is budgeted most of it).
- *  - highlights: the first tick of every hour. The handler also gates itself on `minute < 15`,
- *    so a tick this function sends it outside that window would be a no-op anyway.
- *  - prune: the third tick of every hour. The handler does nothing outside the last twelve hours
- *    of a billing cycle (`prune/budget.js`), which only the archive's manifest names; an hourly
- *    tick that skips costs one GitHub Pages request.
- *  - player index rebuild: 04:15 on every third day of the month (was 03:00 on those days).
+ * Since 2026-10-19 Appwrite's Free plan has no cron, only an interval of 60 minutes or more, and the
+ * minute it lands on is Appwrite's choice (it was :55, a minute no job had claimed, so for two months
+ * nothing here ran). So only the hour decides. One job per tick: together they would not fit the
+ * 300 s timeout (the prune alone is budgeted most of it).
+ *  - highlights: every even hour.
+ *  - prune: every odd hour. It does nothing outside the last twelve hours of a billing cycle
+ *    (`prune/budget.js`), so a tick that skips costs one GitHub Pages request.
+ *  - player index rebuild: 05:00 on every third day of the month, in the prune's place.
  */
 export function scheduledJobs(now) {
-  const minute = now.getUTCMinutes();
   const hour = now.getUTCHours();
-  const firstQuarter = minute < 15;
-  const secondQuarter = minute >= 15 && minute < 30;
-  const thirdQuarter = minute >= 30 && minute < 45;
-  const jobs = [];
-  if (firstQuarter) jobs.push("highlights");
-  if (thirdQuarter) jobs.push("prune");
-  if (secondQuarter && hour === 4 && (now.getUTCDate() - 1) % 3 === 0) jobs.push("player-index");
-  return jobs;
+  if (hour % 2 === 0) return ["highlights"];
+  if (hour === 5 && (now.getUTCDate() - 1) % 3 === 0) return ["player-index"];
+  return ["prune"];
 }
 
 const JOBS = {
