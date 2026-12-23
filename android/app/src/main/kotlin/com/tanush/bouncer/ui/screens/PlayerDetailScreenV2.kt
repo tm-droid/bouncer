@@ -2,6 +2,7 @@ package com.tanush.bouncer.ui.screens
 
 import com.tanush.bouncer.ui.components.v2.NoticeBanner
 import com.tanush.bouncer.ui.components.v2.TextTabBarV2
+import com.tanush.bouncer.ui.components.v2.noticeItem
 import com.tanush.bouncer.ui.screens.player.formatsWithStats
 import com.tanush.bouncer.data.history.HistoryClient
 import com.tanush.bouncer.data.history.HistoryNameRow
@@ -297,9 +298,7 @@ private fun PlayerProfileList(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(bottom = spacing.xl),
     ) {
-        onRetry?.let { retry ->
-            item(key = "not_refreshed") { NoticeBanner(stringResource(R.string.player_not_refreshed), onRetry = retry) }
-        }
+        noticeItem { onRetry?.let { NoticeBanner(stringResource(R.string.player_not_refreshed), onRetry = it) } }
         item(key = "header") {
             Column(Modifier.padding(spacing.lg)) {
                 PlayerHeader(

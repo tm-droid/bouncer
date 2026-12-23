@@ -5,6 +5,8 @@ import com.tanush.bouncer.data.SearchRepository.PlayerEntry
 import com.tanush.bouncer.data.SearchRepository.SeriesEntry
 import com.tanush.bouncer.data.SearchRepository.TeamEntry
 import com.tanush.bouncer.models.CricketMatch
+import com.tanush.bouncer.services.cricbuzzIdIn
+import com.tanush.bouncer.viewmodels.mergeLocalPlayers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -166,6 +168,16 @@ class SearchCorpusRankingTest {
         assertTrue("\"india\" used to list every cached Indian player", byCountry.isEmpty())
         val byName = runBlocking { SearchRepository.searchCachedPlayers("bumrah", corpus) }
         assertEquals(listOf("Jasprit Bumrah"), byName.map { it.playerName })
+    }
+
+    @Test
+    fun `a cached player keeps the id its row is kept under`() {
+        assertEquals("1413", cricbuzzIdIn("cb_1413"))
+        assertEquals(null, cricbuzzIdIn("virat_kohli"))
+        val named = PlayerEntry("Virat Kohli", "India", "Batter")
+        val byId = PlayerEntry("Virat Kohli", "India", "Batter", cricbuzzId = "1413")
+        val found = runBlocking { SearchRepository.searchCachedPlayers("kohli", listOf(named, byId)) }
+        assertEquals("the page opened needs the id to find the row", "1413", mergeLocalPlayers(found).single().cricbuzzId)
     }
 
     @Test

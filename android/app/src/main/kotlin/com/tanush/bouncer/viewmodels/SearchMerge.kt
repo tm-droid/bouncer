@@ -90,10 +90,10 @@ private fun same(result: PlayerResult, player: PlayerSearchResult, normalizedNam
     return normalizeForSearch(result.playerName) == normalizedName
 }
 
-/** Local players from two sources, deduplicated on the normalised name, best score kept. */
+/** Local players from two sources, deduplicated on the normalised name: best score kept, then one with an id. */
 internal fun mergeLocalPlayers(vararg sources: List<PlayerResult>): List<PlayerResult> =
     sources.asList().flatten()
-        .sortedByDescending { it.relevanceScore }
+        .sortedWith(compareByDescending<PlayerResult> { it.relevanceScore }.thenBy { it.cricbuzzId == null })
         .distinctBy { normalizeForSearch(it.playerName) }
         .take(MAX_PLAYER_RESULTS)
 

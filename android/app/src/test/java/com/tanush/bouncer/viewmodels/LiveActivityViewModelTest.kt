@@ -63,6 +63,15 @@ class LiveActivityViewModelTest {
     }
 
     @Test
+    fun `a finished match still on the Live list takes the copy that has the result`() {
+        val stale = match("a").copy(status = "Live", currentStatus = "South Zone need 17 runs off 2 balls")
+        val finished = match("a").copy(status = "Complete", currentStatus = "MP Malwa Royals won by 15 runs")
+        assertTrue(finished.isCompleted && !stale.isCompleted)
+        val cache = mapOf("Live" to listOf(stale, match("b")), "Recent" to listOf(finished))
+        assertEquals(listOf(finished, match("b")), matchesForStatus(cache, STATUS_ALL))
+    }
+
+    @Test
     fun `All is null until at least one cache has landed`() {
         // Null is every caller's not-ready path. Returning an empty list here would blank a
         // populated feed for as long as the first fetch takes.

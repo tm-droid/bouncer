@@ -40,6 +40,8 @@ import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 fun SummaryTabV2(
     match: CricketMatch,
     scorecard: Scorecard?,
+    /** False while the card is loading or when it could not be fetched: no card then does not mean none exists. */
+    cardAnswered: Boolean,
     hasCommentary: Boolean,
     onOpenCommentary: () -> Unit,
 ) {
@@ -59,7 +61,7 @@ fun SummaryTabV2(
         summaryResult?.let { item(key = "summary_result") { SummaryResultCard(it, match) } }
         overviewMatchSurface(surface)
         innings.forEachIndexed { idx, inn -> topPerformerItems(idx, inn) }
-        if (surface == null && innings.isEmpty() && context.first) {
+        if (cardAnswered && surface == null && innings.isEmpty() && context.first) {
             item(key = "summary_empty") {
                 EmptyStateV2(
                     icon = Icons.Outlined.SportsCricket,

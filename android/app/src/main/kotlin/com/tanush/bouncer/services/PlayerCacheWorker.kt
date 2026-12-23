@@ -368,8 +368,11 @@ internal fun cachedProfileOf(entity: PlayerCacheEntity): CachedProfile? {
 }
 
 /** The Cricbuzz id in a `cb_1413` key; a name key ("virat_kohli") holds none and stays as it is. */
-private fun plainIdOf(playerId: String): String =
-    playerId.removePrefix(CRICBUZZ_KEY_PREFIX).takeIf { id -> id.all(Char::isDigit) } ?: playerId
+private fun plainIdOf(playerId: String): String = cricbuzzIdIn(playerId) ?: playerId
+
+/** The Cricbuzz id a cache key holds, or null for a name key. */
+internal fun cricbuzzIdIn(playerId: String): String? =
+    playerId.removePrefix(CRICBUZZ_KEY_PREFIX).takeIf { id -> id.isNotEmpty() && id.all(Char::isDigit) }
 
 private fun decodeProfile(json: String): PlayerProfile? = try {
     AppJson.decodeFromString(PlayerProfile.serializer(), json)

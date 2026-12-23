@@ -156,6 +156,8 @@ class MatchDetailViewModel(
         val loadError: String? = null,
         /** Why [loadError] is set: the real throwable's kind where one was seen, else Unknown. */
         val loadErrorKind: FailureKind = FailureKind.Unknown,
+        /** Why a finished match's card could not be fetched, as opposed to there being none. */
+        val scorecardFailure: FailureKind? = null,
         /** Non-null when the commentary feed failed and no lines are available. */
         val commentaryError: String? = null,
         /** Why [commentaryError] is set, so the tab can say offline versus server. */
@@ -424,7 +426,7 @@ class MatchDetailViewModel(
                 // Nothing usable arrived from any source: surface it instead of a blank screen.
                 // Realtime events or a retry clear this.
                 loadError = noLiveDataError(st, upcoming = matchPhaseOf(match) == MatchPhase.UPCOMING),
-                loadErrorKind = st.commentaryErrorKind,
+                loadErrorKind = loadErrorKindOf(st),
             )
         }
     }
@@ -470,6 +472,7 @@ class MatchDetailViewModel(
                 )
                 // Offline and a Cricbuzz 5xx (ANDROID-5R: a 504) fall through to the stored card.
                 if (isReportableScrapeFailure(e)) Sentry.captureException(e)
+                if (match.isCompleted) _uiState.update { it.copy(scorecardFailure = failureKindOf(e)) }
             }?.let { sc -> _uiState.update { it.copy(scorecard = sc) } }
         } finally {
             _uiState.update { it.copy(scorecardLoading = false) }
@@ -570,6 +573,7 @@ class MatchDetailViewModel(
         _uiState.update { it.copy(
             loadError = null,
             commentaryError = null,
+            scorecardFailure = null,
             scorecardLoading = true,
             commentaryLoading = true,
         )}
@@ -742,13 +746,22 @@ private fun milestoneTypeFor(runs: Int): MilestoneType? = when {
 /**
  * An upcoming match has no scorecard, batters or commentary yet, so "nothing arrived" is the normal
  * state and not a failure (it used to raise "offline" on every fixture, online or not).
+ *
+ * A finished match whose card could not be fetched is one even with its commentary there: offline, with
+ * the commentary saved from an earlier visit, the page said the result was all there was.
  */
-internal fun noLiveDataError(st: MatchDetailViewModel.UiState, upcoming: Boolean): String? =
-    if (!upcoming && st.scorecard == null && st.batsmen.isEmpty() && st.commentary.isEmpty()) {
+internal fun noLiveDataError(st: MatchDetailViewModel.UiState, upcoming: Boolean): String? {
+    val nothingElse = st.batsmen.isEmpty() && st.commentary.isEmpty()
+    return if (!upcoming && st.scorecard == null && (nothingElse || st.scorecardFailure != null)) {
         "Rain delay — couldn't fetch live match data. Check your connection and retry."
     } else {
         null
     }
+}
+
+/** The cause that says most: an Unknown from one source must not hide "offline" from the other. */
+internal fun loadErrorKindOf(st: MatchDetailViewModel.UiState): FailureKind =
+    st.commentaryErrorKind.takeIf { it != FailureKind.Unknown } ?: st.scorecardFailure ?: FailureKind.Unknown
 
 /**
  * Commentary scraped on-device, for matches Appwrite has none for. Empty on any failure.

@@ -5,6 +5,7 @@ import com.tanush.bouncer.data.local.BouncerDatabase
 import com.tanush.bouncer.managers.TeamAcronymManager
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.network.SeriesScraper
+import com.tanush.bouncer.services.cricbuzzIdIn
 import com.tanush.bouncer.utils.sentryBreadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
@@ -83,7 +84,9 @@ internal class SearchCorpusLoader(
     }
 
     private suspend fun loadPlayers(): List<SearchRepository.PlayerEntry> = try {
-        db.playerCacheDao().searchCorpus().map { SearchRepository.PlayerEntry(it.name, it.teamName, it.role) }
+        db.playerCacheDao().searchCorpus().map {
+            SearchRepository.PlayerEntry(it.name, it.teamName, it.role, cricbuzzIdIn(it.playerId))
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

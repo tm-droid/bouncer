@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
+import com.tanush.bouncer.ui.components.v2.noticeItem
 import com.tanush.bouncer.viewmodels.LoadingState
 import androidx.compose.material.icons.outlined.SportsCricket
 import androidx.compose.material3.Badge
@@ -311,27 +312,26 @@ private fun HomeMatchList(
             is ScreenState.Failed -> item(key = "load_error") { FailedState(state.kind, onRetry) }
             ScreenState.Empty -> homeEmptyItems(filtered, nextUp, onSeeUpcoming)
             else -> {
-                if (state is ScreenState.Content && updatingSinceMs != null) {
-                    item(key = "saved", contentType = "saved") { SavedListLine(updatingSinceMs) }
+                noticeItem {
+                    if (state is ScreenState.ContentWithBanner) {
+                        StaleDataBanner(state.kind, state.savedAtMs, onRetry)
+                    } else if (updatingSinceMs != null) {
+                        SavedListLine(updatingSinceMs)
+                    }
                 }
-                homeContentItems(state, featured, rows, byDay, rowContext, onRetry)
+                homeContentItems(featured, rows, byDay, rowContext)
             }
         }
     }
 }
 
-/** Home's loaded list: the stale banner, the hero card, then the match rows. */
+/** Home's loaded list: the hero card, then the match rows. */
 private fun LazyListScope.homeContentItems(
-    state: ScreenState,
     featured: Featured?,
     rows: List<CricketMatch>,
     byDay: DayOrder,
     rowContext: RowContext,
-    onRetry: () -> Unit,
 ) {
-    if (state is ScreenState.ContentWithBanner) {
-        item(key = "stale", contentType = "stale") { StaleDataBanner(state.kind, state.savedAtMs, onRetry) }
-    }
     featured?.let { hero ->
         val fm = hero.match
         item(key = "hero_${fm.id}", contentType = "hero") {

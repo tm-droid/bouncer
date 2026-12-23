@@ -440,6 +440,7 @@ fun MatchDetailViewV2(
                     MatchTab.SUMMARY -> SummaryTabV2(
                         match = liveMatch,
                         scorecard = uiState.scorecard,
+                        cardAnswered = !uiState.scorecardLoading && uiState.scorecardFailure == null,
                         hasCommentary = MatchTab.COMMENTARY in tabs,
                         onOpenCommentary = openCommentary,
                     )

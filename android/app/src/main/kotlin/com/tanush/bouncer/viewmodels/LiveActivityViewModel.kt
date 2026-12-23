@@ -59,6 +59,9 @@ internal fun statusesToFetch(status: String): List<String> =
  *
  * Null is the caller's "not ready" path everywhere, so "All" returns null until at least one of
  * the three has landed rather than briefly emitting an empty list over a populated one.
+ *
+ * A match just finished can be in Live and Recent at once. The finished copy is the later one: taking
+ * Live's showed a match with its result known as still live.
  */
 internal fun matchesForStatus(
     cache: Map<String, List<CricketMatch>>,
@@ -66,7 +69,9 @@ internal fun matchesForStatus(
 ): List<CricketMatch>? {
     if (status != STATUS_ALL) return cache[status]
     val parts = FETCHABLE_STATUSES.mapNotNull(cache::get)
-    return if (parts.isEmpty()) null else parts.flatten().distinctBy { it.id }
+    if (parts.isEmpty()) return null
+    return parts.flatten().groupBy { it.id }.values
+        .map { copies -> copies.singleOrNull() ?: copies.firstOrNull { it.isCompleted } ?: copies.first() }
 }
 
 /**

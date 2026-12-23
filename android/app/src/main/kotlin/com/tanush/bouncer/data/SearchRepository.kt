@@ -176,7 +176,7 @@ object SearchRepository {
     }
 
     /** One cached player profile. */
-    class PlayerEntry(val name: String, val teamName: String, val role: String) {
+    class PlayerEntry(val name: String, val teamName: String, val role: String, val cricbuzzId: String? = null) {
         internal val normalized = normalizeForSearch(name)
     }
 
@@ -334,7 +334,7 @@ object SearchRepository {
             corpus.mapNotNull { entry ->
                 val score = SearchScore.of(q, entry.normalized)
                 if (score > ENTITY_THRESHOLD) {
-                    SearchResult.PlayerResult(entry.name, entry.teamName, entry.role, score)
+                    SearchResult.PlayerResult(entry.name, entry.teamName, entry.role, score, cricbuzzId = entry.cricbuzzId)
                 } else null
             }.sortedByDescending { it.relevanceScore }.take(MAX_PLAYERS)
         }

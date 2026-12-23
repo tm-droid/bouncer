@@ -444,8 +444,10 @@ fun NavHostController.navigateToTab(route: String) {
         }
         // Avoid multiple copies of the same destination
         launchSingleTop = true
-        // Restore state when re-selecting a previously selected tab
-        restoreState = true
+        // Restore state when re-selecting a previously selected tab. Never Home's: what was opened on top
+        // of it is saved by the pop above under Home's own id, so restoring put the same page straight
+        // back, and a series opened from a match left the Home tab doing nothing.
+        restoreState = route != BouncerScreen.Home.route
     }
 }
 

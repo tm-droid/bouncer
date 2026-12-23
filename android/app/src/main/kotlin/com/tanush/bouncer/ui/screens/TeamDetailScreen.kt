@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Star
 import android.widget.Toast
 
 import androidx.compose.foundation.layout.fillMaxHeight
+import com.tanush.bouncer.ui.components.v2.noticeItem
 import com.tanush.bouncer.ui.theme.rememberTeamInk
 import com.tanush.bouncer.ui.theme.rememberTeamColors
 import com.tanush.bouncer.ui.theme.TeamColorRegistry
@@ -188,10 +189,12 @@ private fun TeamDetailContent(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = spacing.md),
     ) {
-        if (state is ScreenState.ContentWithBanner) {
-            item(key = "stale") { StaleDataBanner(state.kind, state.savedAtMs, onRetry) }
-        } else if (state is ScreenState.Content && updatingSinceMs != null) {
-            item(key = "saved") { SavedListLine(updatingSinceMs) }
+        noticeItem {
+            if (state is ScreenState.ContentWithBanner) {
+                StaleDataBanner(state.kind, state.savedAtMs, onRetry)
+            } else if (state is ScreenState.Content && updatingSinceMs != null) {
+                SavedListLine(updatingSinceMs)
+            }
         }
         item(key = "team_header") {
             val form = results.mapNotNull { formResult(it, teamName) }.take(FORM_LENGTH)
