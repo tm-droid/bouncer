@@ -113,7 +113,8 @@ test("the pace follows the month: fast while behind it, slower ahead of it, neve
   assert.equal(liveGapMs(MONTHLY_RUNS * 0.3, mid), fast);
   const gaps = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map((share) => liveGapMs(MONTHLY_RUNS * share, mid));
   assert.deepEqual(gaps, [...gaps].sort((a, b) => a - b));
-  assert.ok(gaps[2] <= 60_000, `on pace is ${gaps[2]} ms`);
+  assert.ok(gaps[2] <= 35_000, `on pace is ${gaps[2]} ms`);
+  assert.ok(slowest <= 60_000, "a live score is never more than a minute behind");
   assert.equal(liveGapMs(MONTHLY_RUNS * 5, mid), slowest);
   // A new month starts fast again, from zero.
   assert.equal(liveGapMs(0, Date.UTC(2027, 0, 1)), fast);
@@ -127,7 +128,7 @@ test("watching around the clock all month stays inside the plan", () => {
     runs++;
     now += liveGapMs(runs, now);
   }
-  assert.ok(runs <= MONTHLY_RUNS * 1.2, `${runs} runs`);
+  assert.ok(runs <= MONTHLY_RUNS * 1.3, `${runs} runs`);
   assert.ok(runs >= MONTHLY_RUNS * 0.8, `${runs} runs`);
 });
 
@@ -140,7 +141,7 @@ test("the month's count restarts with the month and survives a malformed value",
 
 test("a match that has not started starts runs slowly, an unlisted one never", () => {
   const args = { requested: ["1"], allowed: new Set(["1"]), live: new Set(), now: NOW };
-  assert.equal(planPresence({ ...args, map: { [SYNC_KEY]: started(1, NOW - 60_000) } }).startSync, false);
+  assert.equal(planPresence({ ...args, map: { [SYNC_KEY]: started(1, NOW - 30_000) } }).startSync, false);
   assert.equal(planPresence({ ...args, map: { [SYNC_KEY]: started(1, NOW - SYNC_GAP_WAITING_MS) } }).startSync, true);
   assert.equal(planPresence({ ...args, requested: ["made-up"], map: {} }).startSync, false);
 });

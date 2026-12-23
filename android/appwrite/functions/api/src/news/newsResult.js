@@ -6,7 +6,8 @@
 // away the cached payload it was already holding. The device turned that into a blank News tab.
 // Stale cricket headlines are worth more than nothing as long as the app says how old they are.
 
-export const CACHE_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours — caps RapidAPI at 6 calls/day
+// 6 hours: at most 124 calls a month, which leaves about 75 of the free plan's 200 for article bodies.
+export const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 /** Age of a cached payload in ms, or null when `fetchedAt` is missing, unparseable or in the future. */
 export function cacheAgeMs(cached, now) {

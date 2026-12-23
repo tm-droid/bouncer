@@ -103,7 +103,7 @@ class LiveActivityViewModel(
     companion object {
         private const val TAG = "LiveActivityViewModel"
         private const val MIN_MANUAL_REFRESH_INTERVAL_MS = 10_000L
-        // While anyone watches a match the server rewrites the Live list every 20 to 45 s, and
+        // While anyone watches a match the server rewrites the Live list every 20 to 60 s, and
         // otherwise the phone scrapes it, at most this often. This was 6 s when every poll scraped Cricbuzz's whole page on the phone.
         private const val LIVE_POLL_INTERVAL_MS = 30_000L
         private const val SLOW_POLL_INTERVAL_MS = 60_000L
