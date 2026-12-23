@@ -4,6 +4,9 @@ import okhttp3.Request
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
 
 /**
  * Fetches HTML for scraping through the shared [HttpClientProvider.sharedClient], then hands the
@@ -27,9 +30,9 @@ object ScrapeFetcher {
     /**
      * GETs [url] and parses the response as HTML.
      *
-     * [timeoutMs] is accepted for call-site parity with the `Jsoup.connect(...).timeout(...)` this
-     * replaces, but per-call timeouts are the shared client's `callTimeout`; a value longer than
-     * that cannot extend it. Kept so the intent at each site stays readable.
+     * [timeoutMs] bounds the whole call, connect to last byte. 0 leaves the shared client's 45 s
+     * `callTimeout`, which is what every call used to get: the value was accepted and ignored, so a
+     * stalled Cricbuzz page held its screen for most of a minute.
      *
      * @throws IOException on a transport failure or a non-2xx response, matching what
      *   `Jsoup.connect().get()` threw, so existing catch blocks keep working unchanged.
@@ -38,7 +41,7 @@ object ScrapeFetcher {
     fun get(
         url: String,
         userAgent: String,
-        @Suppress("UNUSED_PARAMETER") timeoutMs: Int = 0,
+        timeoutMs: Int = 0,
         headers: Map<String, String> = emptyMap(),
     ): Document =
         // baseUri matters: Jsoup resolves relative hrefs against it, and the scrapers rely on
@@ -57,7 +60,7 @@ object ScrapeFetcher {
     fun getString(
         url: String,
         userAgent: String,
-        @Suppress("UNUSED_PARAMETER") timeoutMs: Int = 0,
+        timeoutMs: Int = 0,
         headers: Map<String, String> = emptyMap(),
     ): String {
         val request = Request.Builder()
@@ -66,11 +69,20 @@ object ScrapeFetcher {
             .apply { headers.forEach { (k, v) -> header(k, v) } }
             .build()
 
-        HttpClientProvider.sharedClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw ScrapeHttpException(response.code, url)
+        val call = HttpClientProvider.sharedClient.newCall(request)
+        if (timeoutMs > 0) call.timeout().timeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw ScrapeHttpException(response.code, url)
+                }
+                return response.body?.string() ?: throw IOException("Empty body fetching $url")
             }
-            return response.body?.string() ?: throw IOException("Empty body fetching $url")
+        } catch (e: InterruptedIOException) {
+            // OkHttp reports a call that ran out of time as the parent type, which none of the
+            // scrapers' timeout handlers name. Only that one: an interrupted thread is not a timeout.
+            if (e is SocketTimeoutException || e.message != "timeout") throw e
+            throw SocketTimeoutException("Timed out after $timeoutMs ms fetching $url").apply { initCause(e) }
         }
     }
 }

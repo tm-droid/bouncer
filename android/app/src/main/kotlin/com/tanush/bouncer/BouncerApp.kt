@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.tanush.bouncer.data.repository.NewsDiskCache
+import com.tanush.bouncer.data.repository.SeriesDiskCache
 import com.tanush.bouncer.utils.RemindersManager
 import com.tanush.bouncer.utils.rethrowIfCancellation
 import com.tanush.bouncer.utils.runCatchingCancellable
@@ -160,6 +161,7 @@ class BouncerApp : Application(), ImageLoaderFactory {
         }
         initializeSafely("MatchCacheService") { MatchCacheService.initDiskCache(this) }
         initializeSafely("NewsDiskCache") { NewsDiskCache.initialize(cacheDir) }
+        initializeSafely("SeriesDiskCache") { SeriesDiskCache.initialize(cacheDir) }
         initializeSafely("AppwriteClient") { AppwriteClient.initialize(this) }
         probeAppwriteReachabilityOnFirstScreen()
         // Work only a screen needs. A process started for FCM, WorkManager, a widget or boot never

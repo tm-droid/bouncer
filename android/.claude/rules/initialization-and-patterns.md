@@ -16,7 +16,7 @@ Order matters for dependency + error isolation:
 4. **TeamAcronymManager.initialize()** — records the asset only; the 30 KB JSON is parsed on first use, or preloaded on IO when the first activity is created (`onFirstActivityCreated`)
 5. **FavouriteTeamsManager.initialize()** — Restore persisted user favorites
 6. **MatchSubscriptionManager.initialize()** — once, on IO; the worker schedule `join()`s that job so its first value is the saved set (it used to be initialised a second time for that)
-7. **MatchCacheService.initDiskCache()**, then **NewsDiskCache.initialize(cacheDir)**
+7. **MatchCacheService.initDiskCache()**, then **NewsDiskCache.initialize(cacheDir)** and **SeriesDiskCache.initialize(cacheDir)**
 8. **AppwriteClient.initialize()** — Creates SDK singleton; sets `isReady = false` if keys blank. The reachability ping runs when the first activity starts, never in a background wake.
 9. **AppwriteAICache / AppwriteHighlightsClient / …Client.initialize()**
 10. **NotificationInboxManager.initialize()** — Local notification inbox state

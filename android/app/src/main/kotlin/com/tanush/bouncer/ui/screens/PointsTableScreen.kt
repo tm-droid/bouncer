@@ -1,6 +1,7 @@
 package com.tanush.bouncer.ui.screens
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ import com.tanush.bouncer.ui.components.v2.FailedState
 import com.tanush.bouncer.ui.components.v2.FailureKind
 import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
 import com.tanush.bouncer.ui.components.v2.ShimmerTableRows
+import com.tanush.bouncer.ui.components.v2.StaleDataBanner
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.viewmodels.PointsTableViewModel
@@ -47,15 +49,11 @@ fun PointsTableTab(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val failureKind by viewModel.failureKind.collectAsStateWithLifecycle()
 
+    val savedAtMs by viewModel.savedAtMs.collectAsStateWithLifecycle()
+
     LaunchedEffect(seriesId) { viewModel.load(seriesId) }
 
-    val screenState = when {
-        isLoading -> PointsTableState.Loading
-        error != null && entries.isEmpty() -> PointsTableState.Error
-        // Fetched fine, but the series has no table (knockouts, bilateral tours): not a failure.
-        entries.isEmpty() -> PointsTableState.Empty
-        else -> PointsTableState.Content
-    }
+    val screenState = pointsTableStateOf(entries.isNotEmpty(), isLoading, failed = error != null)
     PullRefreshWrapperV2(isRefreshing = isLoading, onRefresh = viewModel::retry) {
         // Fade between skeleton/error/content instead of hard-swapping.
         Crossfade(
@@ -67,7 +65,10 @@ fun PointsTableTab(
             },
             label = "pointsTableState",
         ) { state ->
-            PointsTableBody(state, entries, failureKind, viewModel::retry, onTeamClick)
+            Column {
+                if (error != null && state == PointsTableState.Content) StaleDataBanner(failureKind, savedAtMs, viewModel::retry)
+                PointsTableBody(state, entries, failureKind, viewModel::retry, onTeamClick)
+            }
         }
     }
 }
@@ -120,3 +121,11 @@ private fun StandingsList(entries: List<PointsTableEntry>, onTeamClick: (String)
 }
 
 private enum class PointsTableState { Loading, Error, Empty, Content }
+
+private fun pointsTableStateOf(hasEntries: Boolean, isLoading: Boolean, failed: Boolean): PointsTableState = when {
+    hasEntries -> PointsTableState.Content
+    isLoading -> PointsTableState.Loading
+    failed -> PointsTableState.Error
+    // Fetched fine, but the series has no table (knockouts, bilateral tours): not a failure.
+    else -> PointsTableState.Empty
+}

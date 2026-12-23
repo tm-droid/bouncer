@@ -592,7 +592,12 @@
     <string name="a11y_score_for_no_overs">%1$s %2$s for %3$s</string>
     <string name="a11y_score_all_out_no_overs">%1$s %2$s all out</string>
     <string name="state_offline_saved_title">You\'re offline</string>
-    <string name="state_offline_saved_cause">Showing scores saved at %s.</string>
+    <!-- %s is one of state_saved_today, state_saved_yesterday or state_saved_on -->
+    <string name="state_offline_saved_cause">Showing scores saved %s.</string>
+    <string name="state_saved_updating">Saved %s. Updating…</string>
+    <string name="state_saved_today">at %s</string>
+    <string name="state_saved_yesterday">yesterday at %s</string>
+    <string name="state_saved_on">on %1$s at %2$s</string>
     <string name="state_server_title">Scores didn\'t load</string>
     <string name="state_server_cause">Bouncer\'s server isn\'t responding.</string>
     <string name="state_try_again">Try again</string>

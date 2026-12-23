@@ -1,8 +1,10 @@
 package com.tanush.bouncer.models
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 
 /** One date heading on a series' schedule and the matches under it, in Cricbuzz's order. */
+@Serializable
 @Immutable
 data class SeriesMatchDay(
     /** Cricbuzz's own heading, e.g. "Thu, 15 Feb 2024". */

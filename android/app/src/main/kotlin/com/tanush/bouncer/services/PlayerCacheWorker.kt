@@ -207,6 +207,15 @@ class PlayerCacheWorker(
             return profileFrom(remote)
         }
 
+        /**
+         * Whatever Room holds for the player, however old, to show while [cachedProfile] and the
+         * scrape find something newer. A career's figures a week out of date beat a skeleton.
+         */
+        suspend fun savedProfile(context: Context, playerName: String, cricbuzzId: String? = null): PlayerProfile? =
+            BouncerDatabase.getInstance(context).playerCacheDao()
+                .getById(cacheKeyFor(playerName, cricbuzzId))
+                ?.let(::profileFrom)
+
         private fun profileFrom(entity: PlayerCacheEntity): PlayerProfile? {
             val stats = deserializeStats(entity.statsJson)
             if (stats.isEmpty()) return null

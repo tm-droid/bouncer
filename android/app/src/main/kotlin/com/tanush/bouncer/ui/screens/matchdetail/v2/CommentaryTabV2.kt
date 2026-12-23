@@ -67,7 +67,7 @@ import androidx.compose.ui.semantics.semantics
 // ── Main composable ──────────────────────────────────────────────────────────
 
 @Composable
-fun CommentaryTabV2(
+internal fun CommentaryTabV2(
     commentary: List<CommentaryEntry>,
     matchStatus: String = "",
     isLoading: Boolean = false,
@@ -87,6 +87,8 @@ fun CommentaryTabV2(
     isLive: Boolean = false,
     /** Bumped each time the selected tab is tapped again; the feed scrolls to its top. */
     scrollToTop: Int = 0,
+    /** The unfiltered feed when the screen has already built it, so opening the tab does not. */
+    prebuiltFeed: CommentaryFeed? = null,
 ) {
     if (isLoading) {
         DelayedSkeleton(isLoading) { ShimmerCommentaryList(modifier = Modifier.fillMaxSize()) }
@@ -113,6 +115,7 @@ fun CommentaryTabV2(
         sourceCaption = sourceCaption,
         isLive = isLive,
         scrollToTop = scrollToTop,
+        prebuiltFeed = prebuiltFeed,
     )
 }
 
@@ -126,6 +129,7 @@ private fun CommentaryFeedBody(
     sourceCaption: String?,
     isLive: Boolean,
     scrollToTop: Int,
+    prebuiltFeed: CommentaryFeed?,
 ) {
     val spacing = BouncerThemeV2.spacing
     var selectedFilter by rememberSaveable { mutableStateOf(CommentaryFilter.ALL) }
@@ -142,11 +146,14 @@ private fun CommentaryFeedBody(
     val eventRows = eventPage?.entries.orEmpty()
 
     // Filtering, regex ball parsing and block building over up to 500 rows re-ran on the main thread
-    // for every live update. They run on Default now; the first frame is still built synchronously
-    // so the tab never opens empty, and later updates keep showing the previous feed until the new
-    // one is ready.
+    // for every live update. They run on Default now; the first frame uses the feed the screen built
+    // ahead, or builds one synchronously when it has none, so the tab never opens empty, and later
+    // updates keep showing the previous feed until the new one is ready.
     val feed by produceState(
-        initialValue = remember { buildCommentaryFeed(commentary, selectedFilter) },
+        initialValue = remember {
+            prebuiltFeed?.takeIf { selectedFilter == CommentaryFilter.ALL && it.blocks.isNotEmpty() }
+                ?: buildCommentaryFeed(commentary, selectedFilter)
+        },
         commentary,
         selectedFilter,
         eventRows,
@@ -241,17 +248,21 @@ private fun LazyListScope.commentaryFeedItems(
     feed.blocks.forEachIndexed { blockIndex, block ->
         val keys = feed.keys[blockIndex]
         if (block.startsInnings) {
-            item(key = keys.innings) { InningsDivider(block.innings) }
+            item(key = keys.innings, contentType = "innings") { InningsDivider(block.innings) }
         }
         // An over card is a statement about an over, so it is drawn only where the feed is showing
         // whole overs. A filtered view holds one ball of each, and a card over it would read as a
         // claim about the other five.
         if (showOverCards && block.overNumber != null) {
-            item(key = keys.over) {
+            item(key = keys.over, contentType = "over") {
                 OverSeparatorCard(overNumber = block.overNumber, balls = block.balls)
             }
         }
-        items(block.balls.size, key = { keys.balls[it] }) { idx ->
+        items(
+            block.balls.size,
+            key = { keys.balls[it] },
+            contentType = { if (block.balls[it].ballLabel == null) "note" else "ball" },
+        ) { idx ->
             val ball = block.balls[idx]
             // Non-deliveries (session notes, weather) carry no ball label and get no pill.
             if (ball.ballLabel == null) {

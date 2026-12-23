@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import com.tanush.bouncer.ui.components.v2.HeroMatchCard
 import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
 import com.tanush.bouncer.ui.components.v2.ScreenState
 import com.tanush.bouncer.ui.components.v2.ShimmerMatchCard
+import com.tanush.bouncer.ui.components.v2.SavedListLine
 import com.tanush.bouncer.ui.components.v2.StaleDataBanner
 import com.tanush.bouncer.ui.components.v2.screenStateOf
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
@@ -105,6 +107,12 @@ fun HomeScreenV2(
     // The disk cache stamps every successful fetch, so its newest stamp is when the list on screen was saved.
     val savedAtMs = remember(loadingState, selectedStatus) { MatchCacheService.savedAtMs(statusesToFetch(selectedStatus)) }
 
+    // Set while a list from hours ago is standing in for one still being fetched.
+    val savedLists by viewModel.savedLists.collectAsStateWithLifecycle()
+    val updatingSinceMs = statusesToFetch(selectedStatus).mapNotNull(savedLists::get).minOrNull()
+    val currentOnMatchClick by rememberUpdatedState(onMatchClick)
+    val openMatch = remember { { match: CricketMatch -> currentOnMatchClick(match) } }
+
     Scaffold(
         topBar = {
             HomeHeader(selectedStatus, filters, onFiltersChanged, onNotificationsClick, onSearchClick) {
@@ -125,10 +133,11 @@ fun HomeScreenV2(
                 isLoading = isLoading,
                 failure = (loadingState as? LoadingState.Error)?.kind,
                 savedAtMs = savedAtMs,
+                updatingSinceMs = updatingSinceMs,
                 nextUp = nextUp,
                 filtered = if (filters.active) FilteredList(filters.displayLabel()) { onFiltersChanged(HomeFilters()) } else null,
                 scrollKey = selectedStatus to filters,
-                onMatchClick = onMatchClick,
+                onMatchClick = openMatch,
                 onRetry = { viewModel.refreshMatches() },
                 onSeeUpcoming = { viewModel.setAndFetchMatches(MatchCacheService.UPCOMING) }
                     .takeIf { selectedStatus == MatchCacheService.LIVE },
@@ -247,6 +256,7 @@ private fun HomeMatchList(
     isLoading: Boolean,
     failure: FailureKind?,
     savedAtMs: Long?,
+    updatingSinceMs: Long?,
     nextUp: CricketMatch?,
     filtered: FilteredList?,
     onMatchClick: (CricketMatch) -> Unit,
@@ -271,11 +281,15 @@ private fun HomeMatchList(
     }
     val subscriptions by MatchSubscriptionManager.subscriptions.collectAsStateWithLifecycle()
     val alertPrefs by MatchSubscriptionManager.alertPrefs.collectAsStateWithLifecycle()
-    val rowContext = RowContext(
-        favouriteNames = favouriteNames,
-        following = subscriptions + alertPrefs.filterValues { it.anyOn }.keys,
-        onMatchClick = onMatchClick,
-    )
+    // Remembered: the rows compare it by identity, so a new one per recomposition redrew every row on
+    // every score update instead of the ones whose match changed.
+    val rowContext = remember(favouriteNames, subscriptions, alertPrefs, onMatchClick) {
+        RowContext(
+            favouriteNames = favouriteNames,
+            following = subscriptions + alertPrefs.filterValues { it.anyOn }.keys,
+            onMatchClick = onMatchClick,
+        )
+    }
 
     LazyColumn(
         state = listState,
@@ -296,7 +310,12 @@ private fun HomeMatchList(
             }
             is ScreenState.Failed -> item(key = "load_error") { FailedState(state.kind, onRetry) }
             ScreenState.Empty -> homeEmptyItems(filtered, nextUp, onSeeUpcoming)
-            else -> homeContentItems(state, featured, rows, byDay, rowContext, onRetry)
+            else -> {
+                if (state is ScreenState.Content && updatingSinceMs != null) {
+                    item(key = "saved", contentType = "saved") { SavedListLine(updatingSinceMs) }
+                }
+                homeContentItems(state, featured, rows, byDay, rowContext, onRetry)
+            }
         }
     }
 }

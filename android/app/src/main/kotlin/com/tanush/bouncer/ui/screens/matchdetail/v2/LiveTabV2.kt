@@ -13,7 +13,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -43,13 +46,16 @@ internal fun LiveTabV2(
     scorecard: Scorecard?,
     matchFlow: MatchFlowData?,
     derived: OverviewDerivedData,
-    streamingCommentary: String,
+    /** The newest line as it types out. Read inside its own row: it changes some 14 times a second. */
+    streamingCommentary: () -> String,
     onOpenCommentary: () -> Unit,
     scrollToTop: Int = 0,
 ) {
     val spacing = BouncerThemeV2.spacing
     val partnership = remember(scorecard) { scorecard?.innings?.lastOrNull()?.let(::currentPartnership) }
     val listState = rememberLazyListState()
+    val currentStreaming by rememberUpdatedState(streamingCommentary)
+    val hasStreaming by remember { derivedStateOf { currentStreaming().isNotBlank() } }
     ScrollToTopEffect(scrollToTop, listState)
     LazyColumn(
         state = listState,
@@ -66,7 +72,7 @@ internal fun LiveTabV2(
         overviewLiveSituation(match, isMatchActive = true)
         overviewBowler(bowler, isMatchActive = true, isCompleted = false, scorecard)
         liveLatestReview(matchFlow)
-        liveRecentCommentary(match, streamingCommentary, derived.meaningfulCommentary, onOpenCommentary)
+        liveRecentCommentary(match, hasStreaming, streamingCommentary, derived.meaningfulCommentary, onOpenCommentary)
         item(key = "bottom") { Spacer(Modifier.height(spacing.xxl)) }
     }
 }
@@ -107,11 +113,11 @@ private fun LazyListScope.liveLatestReview(matchFlow: MatchFlowData?) {
 /** The newest few lines, with the way to the whole feed. Three, not five: the feed is one swipe away. */
 private fun LazyListScope.liveRecentCommentary(
     match: CricketMatch,
-    streamingCommentary: String,
+    hasStreaming: Boolean,
+    streamingCommentary: () -> String,
     meaningfulCommentary: List<String>,
     onOpenCommentary: () -> Unit,
 ) {
-    val hasStreaming = streamingCommentary.isNotBlank()
     if (meaningfulCommentary.isEmpty() && !hasStreaming) {
         item(key = "no_commentary") {
             CommentaryLineCard(text = commentaryPausedMessage(match, isCompleted = false), highlighted = false, muted = true)
@@ -127,7 +133,7 @@ private fun LazyListScope.liveRecentCommentary(
     }
     if (hasStreaming) {
         item(key = "streaming_commentary") {
-            CommentaryLineCard(text = cleanCommentary(streamingCommentary), highlighted = true)
+            CommentaryLineCard(text = cleanCommentary(streamingCommentary()), highlighted = true)
         }
     }
     // Keyed by position, not by the line's hash: two identical commentary lines are ordinary

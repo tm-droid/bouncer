@@ -1,5 +1,7 @@
 package com.tanush.bouncer.ui.screens
 
+import com.tanush.bouncer.ui.components.v2.StaleDataBanner
+import com.tanush.bouncer.ui.components.v2.FailureKind
 import com.tanush.bouncer.ui.components.v2.TextTabBarV2
 import com.tanush.bouncer.ui.screens.player.formatsWithStats
 import com.tanush.bouncer.data.history.HistoryClient
@@ -98,22 +100,21 @@ fun PlayerDetailScreenV2(
     val context = LocalContext.current
 
     var selectedFormat by rememberSaveable { mutableStateOf("Test") }
-    var profile by remember { mutableStateOf<PlayerProfile?>(null) }
+    var profile by remember(playerName, cricbuzzId) { mutableStateOf<PlayerProfile?>(null) }
     var loadState by remember { mutableStateOf(LoadState.Loading) }
     var retryCount by rememberSaveable { mutableIntStateOf(0) }
     val careerRow = careerRowFor(profile)
 
     LaunchedEffect(playerName, cricbuzzId, retryCount) {
+        // The profile on screen stays there while a refresh runs.
         loadState = LoadState.Loading
-        profile = null
-        loadPlayerProfile(context, playerName, cricbuzzId) { loaded ->
+        val refreshed = loadPlayerProfile(context, playerName, cricbuzzId) { loaded ->
             profile = loaded
             PlayerImages.register(loaded.id, loaded.name, loaded.imageUrl)
-            // Open on the first format that has stats.
-            PROFILE_FORMATS.firstOrNull { loaded.stats.containsKey(it) }?.let { selectedFormat = it }
-            loadState = LoadState.Success
+            // Open on the first format that has stats; a refresh keeps the one being read.
+            if (selectedFormat !in loaded.stats) PROFILE_FORMATS.firstOrNull(loaded.stats::containsKey)?.let { selectedFormat = it }
         }
-        if (profile == null) loadState = LoadState.Error
+        loadState = if (refreshed) LoadState.Success else LoadState.Error
     }
 
     Scaffold(
@@ -132,7 +133,7 @@ fun PlayerDetailScreenV2(
             onRefresh = { retryCount++ },
         ) {
             when {
-                loadState == LoadState.Loading -> DelayedSkeleton(isLoading = true) { PlayerLoading(padding) }
+                loaded == null && loadState == LoadState.Loading -> DelayedSkeleton(isLoading = true) { PlayerLoading(padding) }
                 loaded == null -> PlayerLoadError(padding, playerName) { retryCount++ }
                 else -> PlayerProfileList(
                     padding = padding,
@@ -141,6 +142,7 @@ fun PlayerDetailScreenV2(
                     selectedFormat = selectedFormat,
                     onFormatSelected = { selectedFormat = it },
                     careerLink = careerLinkFor(careerRow, onHistoryCareerClick, loaded.name),
+                    onRetry = { retryCount++ }.takeIf { loadState == LoadState.Error },
                 )
             }
         }
@@ -188,18 +190,24 @@ private fun careerLinkFor(
  * (which answers from Room) about the same player and spent a page load on every open of a profile
  * some other device had already scraped.
  *
- * [onLoaded] runs as soon as a profile exists; a scrape then warms the global player-profiles cache
+ * [onLoaded] runs as soon as a profile exists, and again when a newer one replaces it: Room's copy
+ * first whatever its age, so a player seen before opens at once. A scrape then warms the global player-profiles cache
  * (Room + Appwrite) rather than leaving it to a worker that would search and scrape the same player
- * again. A cache failure must not fail the screen that already has its profile.
+ * again. A cache failure must not fail the screen that already has its profile. False when nothing
+ * current was found, so a saved copy on screen is an old one.
  */
 private suspend fun loadPlayerProfile(
     context: Context,
     playerName: String,
     cricbuzzId: String?,
     onLoaded: (PlayerProfile) -> Unit,
-) {
-    PlayerCacheWorker.cachedProfile(context, playerName, cricbuzzId)?.let { return onLoaded(it) }
-    val scraped = PlayerProfileScraper.scrapeProfile(playerName, cricbuzzId) ?: return
+): Boolean {
+    PlayerCacheWorker.savedProfile(context, playerName, cricbuzzId)?.let(onLoaded)
+    PlayerCacheWorker.cachedProfile(context, playerName, cricbuzzId)?.let {
+        onLoaded(it)
+        return true
+    }
+    val scraped = PlayerProfileScraper.scrapeProfile(playerName, cricbuzzId) ?: return false
     onLoaded(scraped)
     try {
         PlayerCacheWorker.storeProfile(
@@ -213,6 +221,7 @@ private suspend fun loadPlayerProfile(
     } catch (e: Exception) {
         Sentry.captureException(e)
     }
+    return true
 }
 
 /**
@@ -273,6 +282,8 @@ private fun PlayerProfileList(
     selectedFormat: String,
     onFormatSelected: (String) -> Unit,
     careerLink: (() -> Unit)?,
+    /** Set when [profile] is a saved copy that could not be refreshed. */
+    onRetry: (() -> Unit)?,
 ) {
     val spacing = BouncerThemeV2.spacing
     val formats = formatsWithStats(profile, PROFILE_FORMATS)
@@ -280,6 +291,9 @@ private fun PlayerProfileList(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentPadding = PaddingValues(bottom = spacing.xl),
     ) {
+        onRetry?.let { retry ->
+            item(key = "not_refreshed") { StaleDataBanner(FailureKind.Unknown, savedAtMs = null, onRetry = retry) }
+        }
         item(key = "header") {
             Column(Modifier.padding(spacing.lg)) {
                 PlayerHeader(

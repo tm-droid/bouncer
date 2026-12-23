@@ -6,6 +6,8 @@ import com.tanush.bouncer.data.AppResult
 import com.tanush.bouncer.ui.components.v2.FailureKind
 import com.tanush.bouncer.ui.components.v2.failureKindOf
 import com.tanush.bouncer.data.report
+import com.tanush.bouncer.data.repository.SeriesDiskCache
+import com.tanush.bouncer.data.repository.SeriesStore
 import com.tanush.bouncer.models.SeriesMatchDay
 import com.tanush.bouncer.models.SeriesStats
 import com.tanush.bouncer.network.SeriesDetailScraper
@@ -20,7 +22,12 @@ import kotlinx.coroutines.launch
 /** One tab's load state. Empty is a real answer — a series with no fixtures listed yet. */
 sealed interface SeriesTabState<out T> {
     data object Loading : SeriesTabState<Nothing>
-    data class Loaded<T>(val data: T) : SeriesTabState<T>
+    /**
+     * @param savedAtMs when [data] was put on disk, while it is a saved copy still being refreshed or
+     *   whose refresh failed; null for what was just fetched.
+     * @param failure why the refresh of a saved copy failed; null otherwise.
+     */
+    data class Loaded<T>(val data: T, val savedAtMs: Long? = null, val failure: FailureKind? = null) : SeriesTabState<T>
     data object Empty : SeriesTabState<Nothing>
     data class Error(val kind: FailureKind) : SeriesTabState<Nothing>
 }
@@ -34,6 +41,7 @@ sealed interface SeriesTabState<out T> {
  */
 class SeriesDetailViewModel(
     private val scraper: SeriesDetailScraper = SeriesDetailScraper(),
+    private val store: SeriesStore = SeriesDiskCache,
 ) : ViewModel() {
 
     private val _schedule = MutableStateFlow<SeriesTabState<List<SeriesMatchDay>>>(SeriesTabState.Loading)
@@ -51,6 +59,7 @@ class SeriesDetailViewModel(
 
     private var seriesId: String? = null
     private val statsByType = mutableMapOf<String, SeriesStats>()
+    private var scheduleJob: Job? = null
     private var statsJob: Job? = null
     private var statsRequested = false
     private var driftReported = false
@@ -60,6 +69,7 @@ class SeriesDetailViewModel(
         this.seriesId = seriesId
         statsByType.clear()
         statsRequested = false
+        _schedule.value = SeriesTabState.Loading
         loadSchedule(seriesId)
     }
 
@@ -88,17 +98,25 @@ class SeriesDetailViewModel(
     }
 
     private fun loadSchedule(seriesId: String) {
-        viewModelScope.launch {
-            _schedule.value = SeriesTabState.Loading
+        scheduleJob?.cancel()
+        scheduleJob = viewModelScope.launch {
+            if (_schedule.value !is SeriesTabState.Loaded) {
+                _schedule.value = SeriesTabState.Loading
+                store.readSchedule(seriesId)?.let { _schedule.value = SeriesTabState.Loaded(it.data, it.savedAtMs) }
+            }
             when (val result = scraper.fetchSchedule(seriesId)) {
                 is AppResult.Success -> {
                     val days = result.data
                     _schedule.value = if (days.isEmpty()) SeriesTabState.Empty else SeriesTabState.Loaded(days)
                     reportStatsDriftIfAny()
+                    store.writeSchedule(seriesId, days)
                 }
                 is AppResult.Error -> {
                     result.report()
-                    _schedule.value = SeriesTabState.Error(failureKindOf(result.exception))
+                    val kind = failureKindOf(result.exception)
+                    // What is on screen stays, with the failure said above it.
+                    val shown = _schedule.value as? SeriesTabState.Loaded
+                    _schedule.value = shown?.copy(failure = kind) ?: SeriesTabState.Error(kind)
                 }
                 AppResult.Loading -> Unit
             }

@@ -24,9 +24,7 @@ class SentryOptionsConfig(
         internal const val UI_LOAD_DEADLINE_MS = 15_000L
         private const val TRACES_SAMPLE_RATE = 0.2
         private const val LOW_END_TRACES_SAMPLE_RATE = 0.05
-        private const val REPLAY_SESSION_SAMPLE_RATE = 0.1
-        private const val REPLAY_ON_ERROR_SAMPLE_RATE = 0.25
-        private const val LOW_END_REPLAY_ON_ERROR_SAMPLE_RATE = 0.1
+        private const val REPLAY_ON_ERROR_SAMPLE_RATE = 0.1
 
         /** Exception messages that indicate benign cancellations, not real errors. */
         private val IGNORED_EXCEPTION_MESSAGES = setOf(
@@ -94,11 +92,12 @@ class SentryOptionsConfig(
 
     /**
      * Trace and replay rates. A low-end phone samples less: every traced span and replay frame is
-     * work on two cores that the user waits behind (DeviceClass). Whole-session replay captures
-     * and encodes a frame every second, so a low-end phone records only around an error, at low
-     * quality. Session Replay: capture all debug sessions, sample production sessions. The on-error
-     * rate decides which sessions keep the rolling screenshot buffer running in the background, so
-     * 1.0 meant every production session paid that CPU and battery cost waiting for an error.
+     * work on two cores that the user waits behind (DeviceClass).
+     *
+     * No session is recorded whole: that captures, masks and encodes the screen every second on the
+     * thread that draws it. The on-error rate is the same work, because it decides which sessions
+     * keep the rolling screenshot buffer running in case an error comes; one in ten does. Neither
+     * runs in a debug build, where every session used to pay for both and the app was judged on it.
      */
     private fun applySampling(options: SentryAndroidOptions, isDebugBuild: Boolean, lowEnd: Boolean) {
         fun rate(debug: Double, lowEndRate: Double, normal: Double) = when {
@@ -107,10 +106,8 @@ class SentryOptionsConfig(
             else -> normal
         }
         options.setTracesSampleRate(rate(1.0, LOW_END_TRACES_SAMPLE_RATE, TRACES_SAMPLE_RATE))
-        options.sessionReplay.setOnErrorSampleRate(
-            rate(1.0, LOW_END_REPLAY_ON_ERROR_SAMPLE_RATE, REPLAY_ON_ERROR_SAMPLE_RATE)
-        )
-        options.sessionReplay.setSessionSampleRate(rate(1.0, 0.0, REPLAY_SESSION_SAMPLE_RATE))
+        options.sessionReplay.setOnErrorSampleRate(if (isDebugBuild) 0.0 else REPLAY_ON_ERROR_SAMPLE_RATE)
+        options.sessionReplay.setSessionSampleRate(0.0)
         if (lowEnd) options.sessionReplay.quality = io.sentry.SentryReplayOptions.SentryReplayQuality.LOW
     }
 

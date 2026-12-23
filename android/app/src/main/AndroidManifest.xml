@@ -220,8 +220,8 @@
     <meta-data android:name="io.sentry.send-default-pii" android:value="false" />
 
     <!-- Session Replay defaults (final rates are refined in SentryOptionsConfig) -->
-    <meta-data android:name="io.sentry.session-replay.on-error-sample-rate" android:value="0.25" />
-    <meta-data android:name="io.sentry.session-replay.session-sample-rate" android:value="0.1" />
+    <meta-data android:name="io.sentry.session-replay.on-error-sample-rate" android:value="0.1" />
+    <meta-data android:name="io.sentry.session-replay.session-sample-rate" android:value="0.0" />
     <meta-data android:name="io.sentry.session-replay.mask-all-text" android:value="true" />
     <meta-data android:name="io.sentry.session-replay.mask-all-images" android:value="true" />
 

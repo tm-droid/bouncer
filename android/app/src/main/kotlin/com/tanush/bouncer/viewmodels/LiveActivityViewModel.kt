@@ -23,13 +23,18 @@ import io.sentry.Sentry
 import io.sentry.SentryLogLevel
 import io.sentry.SentryLevel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -97,7 +102,7 @@ sealed class LoadingState {
 class LiveActivityViewModel(
     private val matchRepository: MatchRepository = CricBuzzMatchRepository(),
     readPublishedLive: suspend () -> PublishedLiveList? = { readPublishedLiveList() },
-    nowMs: () -> Long = System::currentTimeMillis,
+    private val nowMs: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     companion object {
@@ -144,6 +149,13 @@ class LiveActivityViewModel(
     private val _allMatches = MutableStateFlow<List<CricketMatch>>(emptyList())
     val allMatches: StateFlow<List<CricketMatch>> = _allMatches.asStateFlow()
 
+    /**
+     * [allMatches] without the [savedLists]: what may be acted on, not only shown. A list saved hours
+     * ago can still call a finished match live, and following that match subscribes to nothing.
+     */
+    private val _currentLists = MutableStateFlow<List<CricketMatch>>(emptyList())
+    val currentLists: StateFlow<List<CricketMatch>> = _currentLists.asStateFlow()
+
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
@@ -160,6 +172,17 @@ class LiveActivityViewModel(
     // Statuses fetched this session. [cachedMatches] also holds lists seeded from disk at start,
     // so "has an entry" no longer means "has been fetched".
     private val freshStatuses = mutableSetOf<String>()
+
+    /**
+     * Lists on screen that were saved over an hour ago and have not been fetched since, by status,
+     * with when each was saved. Home says so above them; anything that acts on a match (following a
+     * favourite's fixtures) reads [currentLists] instead.
+     */
+    private val _savedLists = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val savedLists: StateFlow<Map<String, Long>> = _savedLists.asStateFlow()
+
+    /** The fetch running for a status. A poll tick, a resume and a pull landing together share it. */
+    private val inFlight = ConcurrentHashMap<String, Deferred<Unit>>()
     private val pollingTasks = ConcurrentHashMap<String, Job>()
     @Volatile private var isPollingActive = false
     private var hasCompletedInitialFetch = false
@@ -238,7 +261,7 @@ class LiveActivityViewModel(
         val missing = statusesToFetch(status).filterNot(freshStatuses::contains)
         if (missing.isNotEmpty()) {
             viewModelScope.launch(bouncerExceptionHandler) {
-                missing.forEach { runCatching { updateMatches(it) } }
+                showFailures(updateAll(missing))
             }
         }
 
@@ -290,14 +313,8 @@ class LiveActivityViewModel(
         findMatchById(id)?.let { return it }
         initialFetchJob?.join()
         findMatchById(id)?.let { return it }
-        FETCHABLE_STATUSES.filterNot(freshStatuses::contains).forEach { status ->
-            try {
-                updateMatches(status)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                breadcrumb("deeplink.resolve", "Could not load $status: ${e.message}")
-            }
+        updateAll(FETCHABLE_STATUSES.filterNot(freshStatuses::contains)).forEach { (status, e) ->
+            breadcrumb("deeplink.resolve", "Could not load $status: ${e.message}")
         }
         return findMatchById(id)
     }
@@ -354,12 +371,19 @@ class LiveActivityViewModel(
 
     private fun runInitialFetch() {
         initialFetchJob = viewModelScope.launch(bouncerExceptionHandler) {
-            seedFromDisk()
             _isLoading.value = _currentMatches.value.isEmpty()
             // Concurrently, and loading ends with the status on screen. In sequence, an evening
             // with no live cricket showed the skeleton for all three scrapes before the empty state.
+            // The selected status goes first: the saved lists are read one at a time, and the one
+            // about to be looked at should not wait for the other two to decode.
             coroutineScope {
-                FETCHABLE_STATUSES.forEach { status -> launch { fetchInitial(status) } }
+                val shown = statusesToFetch(_selectedStatus.value)
+                (shown + FETCHABLE_STATUSES).distinct().forEach { status ->
+                    launch {
+                        seedFromDisk(status)
+                        fetchInitial(status)
+                    }
+                }
             }
             _isLoading.value = false
             hasCompletedInitialFetch = true
@@ -378,24 +402,39 @@ class LiveActivityViewModel(
     }
 
     /**
-     * Paints the lists this device saved on its last poll, before any request has answered. They
+     * Paints the list this device saved on its last poll, before any request has answered. They
      * were written on every poll and read only after a failure, so a cold start showed a skeleton
      * until Cricbuzz's page had been downloaded and parsed.
      */
-    private suspend fun seedFromDisk() {
-        FETCHABLE_STATUSES.filterNot(cachedMatches::containsKey).forEach { status ->
-            val saved = MatchCacheService.getOfflineMatches(status)
-            if (!saved.isNullOrEmpty()) cachedMatches[status] = saved
+    private suspend fun seedFromDisk(status: String) {
+        if (status in cachedMatches) return
+        val saved = MatchCacheService.getOfflineMatches(status, MatchCacheService.LAUNCH_SEED_MAX_AGE_MS)
+        // A fetch may have landed while the file was being read.
+        if (saved.isNullOrEmpty() || status in cachedMatches) return
+        val savedAt = MatchCacheService.savedAtMs(listOf(status))
+        if (savedAt != null && nowMs() - savedAt > MatchCacheService.DISK_CACHE_MAX_AGE_MS) {
+            _savedLists.update { it + (status to savedAt) }
         }
-        if (cachedMatches.isNotEmpty()) publish(_selectedStatus.value)
+        cachedMatches[status] = saved
+        publish(status)
+        if (_currentMatches.value.isNotEmpty()) _isLoading.value = false
     }
 
     private fun runFastResumeFetch() {
         // Fast resume path to avoid waiting for the next polling tick.
         val targets = (listOf(MatchCacheService.LIVE) + statusesToFetch(_selectedStatus.value)).distinct()
         viewModelScope.launch(bouncerExceptionHandler) {
-            targets.forEach { runCatching { updateMatches(it) } }
+            showFailures(updateAll(targets))
         }
+    }
+
+    /**
+     * Puts a failure over a list on screen that has not been fetched this session, which otherwise
+     * went on saying "Updating…" until the next poll. A fetched list keeps the poll's own rules.
+     */
+    private suspend fun showFailures(failures: Map<String, Exception>) {
+        failures.filterKeys { it !in freshStatuses && statusIsOnScreen(it) }
+            .forEach { (status, e) -> handlePollFailure(status, e) }
     }
 
     fun stopPolling() {
@@ -506,8 +545,7 @@ class LiveActivityViewModel(
     /** Null when nothing newer than the list already held is available (see [LiveListLoader.load]). */
     private suspend fun fetchListFor(status: String): List<CricketMatch>? {
         if (status == MatchCacheService.LIVE) {
-            val holdsList = cachedMatches[status] != null
-            val live = liveListLoader.load(knownMatchesById(), holdsList)?.distinctBy { it.id } ?: return null
+            val live = liveListLoader.load(knownMatchesById(), holdsCurrentList(status))?.distinctBy { it.id } ?: return null
             Sentry.metrics().gauge("live.matches.count", live.size.toDouble())
             return live
         }
@@ -527,11 +565,44 @@ class LiveActivityViewModel(
             .groupBy { it.id }
             .mapValues { (_, copies) -> copies.firstOrNull { it.venue.isNotBlank() } ?: copies.first() }
 
+    /** Whether the list held for [status] is one a failed or empty-handed fetch may leave in place. */
+    private fun holdsCurrentList(status: String): Boolean =
+        cachedMatches[status] != null && status !in _savedLists.value
+
+    /**
+     * Fetches [statuses] at once and returns what failed, by status. They ran one after another, so
+     * "All", a resume and opening search each took as long as three pages in a row, and one failure
+     * could keep the rest from being asked for.
+     */
+    private suspend fun updateAll(statuses: List<String>): Map<String, Exception> = coroutineScope {
+        statuses.map { status ->
+            async {
+                try {
+                    updateMatches(status)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    status to e
+                }
+            }
+        }.awaitAll().filterNotNull().toMap()
+    }
+
     private suspend fun updateMatches(status: String) {
+        val running = inFlight[status]?.takeIf { it.isActive }
+            ?: viewModelScope.async(start = CoroutineStart.LAZY) { fetchAndStore(status) }.also { job ->
+                inFlight[status] = job
+                job.invokeOnCompletion { inFlight.remove(status, job) }
+            }
+        running.await()
+    }
+
+    private suspend fun fetchAndStore(status: String) {
         val distinctMatches = fetchListFor(status) ?: run {
             // The Live loader has nothing new: no server list, and the fallback scrape ran under a
             // minute ago. What is held stays; with nothing held this is a failure like any other.
-            if (cachedMatches[status] != null) return
+            if (holdsCurrentList(status)) return
             throw MatchListUnavailableException("No match list available yet for $status", null)
         }
         Sentry.metrics().count("live.poll.success", 1.0)
@@ -545,15 +616,21 @@ class LiveActivityViewModel(
         // with a 10 s read timeout — so a slow one held up scores that were already in hand.
         // Until the file has been read once, a match keeps the figure it was seeded with, so a
         // cold start does not draw the bar, drop it, and draw it again.
-        val seeded = if (WinProbabilityStore.hasData) emptyMap() else cachedMatches[status].orEmpty().associateBy { it.id }
+        // Not from a list saved hours ago, whose figure belongs to another stage of the match.
+        val carriesFigure = !WinProbabilityStore.hasData && holdsCurrentList(status)
+        val seeded = if (carriesFigure) cachedMatches[status].orEmpty().associateBy { it.id } else emptyMap()
         val first = distinctMatches.map { withProbability(it, seeded[it.id]) }
         store(status, first)
         PlayedMatchIndex.record(status, distinctMatches)
 
-        refreshWinProbabilityFor(distinctMatches)
-        val joined = distinctMatches.map { withProbability(it, seeded[it.id]) }
-        // Only if nothing newer was stored for this status while the file was downloading.
-        if (joined != first && cachedMatches[status] === first) store(status, joined)
+        // On its own: waiting for it here held the pull-to-refresh spinner over a list that had
+        // already been replaced.
+        viewModelScope.launch(bouncerExceptionHandler) {
+            refreshWinProbabilityFor(distinctMatches)
+            val joined = distinctMatches.map { withProbability(it, seeded[it.id]) }
+            // Only if nothing newer was stored for this status while the file was downloading.
+            if (joined != first && cachedMatches[status] === first) store(status, joined)
+        }
     }
 
     private fun withProbability(match: CricketMatch, seeded: CricketMatch?): CricketMatch = when {
@@ -581,6 +658,7 @@ class LiveActivityViewModel(
         MatchCacheService.updateCache(matches, status)
         cachedMatches[status] = matches
         freshStatuses += status
+        _savedLists.update { it - status }
         publish(status)
     }
 
@@ -594,6 +672,9 @@ class LiveActivityViewModel(
         updateHomeMatches()
         val all = matchesForStatus(cachedMatches, STATUS_ALL).orEmpty()
         if (_allMatches.value != all) _allMatches.value = all
+        val saved = _savedLists.value
+        _currentLists.value =
+            if (saved.isEmpty()) all else matchesForStatus(cachedMatches.filterKeys { it !in saved }, STATUS_ALL).orEmpty()
     }
 
     /**
@@ -605,15 +686,9 @@ class LiveActivityViewModel(
         val missing = FETCHABLE_STATUSES.filterNot(freshStatuses::contains)
         if (missing.isEmpty()) return
         viewModelScope.launch(bouncerExceptionHandler) {
-            missing.forEach { status ->
-                try {
-                    updateMatches(status)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Search still has whatever else is loaded; the tabs report their own failures.
-                    breadcrumb("search.warm", "Could not warm $status: ${e.message}")
-                }
+            updateAll(missing).forEach { (status, e) ->
+                // Search still has whatever else is loaded; the tabs report their own failures.
+                breadcrumb("search.warm", "Could not warm $status: ${e.message}")
             }
         }
     }
@@ -628,7 +703,7 @@ class LiveActivityViewModel(
 
     private suspend fun fetchMatchesInternal() {
         try {
-            statusesToFetch(_selectedStatus.value).forEach { updateMatches(it) }
+            updateAll(statusesToFetch(_selectedStatus.value)).values.firstOrNull()?.let { throw it }
             _loadingState.value = LoadingState.Idle
         } catch (e: CancellationException) {
             throw e

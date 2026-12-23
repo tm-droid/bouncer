@@ -33,7 +33,6 @@ import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.data.remote.MatchLiveDetailPayload
 import com.tanush.bouncer.data.remote.ProductionLiveDetailSource
 import com.tanush.bouncer.data.remote.H2HPair
-import com.tanush.bouncer.data.remote.H2HRepository
 import com.tanush.bouncer.data.remote.RealtimeLifecycleController
 import com.tanush.bouncer.data.remote.WinProbabilityStore
 import com.tanush.bouncer.data.remote.toEvent
@@ -61,6 +60,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
 
 class MatchDetailViewModel(
@@ -389,10 +389,53 @@ class MatchDetailViewModel(
         }
     }
 
-    private suspend fun loadInitial() {
+    /**
+     * Everything the screen reads once. The parts are independent, so they load together and each
+     * appears as it lands: they used to run one after another, and commentary waited on the detail
+     * row, the scorecard, the past overs and the info file before its own request was even sent.
+     *
+     * A fixture not yet within reach of `match-sync` has no detail row, card or feed to ask for, so
+     * only its Cricinfo page and head-to-head are read.
+     */
+    private suspend fun loadInitial() = supervisorScope {
+        launch {
+            val url = espnMatchUrl
+                ?: matchRepository.findCricinfoMatchUrlAndId(match.matchTitle)?.first?.also { espnMatchUrl = it }
+            if (url != null) _uiState.loadCricinfoData(url, matchRepository)
+        }
+        launch { _uiState.loadHeadToHead(match) }
+        if (shouldPingPresence(match, System.currentTimeMillis())) {
+            supervisorScope {
+                launch { loadLiveCard() }
+                launch { _uiState.loadPastInfo(match, pastSource) }
+                launch {
+                    try {
+                        loadCommentaryFeed()
+                    } finally {
+                        _uiState.update { it.copy(commentaryLoading = false) }
+                    }
+                }
+            }
+        }
+        _uiState.update { st ->
+            st.copy(
+                commentaryLoading = false,
+                scorecardLoading = false,
+                // Nothing usable arrived from any source: surface it instead of a blank screen.
+                // Realtime events or a retry clear this.
+                loadError = noLiveDataError(st, upcoming = matchPhaseOf(match) == MatchPhase.UPCOMING),
+                loadErrorKind = st.commentaryErrorKind,
+            )
+        }
+    }
+
+    /**
+     * The live snapshot (batters, bowler, score), then the scorecard, then a finished match's overs.
+     * In that order because each needs the one before: an old detail row can carry the card, and the
+     * overs are added to a card.
+     */
+    private suspend fun loadLiveCard() {
         try {
-            // Live snapshot (batsmen/bowler/score/scorecard) + commentary feed from Appwrite.
-            //
             // Not fetched at all for a finished match: the row froze when the match left the live
             // list, [UiState.merge] would discard every field of it, and the read is billed per row
             // out of the quota a 402 takes out app-wide.
@@ -428,32 +471,10 @@ class MatchDetailViewModel(
                 // Offline and a Cricbuzz 5xx (ANDROID-5R: a 504) fall through to the stored card.
                 if (isReportableScrapeFailure(e)) Sentry.captureException(e)
             }?.let { sc -> _uiState.update { it.copy(scorecard = sc) } }
-            _uiState.loadPastOvers(match, pastSource)
-            pastSource.info(match)?.let { info -> _uiState.update { it.copy(pastInfo = info) } }
-            loadCommentaryFeed()
         } finally {
-            _uiState.update { st ->
-                st.copy(
-                    commentaryLoading = false,
-                    scorecardLoading = false,
-                    // Nothing usable arrived from any source: surface it instead of a blank screen.
-                    // Realtime events or a retry clear this.
-                    loadError = noLiveDataError(st, upcoming = matchPhaseOf(match) == MatchPhase.UPCOMING),
-                    loadErrorKind = st.commentaryErrorKind,
-                )
-            }
+            _uiState.update { it.copy(scorecardLoading = false) }
         }
-
-        loadCricinfoData()
-
-        // Head-to-head (Cricsheet pair file).
-        AppResult.runCatchingSuspend {
-            val t1 = match.teams.getOrNull(0)?.name ?: return@runCatchingSuspend
-            val t2 = match.teams.getOrNull(1)?.name ?: return@runCatchingSuspend
-            // Cricsheet's record in this match's format; none (or a format it has no counters for)
-            // leaves the Info tab to read `context.recordedMeetings()`.
-            H2HRepository.getH2H(t1, t2, match.matchType)?.let { h2h -> _uiState.update { it.copy(headToHead = h2h) } }
-        }.onError { sentryBreadcrumb("match_detail_v2.h2h", "H2H fetch failed: ${it.message}", SentryLevel.WARNING) }
+        _uiState.loadPastOvers(match, pastSource)
     }
 
     private suspend fun loadCommentaryFeed() {
@@ -520,27 +541,6 @@ class MatchDetailViewModel(
                 commentaryError = null,
             )
         }
-    }
-
-
-    // CricInfo one-shots: match flow (DRS/powerplay/impact subs) + pre-match (pitch + team news).
-    private suspend fun loadCricinfoData() {
-        val url = espnMatchUrl
-            ?: matchRepository.findCricinfoMatchUrlAndId(match.matchTitle)?.first?.also { espnMatchUrl = it }
-            ?: return
-        AppResult.runCatchingSuspend {
-            val flow = matchRepository.fetchMatchFlow(url)
-            // Milestones alone are worth keeping: they are the worm and manhattan when the server
-            // has no over history for the match.
-            val hasAny = listOf(flow.drsReviews, flow.powerplays, flow.impactSubs, flow.overMilestones).any { it.isNotEmpty() }
-            if (hasAny) {
-                _uiState.update { it.copy(matchFlow = flow) }
-            }
-        }.onError { sentryBreadcrumb("match_detail_v2.matchflow", "Match flow fetch failed: ${it.message}", SentryLevel.WARNING) }
-        AppResult.runCatchingSuspend {
-            val preMatch = matchRepository.fetchPreMatchData(url) ?: return@runCatchingSuspend
-            _uiState.update { it.copy(preMatchData = preMatch) }
-        }.onError { sentryBreadcrumb("match_detail_v2.prematch", "Pre-match data fetch failed: ${it.message}", SentryLevel.WARNING) }
     }
 
     /**

@@ -86,4 +86,16 @@ class TeamColorRegistryTest {
             assertTrue("$alias -> $key is not in CURATED_TEAM_COLORS", key in CURATED_TEAM_COLORS)
         }
     }
+
+    @Test
+    fun `a remembered answer goes when a new crest table is installed`() {
+        val teal = Color(0xFF008080)
+        assertFalse(TeamColorRegistry.isKnown("Amsterdam Flames"))
+        TeamColorRegistry.loadExtracted(mapOf("Amsterdam Flames" to (teal to teal)))
+        assertTrue(TeamColorRegistry.isKnown("Amsterdam Flames"))
+        val ground = grounds.first().second
+        assertEquals(TeamColorRegistry.forTeam("Amsterdam Flames", ground), TeamColorRegistry.forTeam("Amsterdam Flames", ground))
+        TeamColorRegistry.loadExtracted(emptyMap())
+        assertFalse(TeamColorRegistry.isKnown("Amsterdam Flames"))
+    }
 }

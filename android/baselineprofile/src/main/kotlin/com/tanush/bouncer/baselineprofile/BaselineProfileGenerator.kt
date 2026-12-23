@@ -15,12 +15,16 @@ private const val SETTLE_MS = 5_000L
 private const val HOME_LOAD_MS = 15_000L
 private const val TAP_SETTLE_MS = 1_500L
 private const val SKIP_ATTEMPTS = 3
+private const val MATCH_TAB_SWIPES = 5
+private const val BACK_LIMIT = 4
+private const val PLAYER = "Virat Kohli"
 
 /**
  * Records the classes and methods the app runs on its hottest paths, so they ship AOT-compiled
  * instead of being interpreted and JIT-compiled on the first launches after install.
  *
- * The journey is cold start, scrolling Home, opening a match and swiping its tabs. Each step after
+ * The journey is cold start, scrolling Home, opening a match and scrolling each of its tabs, then
+ * Search, a player's page and a series. Each step after
  * startup is best-effort: live data decides whether a match is on screen, and a profile missing
  * one journey is still far better than none.
  */
@@ -40,6 +44,8 @@ class BaselineProfileGenerator {
         showRecentMatches()
         scrollHome()
         openFirstMatchAndSwipeTabs()
+        searchAndOpenPlayer()
+        openFirstSeries()
     }
 }
 
@@ -103,14 +109,64 @@ internal fun MacrobenchmarkScope.openFirstMatchAndSwipeTabs() {
     val row = device.wait(Until.findObject(By.textContains(" · ")), SETTLE_MS) ?: return
     row.click()
     device.waitForIdle(SETTLE_MS)
-    repeat(3) {
+    // Summary, Scorecard, Commentary, Graphs, Squads, Info: each is scrolled, so its rows are in the profile too.
+    repeat(MATCH_TAB_SWIPES) {
         device.swipe(
             device.displayWidth * 4 / 5, device.displayHeight / 2,
             device.displayWidth / 5, device.displayHeight / 2,
             20,
         )
         device.waitForIdle()
+        scrollPage()
     }
     device.pressBack()
     device.waitForIdle()
+}
+
+/** One drag up and one back, away from the edges the system's gestures own. */
+private fun MacrobenchmarkScope.scrollPage() {
+    val x = device.displayWidth / 2
+    val low = device.displayHeight * 3 / 4
+    val high = device.displayHeight / 3
+    device.swipe(x, low, x, high, 15)
+    device.waitForIdle()
+    device.swipe(x, high, x, low, 15)
+    device.waitForIdle()
+}
+
+/** Search by name and open the player it finds. Kohli has a Cricbuzz page whoever is playing. */
+internal fun MacrobenchmarkScope.searchAndOpenPlayer() {
+    device.wait(Until.findObject(By.desc("Search")), SETTLE_MS)?.click() ?: return
+    val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), SETTLE_MS) ?: return
+    field.text = PLAYER
+    device.wait(Until.hasObject(By.text(PLAYER).clazz("android.widget.TextView")), HOME_LOAD_MS)
+    scrollPage()
+    device.findObjects(By.text(PLAYER)).lastOrNull()?.click()
+    device.waitForIdle(SETTLE_MS)
+    Thread.sleep(TAP_SETTLE_MS)
+    scrollPage()
+    backToHome()
+}
+
+internal fun MacrobenchmarkScope.openFirstSeries() {
+    device.wait(Until.findObject(By.text("Series")), SETTLE_MS)?.click() ?: return
+    device.waitForIdle(SETTLE_MS)
+    Thread.sleep(TAP_SETTLE_MS)
+    scrollPage()
+    // The list's first rows sit under the tabs; their text is whatever is being played.
+    device.click(device.displayWidth / 3, device.displayHeight / 2)
+    device.wait(Until.hasObject(By.text("Points table")), HOME_LOAD_MS)
+    scrollPage()
+    device.findObject(By.text("Points table"))?.click()
+    device.waitForIdle(SETTLE_MS)
+    backToHome()
+}
+
+/** Back until the bottom bar is showing, without leaving the app. */
+private fun MacrobenchmarkScope.backToHome() {
+    repeat(BACK_LIMIT) {
+        if (device.hasObject(By.text("Home"))) return
+        device.pressBack()
+        device.waitForIdle()
+    }
 }

@@ -64,6 +64,8 @@ import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.components.v2.FailedState
 import com.tanush.bouncer.ui.components.v2.MatchCardV2
 import com.tanush.bouncer.ui.components.v2.MatchStatusType
+import com.tanush.bouncer.ui.components.v2.SavedListLine
+import com.tanush.bouncer.ui.components.v2.StaleDataBanner
 import com.tanush.bouncer.ui.components.v2.determineMatchStatus
 import com.tanush.bouncer.ui.components.v2.ShimmerListItem
 import com.tanush.bouncer.ui.components.v2.TextMenuV2
@@ -157,7 +159,14 @@ private fun ScheduleTab(
             title = stringResource(R.string.state_series_empty_title),
             subtitle = stringResource(R.string.state_series_empty_cause),
         )
-        is SeriesTabState.Loaded -> ScheduleList(state.data, onMatchClick)
+        is SeriesTabState.Loaded -> Column {
+            val savedAtMs = state.savedAtMs
+            when {
+                state.failure != null -> StaleDataBanner(state.failure, savedAtMs, onRetry)
+                savedAtMs != null -> SavedListLine(savedAtMs)
+            }
+            ScheduleList(state.data, onMatchClick)
+        }
     }
 }
 
@@ -167,7 +176,9 @@ private fun ScheduleList(days: List<SeriesMatchDay>, onMatchClick: (CricketMatch
     val spacing = BouncerThemeV2.spacing
     // Opens on the day of the next match, results above it a scroll away. Computed once per
     // schedule, so a rotation or a return from a match keeps wherever the reader scrolled to.
-    val listState = rememberSaveable(days, saver = LazyListState.Saver) {
+    // Keyed on the days and not their matches: a saved schedule is replaced by the fetched one moments
+    // later, and a changed score must not throw the reader back to the anchor.
+    val listState = rememberSaveable(days.map { it.label }, saver = LazyListState.Saver) {
         LazyListState(firstVisibleItemIndex = scheduleAnchorIndex(days, System.currentTimeMillis()))
     }
     LazyColumn(

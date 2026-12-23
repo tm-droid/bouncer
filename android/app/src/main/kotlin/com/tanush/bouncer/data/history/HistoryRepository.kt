@@ -1,9 +1,12 @@
 package com.tanush.bouncer.data.history
 
+import com.tanush.bouncer.data.SingleFlight
 import com.tanush.bouncer.data.remote.CommentaryEntry
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.Scorecard
 import com.tanush.bouncer.utils.BoundedLruCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Where a finished match's commentary came from, once `match-commentary` no longer has it. */
 enum class PastFeedSource {
@@ -52,7 +55,12 @@ interface PastMatchSource {
     }
 }
 
-/** A finished match's commentary and card from the sites that keep them after Appwrite's 14-day prune. */
+/**
+ * A finished match's commentary and card from the sites that keep them after Appwrite's 14-day prune.
+ *
+ * Each answer is worked out on a background thread: a Test's feed is over two thousand lines, built
+ * from the file's rows, and the callers are ViewModels on Main.
+ */
 object HistoryRepository : PastMatchSource {
     /**
      * The archive's copy first, because it is Bouncer's own commentary and needs no linking; then
@@ -61,6 +69,10 @@ object HistoryRepository : PastMatchSource {
      */
     override suspend fun feed(match: CricketMatch): PastFeed? {
         if (!match.isCompleted) return null
+        return withContext(Dispatchers.Default) { feedOf(match) }
+    }
+
+    private suspend fun feedOf(match: CricketMatch): PastFeed? {
         val archived = ArchiveClient.match(match.id)
         archived?.commentary()?.takeIf { it.isNotEmpty() }?.let {
             return PastFeed(it, PastFeedSource.ARCHIVE)
@@ -75,16 +87,21 @@ object HistoryRepository : PastMatchSource {
     override suspend fun cricsheetMatch(id: String): HistoryMatch? = HistoryClient.match(id)
 
     override suspend fun info(match: CricketMatch): ArchivedInfo? =
-        if (match.isCompleted) ArchiveClient.match(match.id)?.archivedInfo() else null
+        if (match.isCompleted) withContext(Dispatchers.Default) { ArchiveClient.match(match.id)?.archivedInfo() } else null
 
     /** The archive's final card, else the card of the Cricsheet match this is. */
-    override suspend fun scorecard(match: CricketMatch): Scorecard? =
+    override suspend fun scorecard(match: CricketMatch): Scorecard? = withContext(Dispatchers.Default) {
         ArchiveClient.match(match.id)?.scorecard()
             ?: linked(match)?.let(::scorecardOf)?.takeIf { it.innings.isNotEmpty() }
+    }
 
     /** The archive card's overs, then its win-probability log, then Cricsheet's `ov`. */
     override suspend fun overs(match: CricketMatch): Scorecard? {
         if (!match.isCompleted) return null
+        return withContext(Dispatchers.Default) { oversOf(match) }
+    }
+
+    private suspend fun oversOf(match: CricketMatch): Scorecard? {
         val archived = ArchiveClient.match(match.id)
         archived?.scorecard()?.takeIf { it.overs.isNotEmpty() }
             ?.let { return Scorecard(overs = it.overs, probabilityTeamId = it.probabilityTeamId) }
@@ -97,6 +114,7 @@ object HistoryRepository : PastMatchSource {
 
     // The feed and the card both need the same file; an empty list remembers a miss.
     private val linkedCache = BoundedLruCache<String, List<HistoryMatch>>(LINKED_CACHE_SIZE)
+    private val linking = SingleFlight<String, HistoryMatch?>()
 
     /**
      * Cricsheet's record of the match, when it has one that is certainly this match
@@ -105,11 +123,13 @@ object HistoryRepository : PastMatchSource {
     private suspend fun linked(match: CricketMatch): HistoryMatch? {
         if (!match.isCompleted || match.isCricsheetOnly) return null
         linkedCache[match.id]?.let { return it.firstOrNull() }
-        val rows = HistoryMatchLinker.monthsFor(match).flatMap { HistoryClient.month(it).orEmpty() }
-        val found = HistoryMatchLinker.link(match, rows)?.let { HistoryClient.match(it) }
-        // A failed fetch is not a miss worth remembering: the next screen may reach the site.
-        if (found != null || rows.isNotEmpty()) linkedCache[match.id] = listOfNotNull(found)
-        return found
+        return linking.run(match.id) {
+            val rows = HistoryMatchLinker.monthsFor(match).flatMap { HistoryClient.month(it).orEmpty() }
+            val found = HistoryMatchLinker.link(match, rows)?.let { HistoryClient.match(it) }
+            // A failed fetch is not a miss worth remembering: the next screen may reach the site.
+            if (found != null || rows.isNotEmpty()) linkedCache[match.id] = listOfNotNull(found)
+            found
+        }
     }
 
     private suspend fun ballByBall(match: CricketMatch): List<CommentaryEntry>? =

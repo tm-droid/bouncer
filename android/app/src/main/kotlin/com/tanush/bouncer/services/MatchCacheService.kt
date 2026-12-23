@@ -39,7 +39,14 @@ object MatchCacheService {
 
     private const val TAG = "MatchCacheService"
     private const val DISK_PREF_NAME = "match_cache_disk"
-    private const val DISK_CACHE_MAX_AGE_MS = 3_600_000L // 1 hour for offline data
+    const val DISK_CACHE_MAX_AGE_MS = 3_600_000L // 1 hour for offline data
+
+    /**
+     * How old a saved list may be and still open the app. Past an hour it is shown under a line saying
+     * when it was saved (`LiveActivityViewModel.savedLists`): a first launch of the day used to
+     * throw it away and show a skeleton until Cricbuzz's page had been downloaded and parsed.
+     */
+    const val LAUNCH_SEED_MAX_AGE_MS = 24 * 3_600_000L
     // Deliberately outside DISK_CACHE_MAX_AGE_MS: fixtures stay valid until they start, and each
     // entry's own start time is what expires it. See [lastKnownUpcoming].
     private const val LAST_KNOWN_UPCOMING_KEY = "matches_upcoming_last_known"
@@ -100,9 +107,13 @@ object MatchCacheService {
     
     /**
      * Get offline cached data when network is unavailable.
-     * Returns stale data from disk if available (up to 1 hour old).
+     * Returns stale data from disk if available, up to [maxAgeMs] old (1 hour unless the caller labels
+     * it with its age). A list older than that hour leaves out fixtures that have started since.
      */
-    suspend fun getOfflineMatches(status: String): List<CricketMatch>? = mutex.withLock {
+    suspend fun getOfflineMatches(
+        status: String,
+        maxAgeMs: Long = DISK_CACHE_MAX_AGE_MS,
+    ): List<CricketMatch>? = mutex.withLock {
         try {
             Sentry.addBreadcrumb(Breadcrumb().apply {
                 category = "service.cache"
@@ -119,7 +130,11 @@ object MatchCacheService {
             }
         
             // Fall back to disk cache
-            return@withLock loadFromDisk(status)
+            // Off the caller's thread: a cold start asks for three lists from Main, and the first
+            // read also parses the whole preference file.
+            return@withLock withContext(Dispatchers.Default) { loadFromDisk(status, maxAgeMs) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
             throw e
@@ -230,19 +245,21 @@ object MatchCacheService {
         }
     }
     
-    private fun loadFromDisk(status: String): List<CricketMatch>? {
+    private fun loadFromDisk(status: String, maxAgeMs: Long): List<CricketMatch>? {
         try {
             val prefs = diskPrefs ?: return null
             val timestamp = prefs.getLong("timestamp_$status", 0L)
             val age = Date().time - timestamp
             
-            if (age > DISK_CACHE_MAX_AGE_MS) {
+            if (age > maxAgeMs) {
                 Log.d(TAG, "Disk cache too old for $status (age: ${age}ms)")
                 return null
             }
             
             val json = prefs.getString("matches_$status", null) ?: return null
-            val matches: List<CricketMatch> = AppJson.decodeFromString(json)
+            val saved: List<CricketMatch> = AppJson.decodeFromString(json)
+            val aged = age > DISK_CACHE_MAX_AGE_MS
+            val matches = if (aged && status == UPCOMING) saved.filterNot { hasStarted(it, Date().time) } else saved
             Log.d(TAG, "Loaded ${matches.size} matches from disk cache for $status")
             return matches
         } catch (e: Exception) {
@@ -252,6 +269,9 @@ object MatchCacheService {
         }
     }
 }
+
+/** Whether a saved fixture's start has passed. One with no start time is kept: nothing says it has begun. */
+private fun hasStarted(match: CricketMatch, nowMs: Long): Boolean = match.startDateMs?.let { it <= nowMs } == true
 
 /**
  * Fixtures from a stored Upcoming list that start after [nowMs], or null when [json] cannot be read.

@@ -10,6 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import com.tanush.bouncer.ui.screens.matchdetail.v2.buildCommentaryFeed
+import com.tanush.bouncer.ui.screens.matchdetail.v2.CommentaryFilter
+import com.tanush.bouncer.ui.screens.matchdetail.v2.CommentaryFeed
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import com.tanush.bouncer.data.history.ArchivedInfo
@@ -124,7 +132,8 @@ fun MatchDetailViewV2(
         factory = MatchDetailViewModel.factory(match),
     )
     val uiState by vm.uiState.collectAsStateWithLifecycle()
-    val streamingCommentary by vm.streamingCommentary.collectAsStateWithLifecycle()
+    // Not read here: a line types out word by word, and reading it would redraw the screen each time.
+    val streamingCommentary = vm.streamingCommentary.collectAsStateWithLifecycle()
     val commentaryEventPages by vm.commentaryEvents.pages.collectAsStateWithLifecycle()
 
     // The ViewModel is keyed on the match id, so it keeps the entry it was constructed with while
@@ -248,7 +257,15 @@ fun MatchDetailViewV2(
     }
     val collapse = rememberHeaderCollapse()
     // A new tab starts with the hero showing: its own list is at the top.
-    LaunchedEffect(pagerState.currentPage) { collapse.expand() }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.currentPage }.collect { collapse.expand() }
+    }
+    // Built off the main thread as the feed arrives: a finished match's is thousands of balls, and
+    // the tab parsed every one of them in the frame that opened it.
+    val feedLines = uiState.commentary
+    val prebuiltFeed by produceState<CommentaryFeed?>(null, feedLines) {
+        value = withContext(Dispatchers.Default) { buildCommentaryFeed(feedLines, CommentaryFilter.ALL) }
+    }
     val openCommentary: () -> Unit = {
         val page = tabs.indexOf(MatchTab.COMMENTARY)
         if (page >= 0) scope.launch { pagerState.animateScrollToPage(page) }
@@ -262,11 +279,6 @@ fun MatchDetailViewV2(
     // The selected tab takes the batting side's colour when the registry knows it; otherwise the
     // gold every other selected tab in the app uses, not the neutral an unknown side resolves to.
     val battingInk = if (TeamColorRegistry.isKnown(battingTeam?.name)) rememberTeamInk(battingTeam?.name) else colors.primaryText
-    val tabAccentColor by animateColorAsState(
-        targetValue = battingInk,
-        animationSpec = tween(800),
-        label = "tabAccent",
-    )
 
     Scaffold(
         topBar = {
@@ -383,43 +395,20 @@ fun MatchDetailViewV2(
             }
 
             // ── Tab Row ──
-            ScrollableTabRow(
-                selectedTabIndex = pagerState.currentPage,
-                containerColor = colors.surface,
-                contentColor = colors.onSurface,
-                edgePadding = spacing.lg,
-                indicator = { tabPositions ->
-                    if (pagerState.currentPage < tabPositions.size) {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[pagerState.currentPage]),
-                            color = tabAccentColor,
-                        )
+            MatchTabRow(
+                tabs = tabs,
+                pagerState = pagerState,
+                accent = battingInk,
+                hasPlayingXi = uiState.squads?.hasPlayingXi == true,
+                onTabClick = { index ->
+                    if (pagerState.currentPage == index) {
+                        topSignal++
+                        collapse.expand()
+                    } else {
+                        scope.launch { pagerState.animateScrollToPage(index) }
                     }
                 },
-                divider = { HorizontalDivider(color = colors.divider) },
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            if (pagerState.currentPage == index) {
-                                topSignal++
-                                collapse.expand()
-                            } else {
-                                scope.launch { pagerState.animateScrollToPage(index) }
-                            }
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(tab.titleRes(uiState.squads?.hasPlayingXi == true)),
-                                style = typography.labelLarge,
-                                fontWeight = if (pagerState.currentPage == index) FontWeight.Bold else FontWeight.Normal,
-                                color = if (pagerState.currentPage == index) tabAccentColor else colors.textSecondary,
-                            )
-                        },
-                    )
-                }
-            }
+            )
 
             // ── Tab Content ──
             // Inside the collapse connection: the header takes the pull first, then the refresh.
@@ -445,7 +434,7 @@ fun MatchDetailViewV2(
                         scorecard = uiState.scorecard,
                         matchFlow = uiState.matchFlow,
                         derived = derived,
-                        streamingCommentary = streamingCommentary,
+                        streamingCommentary = { streamingCommentary.value },
                         onOpenCommentary = openCommentary,
                         scrollToTop = topSignal,
                     )
@@ -486,6 +475,7 @@ fun MatchDetailViewV2(
                         },
                         isLive = phase == MatchPhase.IN_PLAY,
                         scrollToTop = topSignal,
+                        prebuiltFeed = prebuiltFeed,
                     )
                     MatchTab.GRAPHS -> GraphsTabV2(
                         match = liveMatch,
@@ -539,6 +529,53 @@ fun MatchDetailViewV2(
                 matchId = match.id,
                 matchTitle = match.matchTitle,
                 onDismiss = { showNotifPrefsSheet = false },
+            )
+        }
+    }
+}
+
+/**
+ * The tabs above the pager. Its own composable so that the page and the accent's fade are read here:
+ * read in the screen, each swipe recomposed the header and every tab's inputs with the row.
+ */
+@Composable
+private fun MatchTabRow(
+    tabs: List<MatchTab>,
+    pagerState: PagerState,
+    accent: Color,
+    hasPlayingXi: Boolean,
+    onTabClick: (Int) -> Unit,
+) {
+    val colors = BouncerThemeV2.colors
+    val accentColor by animateColorAsState(targetValue = accent, animationSpec = tween(800), label = "tabAccent")
+    ScrollableTabRow(
+        selectedTabIndex = pagerState.currentPage,
+        containerColor = colors.surface,
+        contentColor = colors.onSurface,
+        edgePadding = BouncerThemeV2.spacing.lg,
+        indicator = { tabPositions ->
+            if (pagerState.currentPage < tabPositions.size) {
+                TabRowDefaults.SecondaryIndicator(
+                    modifier = Modifier.tabIndicatorOffset(tabPositions[pagerState.currentPage]),
+                    color = accentColor,
+                )
+            }
+        },
+        divider = { HorizontalDivider(color = colors.divider) },
+    ) {
+        tabs.forEachIndexed { index, tab ->
+            val selected = pagerState.currentPage == index
+            Tab(
+                selected = selected,
+                onClick = { onTabClick(index) },
+                text = {
+                    Text(
+                        text = stringResource(tab.titleRes(hasPlayingXi)),
+                        style = BouncerThemeV2.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) accentColor else colors.textSecondary,
+                    )
+                },
             )
         }
     }

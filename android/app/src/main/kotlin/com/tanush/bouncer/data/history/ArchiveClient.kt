@@ -1,6 +1,7 @@
 package com.tanush.bouncer.data.history
 
 import com.tanush.bouncer.data.AppJson
+import com.tanush.bouncer.data.SingleFlight
 import com.tanush.bouncer.data.remote.CommentaryEntry
 import com.tanush.bouncer.data.remote.commentaryEntryOf
 import com.tanush.bouncer.models.MatchContext
@@ -112,14 +113,19 @@ object ArchiveClient {
 
     private val cache = BoundedLruCache<String, Pair<Long, ArchivedMatch?>>(CACHE_SIZE)
 
+    /** The card, commentary and info of a match are read together; they share one download and decode. */
+    private val loads = SingleFlight<String, ArchivedMatch?>()
+
     suspend fun match(id: String, nowMs: Long = System.currentTimeMillis()): ArchivedMatch? {
         if (id.isEmpty() || !id.all(Char::isDigit)) return null
         synchronized(cache) { cache[id] }?.let { (at, match) -> if (nowMs - at < MEMORY_TTL_MS) return match }
-        val bytes = StaticSite.fetch(BASE_URL, "m/$id.json", MAX_AGE_SECONDS)
-        val match = bytes?.let { decode(id, it) }
-        // A miss is remembered too: the three surfaces would otherwise each ask for the same 404.
-        synchronized(cache) { cache[id] = nowMs to match }
-        return match
+        return loads.run(id) {
+            val bytes = StaticSite.fetch(BASE_URL, "m/$id.json", MAX_AGE_SECONDS)
+            val match = bytes?.let { decode(id, it) }
+            // A miss is remembered too: the three surfaces would otherwise each ask for the same 404.
+            synchronized(cache) { cache[id] = nowMs to match }
+            match
+        }
     }
 
     internal fun decode(id: String, bytes: ByteArray): ArchivedMatch? =

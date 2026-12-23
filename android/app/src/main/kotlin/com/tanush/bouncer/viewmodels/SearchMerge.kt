@@ -12,6 +12,8 @@ import com.tanush.bouncer.utils.SearchScore
 import com.tanush.bouncer.utils.normalizeForSearch
 import com.tanush.bouncer.utils.parseQuery
 import com.tanush.bouncer.utils.resolveSide
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** State of the billed online player lookup, shown inline in the Players section. */
 enum class PlayerLookupState { IDLE, SEARCHING, UNAVAILABLE }
@@ -117,7 +119,9 @@ internal suspend fun searchPastPlayers(query: String): List<PastPlayerResult> {
     if (parsed.pair != null || parsed.words.isEmpty() || query.trim().length < MIN_PAST_QUERY_LENGTH) return emptyList()
     val name = parsed.words.joinToString(" ")
     val rows = PlayerNameMatch.letters(name).flatMap { HistoryClient.names(it).orEmpty() }
-    return PlayerNameMatch.search(name, rows, MAX_PAST_PLAYERS).map { PastPlayerResult(it.row, it.score * PAST_PLAYER_WEIGHT) }
+    return withContext(Dispatchers.Default) {
+        PlayerNameMatch.search(name, rows, MAX_PAST_PLAYERS).map { PastPlayerResult(it.row, it.score * PAST_PLAYER_WEIGHT) }
+    }
 }
 
 /** Cricsheet's record of "a v b" when each side is certainly one team; null for any other query. */

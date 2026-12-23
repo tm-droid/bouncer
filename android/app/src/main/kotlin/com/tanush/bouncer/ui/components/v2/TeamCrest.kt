@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
+import coil.imageLoader
+import coil.memory.MemoryCache
 import com.tanush.bouncer.managers.LogoInk
 import com.tanush.bouncer.managers.TeamAcronymManager
 import com.tanush.bouncer.managers.TeamLogoManager
@@ -62,7 +66,7 @@ fun TeamCrest(
         TeamLogoManager.getBestLogoUrl(teamName.ifBlank { null }, logoUrl, px, px * CREST_ASPECT_H / CREST_ASPECT_W)
     }
     val ringColor = if (ring && TeamColorRegistry.isKnown(teamName)) rememberTeamColors(teamName).primary else null
-    var loaded by remember(url) { mutableStateOf(false) }
+    var loaded by rememberImageLoaded(url)
 
     Box(
         modifier = modifier
@@ -84,7 +88,7 @@ fun TeamCrest(
                 contentDescription = teamName,
                 contentScale = ContentScale.Fit,
                 colorFilter = rememberCrestTint(url),
-                onState = { loaded = it is AsyncImagePainter.State.Success },
+                onState = { loaded = loadedAfter(it, loaded) },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(size * CREST_INSET)
@@ -127,7 +131,7 @@ fun PersonAvatar(
 ) {
     val colors = BouncerThemeV2.colors
     val imageUrl = imageUrl?.takeIf { it.isNotBlank() } ?: PlayerImages.url(id, name)
-    var loaded by remember(imageUrl) { mutableStateOf(false) }
+    var loaded by rememberImageLoaded(imageUrl)
     Box(
         modifier = modifier
             .size(size)
@@ -142,13 +146,33 @@ fun PersonAvatar(
                 model = imageUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                onState = { loaded = it is AsyncImagePainter.State.Success },
+                onState = { loaded = loadedAfter(it, loaded) },
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(if (loaded) 1f else 0f),
             )
         }
     }
+}
+
+/**
+ * Whether the image at [url] is drawn yet, starting true when it is already decoded in memory. It
+ * always started false, so every row scrolled back into view composed its monogram, measured it, and
+ * threw it away a frame later.
+ */
+@Composable
+private fun rememberImageLoaded(url: String?): MutableState<Boolean> {
+    val loader = LocalContext.current.imageLoader
+    return remember(url) {
+        mutableStateOf(!url.isNullOrBlank() && loader.memoryCache?.get(MemoryCache.Key(url)) != null)
+    }
+}
+
+/** Loading says nothing new: a crest found in memory passes through it on the way to Success. */
+private fun loadedAfter(state: AsyncImagePainter.State, loaded: Boolean): Boolean = when (state) {
+    is AsyncImagePainter.State.Success -> true
+    is AsyncImagePainter.State.Error -> false
+    else -> loaded
 }
 
 @Composable

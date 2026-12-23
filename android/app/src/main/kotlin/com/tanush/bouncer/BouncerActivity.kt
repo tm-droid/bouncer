@@ -2,7 +2,6 @@ package com.tanush.bouncer
 
 import android.content.Intent
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -38,13 +37,10 @@ class BouncerActivity : ComponentActivity() {
     private val updateGate = AppUpdateGate(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
+        // Leaves with the first frame. It used to be held for at least 300 ms, which only delayed
+        // launches whose first frame was ready sooner.
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-
-        val splashStart = SystemClock.elapsedRealtime()
-        splashScreen.setKeepOnScreenCondition {
-            SystemClock.elapsedRealtime() - splashStart < 300L
-        }
 
         io.sentry.Sentry.addBreadcrumb(
             io.sentry.Breadcrumb().apply {
@@ -95,7 +91,7 @@ class BouncerActivity : ComponentActivity() {
     }
 
     /**
-     * Every match list the screens load is checked for a favourite team's matches (followed for
+     * Every current match list the screens load is checked for a favourite team's matches (followed for
      * alerts) and for reminders waiting on a start time, and the favourites are re-checked when
      * they change, which is what undoes a removed team's follows. The view model is the one the
      * screens use: same owner, same default key.
@@ -104,7 +100,8 @@ class BouncerActivity : ComponentActivity() {
         val matches = ViewModelProvider(this)[LiveActivityViewModel::class.java]
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(matches.allMatches, FavouriteTeamsManager.favourites) { list, _ -> list }
+                // Not allMatches: that also holds lists saved hours ago, shown while new ones load.
+                combine(matches.currentLists, FavouriteTeamsManager.favourites) { list, _ -> list }
                     .collectLatest { list ->
                         withContext(Dispatchers.IO) {
                             FixtureFollowUps.onFixtures(applicationContext, list.map { it.toFollowFixture() })

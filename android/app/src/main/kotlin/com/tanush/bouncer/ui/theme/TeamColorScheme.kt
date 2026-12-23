@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.ui.theme.v2.Gray900
+import java.util.concurrent.ConcurrentHashMap
 
 @Immutable
 data class TeamColors(
@@ -37,11 +38,23 @@ object TeamColorRegistry {
      * then, and empty for good if the asset is missing: every lookup falls through to curated or
      * neutral, so a missing file costs colour, never correctness.
      */
-    @Volatile private var extracted: Map<String, Pair<Color, Color>> = emptyMap()
+    @Volatile private var table = ExtractedTable(emptyMap())
+
+    /**
+     * The crest table with the answers worked out against it, so installing a new table drops them
+     * in the same write. A row asks for its teams' colours several times per composition, and an
+     * unknown side costs a scan of both tables; the names on screen are a few dozen.
+     */
+    private class ExtractedTable(val colors: Map<String, Pair<Color, Color>>) {
+        val answers = ConcurrentHashMap<String, Answer>()
+    }
+
+    /** What [resolve] found for a name; null [colors] is a side neither table knows. */
+    private class Answer(val colors: Pair<Color, Color>?)
 
     /** Install the crest-derived table. Keys are normalized here so the asset can carry raw names. */
     fun loadExtracted(source: Map<String, Pair<Color, Color>>) {
-        extracted = source.entries.associate { (name, pair) -> normalize(name) to pair }
+        table = ExtractedTable(source.entries.associate { (name, pair) -> normalize(name) to pair })
     }
 
     /**
@@ -92,6 +105,13 @@ object TeamColorRegistry {
     }
 
     private fun resolve(teamName: String): Pair<Color, Color>? {
+        val current = table
+        val known = current.answers[teamName]
+            ?: Answer(lookUp(teamName, current.colors)).also { current.answers[teamName] = it }
+        return known.colors
+    }
+
+    private fun lookUp(teamName: String, extracted: Map<String, Pair<Color, Color>>): Pair<Color, Color>? {
         val normalized = normalize(teamName)
         val key = TEAM_COLOR_ALIASES[normalized.uppercase()] ?: normalized
         CURATED_TEAM_COLORS[key]?.let { return it }
@@ -161,13 +181,18 @@ object TeamColorRegistry {
     private val NEUTRAL_PRIMARY = Color(0xFF8E959E)
     private val NEUTRAL_SECONDARY = Color(0xFF5C636B)
 
+    private val WOMEN = Regex("\\bwomen\\b")
+    private val W_SUFFIX = Regex("\\bw\\b")
+    private val PUNCTUATION = Regex("[^a-z0-9 ]")
+    private val SPACES = Regex("\\s+")
+
     internal fun normalize(value: String): String {
         return value
             .lowercase()
-            .replace(Regex("\\bwomen\\b"), "")
-            .replace(Regex("\\bw\\b"), "")
-            .replace(Regex("[^a-z0-9 ]"), " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(WOMEN, "")
+            .replace(W_SUFFIX, "")
+            .replace(PUNCTUATION, " ")
+            .replace(SPACES, " ")
             .trim()
     }
 }
