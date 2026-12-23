@@ -304,19 +304,26 @@ internal suspend fun loadTiered(
 ): PlayerProfile? {
     val local = tiers.local()
     val saved = local?.let(::cachedProfileOf)
-    val fresh = local != null && isFresh(local, nowMs)
-    if (!fresh && saved != null) onSaved?.invoke(saved.profile)
-    val cached = if (fresh) saved else sharedProfile(tiers, saved)
+    val cached = if (isFresh(local, nowMs)) {
+        saved
+    } else {
+        saved?.let { onSaved?.invoke(it.profile) }
+        sharedProfile(tiers, saved)
+    }
     if (cached != null) {
         onLoaded(cached.profile)
         if (cached.complete || !fillDetails) return null
     }
-    val fallback = cached ?: saved
-    val scraped = tiers.scrape()?.takeIf { it.stats.isNotEmpty() || fallback == null }
-    val late = scraped ?: fallback?.profile?.takeIf { cached == null && onSaved == null }
-    late?.let(onLoaded)
+    val scraped = scrapeOver(tiers, cached ?: saved)
+    // The old row is the last resort, unless the caller has it already.
+    val unshown = saved?.profile?.takeIf { cached == null && onSaved == null }
+    (scraped ?: unshown)?.let(onLoaded)
     return scraped
 }
+
+/** A scrape worth showing over [known]: one without figures only when there is nothing better. */
+private suspend fun scrapeOver(tiers: ProfileTiers, known: CachedProfile?): PlayerProfile? =
+    tiers.scrape()?.takeIf { it.stats.isNotEmpty() || known == null }
 
 /** The shared row's figures. It has nothing else, so an old full copy on the device supplies the rest. */
 private suspend fun sharedProfile(tiers: ProfileTiers, saved: CachedProfile?): CachedProfile? {
@@ -337,8 +344,8 @@ internal suspend fun keepShared(dao: PlayerCacheDao, shared: PlayerCacheEntity) 
     if (dao.getById(shared.playerId)?.profileJson == null) dao.upsert(shared)
 }
 
-private fun isFresh(entity: PlayerCacheEntity, nowMs: Long): Boolean =
-    nowMs - entity.lastUpdated < PlayerCacheWorker.FRESH_MS
+private fun isFresh(entity: PlayerCacheEntity?, nowMs: Long): Boolean =
+    entity != null && nowMs - entity.lastUpdated < PlayerCacheWorker.FRESH_MS
 
 /**
  * The profile in [entity]: all of it when `profileJson` is there and readable, else the stats columns.

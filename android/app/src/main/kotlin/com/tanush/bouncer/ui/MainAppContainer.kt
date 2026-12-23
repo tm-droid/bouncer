@@ -248,11 +248,12 @@ private fun MatchOverlay(
 /**
  * The list's current entry for an open match. The overlay used to hold the entry as it was when
  * tapped, so `MatchDetailViewModel.onMatchUpdated` ran once and the list could never correct a
- * detail row that had stopped being written, nor mark the match finished.
+ * detail row that had stopped being written, nor mark the match finished. Never a list saved hours
+ * ago, which would put an older score over a match opened from an alert or a link.
  */
 @Composable
 private fun currentListEntry(opened: CricketMatch, viewModel: LiveActivityViewModel = viewModel()): CricketMatch {
-    val all by viewModel.allMatches.collectAsStateWithLifecycle()
+    val all by viewModel.currentLists.collectAsStateWithLifecycle()
     return remember(all, opened) { all.firstOrNull { it.id == opened.id } ?: opened }
 }
 

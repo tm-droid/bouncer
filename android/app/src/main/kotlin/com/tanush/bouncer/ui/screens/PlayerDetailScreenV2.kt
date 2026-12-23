@@ -1,7 +1,6 @@
 package com.tanush.bouncer.ui.screens
 
-import com.tanush.bouncer.ui.components.v2.StaleDataBanner
-import com.tanush.bouncer.ui.components.v2.FailureKind
+import com.tanush.bouncer.ui.components.v2.NoticeBanner
 import com.tanush.bouncer.ui.components.v2.TextTabBarV2
 import com.tanush.bouncer.ui.screens.player.formatsWithStats
 import com.tanush.bouncer.data.history.HistoryClient
@@ -299,7 +298,7 @@ private fun PlayerProfileList(
         contentPadding = PaddingValues(bottom = spacing.xl),
     ) {
         onRetry?.let { retry ->
-            item(key = "not_refreshed") { StaleDataBanner(FailureKind.Unknown, savedAtMs = null, onRetry = retry) }
+            item(key = "not_refreshed") { NoticeBanner(stringResource(R.string.player_not_refreshed), onRetry = retry) }
         }
         item(key = "header") {
             Column(Modifier.padding(spacing.lg)) {

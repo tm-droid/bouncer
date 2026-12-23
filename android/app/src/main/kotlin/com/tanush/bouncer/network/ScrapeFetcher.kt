@@ -1,6 +1,7 @@
 package com.tanush.bouncer.network
 
 import okhttp3.Request
+import okhttp3.Response
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.io.IOException
@@ -71,20 +72,28 @@ object ScrapeFetcher {
 
         val call = HttpClientProvider.sharedClient.newCall(request)
         if (timeoutMs > 0) call.timeout().timeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
-        try {
-            call.execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw ScrapeHttpException(response.code, url)
-                }
-                return response.body?.string() ?: throw IOException("Empty body fetching $url")
-            }
+        return try {
+            call.execute().use { bodyOf(it, url) }
         } catch (e: InterruptedIOException) {
-            // OkHttp reports a call that ran out of time as the parent type, which none of the
-            // scrapers' timeout handlers name. Only that one: an interrupted thread is not a timeout.
-            if (e is SocketTimeoutException || e.message != "timeout") throw e
-            throw SocketTimeoutException("Timed out after $timeoutMs ms fetching $url").apply { initCause(e) }
+            throw namedTimeout(e, url, timeoutMs)
         }
     }
+
+    private fun bodyOf(response: Response, url: String): String {
+        if (!response.isSuccessful) throw ScrapeHttpException(response.code, url)
+        return response.body?.string() ?: throw IOException("Empty body fetching $url")
+    }
+
+    /**
+     * OkHttp reports a call that ran out of time as [InterruptedIOException], which none of the
+     * scrapers' timeout handlers name. Only that one is renamed: an interrupted thread is not a timeout.
+     */
+    private fun namedTimeout(e: InterruptedIOException, url: String, timeoutMs: Int): IOException =
+        if (e is SocketTimeoutException || e.message != "timeout") {
+            e
+        } else {
+            SocketTimeoutException("Timed out after $timeoutMs ms fetching $url").apply { initCause(e) }
+        }
 }
 
 /**

@@ -80,6 +80,7 @@ import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
 import com.tanush.bouncer.ui.components.v2.ScreenState
 import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import com.tanush.bouncer.ui.components.v2.ShimmerMatchCard
+import com.tanush.bouncer.ui.components.v2.SavedListLine
 import com.tanush.bouncer.ui.components.v2.StaleDataBanner
 import com.tanush.bouncer.ui.components.v2.screenStateOf
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
@@ -108,6 +109,7 @@ fun TeamDetailScreen(
     // Every cached status, not Home's filtered list: a team page left on the Live filter showed
     // no results at all.
     val allMatches by liveActivityViewModel.allMatches.collectAsStateWithLifecycle()
+    val savedLists by liveActivityViewModel.savedLists.collectAsStateWithLifecycle()
     val load by liveActivityViewModel.allStatuses.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { liveActivityViewModel.warmAllStatuses() }
     val teamMatches = remember(allMatches, teamName) {
@@ -151,6 +153,7 @@ fun TeamDetailScreen(
         ) {
             TeamDetailContent(
                 state = state,
+                updatingSinceMs = savedLists.values.minOrNull(),
                 teamMatches = teamMatches,
                 results = results,
                 teamName = teamName,
@@ -168,6 +171,8 @@ fun TeamDetailScreen(
 @Composable
 private fun TeamDetailContent(
     state: ScreenState,
+    /** When the oldest list drawn on was saved, while it is a copy from hours ago. */
+    updatingSinceMs: Long?,
     teamMatches: List<CricketMatch>,
     results: List<CricketMatch>,
     teamName: String,
@@ -185,6 +190,8 @@ private fun TeamDetailContent(
     ) {
         if (state is ScreenState.ContentWithBanner) {
             item(key = "stale") { StaleDataBanner(state.kind, state.savedAtMs, onRetry) }
+        } else if (state is ScreenState.Content && updatingSinceMs != null) {
+            item(key = "saved") { SavedListLine(updatingSinceMs) }
         }
         item(key = "team_header") {
             val form = results.mapNotNull { formResult(it, teamName) }.take(FORM_LENGTH)

@@ -415,6 +415,7 @@
     <string name="compare_no_record_cause">Pick another format above to compare them.</string>
     <string name="compare_no_stats_title">No career stats to compare</string>
     <string name="compare_no_stats_cause">Cricbuzz lists no career figures for these players yet.</string>
+    <string name="player_not_refreshed">Couldn\'t refresh this profile. Showing the saved copy.</string>
     <string name="player_couldn_t_load">Couldn\'t load %1$s</string>
     <string name="player_the_profile_isn_t_available_right">The profile isn\'t available right now. Check your connection and try again.</string>
     <string name="points_no_standings_available">No standings available</string>

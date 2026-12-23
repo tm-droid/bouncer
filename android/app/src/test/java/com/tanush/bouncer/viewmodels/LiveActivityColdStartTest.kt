@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -59,7 +60,7 @@ class LiveActivityColdStartTest {
     }
 
     @Test
-    fun `the saved list is on screen before any request has answered`() = runBlocking {
+    fun `the saved list is on screen before any request has answered`() = runBlocking<Unit> {
         val vm = LiveActivityViewModel(Repo { awaitCancellation() }, readPublishedLive = { null })
         try {
             val shown = withTimeout(TIMEOUT_MS) { vm.currentMatches.first { it.isNotEmpty() } }
@@ -112,6 +113,33 @@ class LiveActivityColdStartTest {
     fun `a list saved over a day ago is not shown`() = runBlocking {
         saveToDisk(savedAtMs = System.currentTimeMillis() - 25 * HOUR_MS)
         assertNull(MatchCacheService.getOfflineMatches(MatchCacheService.LIVE, MatchCacheService.LAUNCH_SEED_MAX_AGE_MS))
+    }
+
+    @Test
+    fun `a list still in memory is held to the same age rules as the one on disk`() = runBlocking<Unit> {
+        val now = System.currentTimeMillis()
+        val started = match("started").copy(startDateMs = now - HOUR_MS)
+        val ahead = match("ahead").copy(startDateMs = now + HOUR_MS)
+        val prefs = FakePreferences()
+        MatchCacheService.initDiskCache(mockk { every { getSharedPreferences(any(), any()) } returns prefs })
+        MatchCacheService.updateCache(listOf(started, ahead), MatchCacheService.UPCOMING)
+        suspend fun reopenedAfter(hours: Int): List<String>? {
+            prefs.edit().putLong("timestamp_${MatchCacheService.UPCOMING}", now - hours * HOUR_MS).apply()
+            return MatchCacheService
+                .getOfflineMatches(MatchCacheService.UPCOMING, MatchCacheService.LAUNCH_SEED_MAX_AGE_MS)?.map { it.id }
+        }
+        assertEquals(listOf("ahead"), reopenedAfter(hours = 5))
+        assertNull(reopenedAfter(hours = 25))
+    }
+
+    @Test
+    fun `another list answering does not hide that a saved one could not be refreshed`() {
+        val upcoming = setOf(MatchCacheService.UPCOMING)
+        assertTrue(savedListStillFailing(MatchCacheService.UPCOMING, saved = upcoming, failed = upcoming))
+        assertTrue(savedListStillFailing(STATUS_ALL, saved = upcoming, failed = upcoming))
+        assertFalse("not on screen", savedListStillFailing(MatchCacheService.LIVE, saved = upcoming, failed = upcoming))
+        assertFalse("fetched since", savedListStillFailing(MatchCacheService.UPCOMING, saved = emptySet(), failed = upcoming))
+        assertFalse("still loading", savedListStillFailing(MatchCacheService.UPCOMING, saved = upcoming, failed = emptySet()))
     }
 
     @Test

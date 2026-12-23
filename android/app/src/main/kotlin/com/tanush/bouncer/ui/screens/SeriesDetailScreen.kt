@@ -95,7 +95,7 @@ fun SeriesDetailScreen(
     val schedule by viewModel.schedule.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableIntStateOf(TAB_SCHEDULE) }
 
-    LaunchedEffect(seriesId) { viewModel.load(seriesId, liveActivityViewModel.allMatches) }
+    LaunchedEffect(seriesId) { viewModel.load(seriesId, liveActivityViewModel.currentLists) }
     LaunchedEffect(selectedTab) { if (selectedTab == TAB_STATS) viewModel.ensureStats() }
 
     val title = (schedule as? SeriesTabState.Loaded)?.data

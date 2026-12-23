@@ -12,6 +12,8 @@ import com.tanush.bouncer.ui.components.v2.failureKindOf
 import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,15 +63,9 @@ class PointsTableViewModel(
             try {
                 if (_entries.value.isEmpty()) showSaved(seriesId)
                 val table = fetchTable(seriesId)
-                // The page sometimes answers 200 with no table on it. Standings that were there a
-                // moment ago have not gone, so over a loaded table that is a failed refresh.
-                val lost = table.isEmpty() && _entries.value.isNotEmpty()
-                _failure.value = if (lost) FailureKind.Server else null
-                if (!lost) {
-                    _savedAtMs.value = null
-                    _entries.value = table
-                    store.writeTable(seriesId, table)
-                }
+                // Another series may have been opened meanwhile, and this table is not its.
+                currentCoroutineContext().ensureActive()
+                showFetched(seriesId, table)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -80,6 +76,17 @@ class PointsTableViewModel(
             // clear the loading state that one had just set.
             _isLoading.value = false
         }
+    }
+
+    private suspend fun showFetched(seriesId: String, table: List<PointsTableEntry>) {
+        // The page sometimes answers 200 with no table on it. Standings that were there a moment ago
+        // have not gone, so over a loaded table that is a failed refresh.
+        val lost = table.isEmpty() && _entries.value.isNotEmpty()
+        _failure.value = if (lost) FailureKind.Server else null
+        if (lost) return
+        _savedAtMs.value = null
+        _entries.value = table
+        store.writeTable(seriesId, table)
     }
 
     /** The table from the last visit, while Cricbuzz's page is fetched. */

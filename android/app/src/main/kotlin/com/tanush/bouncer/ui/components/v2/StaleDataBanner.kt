@@ -38,9 +38,6 @@ fun StaleDataBanner(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
     val context = LocalContext.current
     val offline = kind == FailureKind.Offline
     val title = stringResource(if (offline) R.string.state_offline_saved_title else R.string.state_server_title)
@@ -50,6 +47,15 @@ fun StaleDataBanner(
         offline -> stringResource(R.string.state_offline_cause)
         else -> stringResource(R.string.state_server_cause)
     }
+    NoticeBanner("$title · $cause", onRetry, modifier)
+}
+
+/** [StaleDataBanner]'s row with its own words, for a page that is not scores. */
+@Composable
+fun NoticeBanner(text: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = BouncerThemeV2.colors
+    val typography = BouncerThemeV2.typography
+    val spacing = BouncerThemeV2.spacing
     Column(modifier.fillMaxWidth().background(colors.surfaceVariant)) {
         Row(
             modifier = Modifier
@@ -60,7 +66,7 @@ fun StaleDataBanner(
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             Text(
-                text = "$title · $cause",
+                text = text,
                 modifier = Modifier.weight(1f),
                 style = typography.bodySmall,
                 color = colors.onBackground,

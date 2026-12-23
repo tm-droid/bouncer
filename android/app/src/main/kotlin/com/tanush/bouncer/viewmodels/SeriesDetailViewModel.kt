@@ -127,8 +127,9 @@ class SeriesDetailViewModel(
     private var driftReported = false
 
     /**
-     * @param liveMatches every match the app holds, kept current by its own poll. The schedule is
-     *   fetched once per open, so without it a match in progress kept the score it had then.
+     * @param liveMatches every match the app has fetched lately, kept current by its own poll. The
+     *   schedule is fetched once per open, so without it a match in progress kept the score it had
+     *   then. Not the lists saved hours ago, whose scores are older than the schedule's own.
      */
     fun load(seriesId: String, liveMatches: StateFlow<List<CricketMatch>>) {
         if (seriesId == this.seriesId) return
@@ -185,7 +186,9 @@ class SeriesDetailViewModel(
         scheduleJob?.cancel()
         _isRefreshing.value = _schedule.value is SeriesTabState.Loaded
         scheduleJob = viewModelScope.launch {
-            if (_schedule.value !is SeriesTabState.Loaded) showSavedSchedule(seriesId)
+            if (_schedule.value !is SeriesTabState.Loaded) {
+                store.savedSchedule(seriesId, liveMatches.value)?.let { _schedule.value = it }
+            }
             val hasSchedule = _schedule.value is SeriesTabState.Loaded
             when (val result = scraper.fetchSchedule(seriesId)) {
                 is AppResult.Success -> {
@@ -203,12 +206,6 @@ class SeriesDetailViewModel(
             }
             _isRefreshing.value = false
         }
-    }
-
-    /** The schedule from the last visit, with whatever is live now, while Cricbuzz's page is fetched. */
-    private suspend fun showSavedSchedule(seriesId: String) {
-        val saved = store.readSchedule(seriesId) ?: return
-        _schedule.value = SeriesTabState.Loaded(overlayLive(saved.data, liveMatches.value), saved.savedAtMs)
     }
 
     private fun loadStats(statType: String?) {
@@ -260,3 +257,10 @@ class SeriesDetailViewModel(
         }
     }
 }
+
+/** The schedule from the last visit, with whatever is live now, to show while Cricbuzz's page is fetched. */
+private suspend fun SeriesStore.savedSchedule(
+    seriesId: String,
+    live: List<CricketMatch>,
+): SeriesTabState.Loaded<List<SeriesMatchDay>>? =
+    readSchedule(seriesId)?.let { SeriesTabState.Loaded(overlayLive(it.data, live), it.savedAtMs) }

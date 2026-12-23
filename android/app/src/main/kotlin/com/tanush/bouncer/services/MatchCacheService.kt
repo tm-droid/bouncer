@@ -109,6 +109,9 @@ object MatchCacheService {
      * Get offline cached data when network is unavailable.
      * Returns stale data from disk if available, up to [maxAgeMs] old (1 hour unless the caller labels
      * it with its age). A list older than that hour leaves out fixtures that have started since.
+     *
+     * The copy in memory is as old as the last write, and outlives the screen when the process does: a
+     * caller asking past the hour has it judged by the same rules as the one on disk.
      */
     suspend fun getOfflineMatches(
         status: String,
@@ -126,7 +129,9 @@ object MatchCacheService {
             val memoryCached = cache.peek(status)
             if (memoryCached != null) {
                 Log.d(TAG, "Using stale memory cache for offline: $status")
-                return@withLock memoryCached
+                val savedAt = savedAtMs(listOf(status))
+                if (maxAgeMs <= DISK_CACHE_MAX_AGE_MS || savedAt == null) return@withLock memoryCached
+                return@withLock usableAt(memoryCached, status, Date().time - savedAt, maxAgeMs)
             }
         
             // Fall back to disk cache
@@ -258,9 +263,8 @@ object MatchCacheService {
             
             val json = prefs.getString("matches_$status", null) ?: return null
             val saved: List<CricketMatch> = AppJson.decodeFromString(json)
-            val aged = age > DISK_CACHE_MAX_AGE_MS
-            val matches = if (aged && status == UPCOMING) saved.filterNot { hasStarted(it, Date().time) } else saved
-            Log.d(TAG, "Loaded ${matches.size} matches from disk cache for $status")
+            val matches = usableAt(saved, status, age, maxAgeMs)
+            Log.d(TAG, "Loaded ${matches?.size} matches from disk cache for $status")
             return matches
         } catch (e: Exception) {
             Log.w(TAG, "Failed to load disk cache for $status", e)
@@ -269,6 +273,15 @@ object MatchCacheService {
         }
     }
 }
+
+/** What may be shown of a list saved [ageMs] ago: none past [maxAgeMs], and past an hour no fixture that has started. */
+private fun usableAt(matches: List<CricketMatch>, status: String, ageMs: Long, maxAgeMs: Long): List<CricketMatch>? =
+    when {
+        ageMs > maxAgeMs -> null
+        ageMs > MatchCacheService.DISK_CACHE_MAX_AGE_MS && status == MatchCacheService.UPCOMING ->
+            matches.filterNot { hasStarted(it, Date().time) }
+        else -> matches
+    }
 
 /** Whether a saved fixture's start has passed. One with no start time is kept: nothing says it has begun. */
 private fun hasStarted(match: CricketMatch, nowMs: Long): Boolean = match.startDateMs?.let { it <= nowMs } == true

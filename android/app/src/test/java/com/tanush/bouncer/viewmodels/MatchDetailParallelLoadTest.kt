@@ -1,5 +1,6 @@
 package com.tanush.bouncer.viewmodels
 
+import androidx.lifecycle.viewModelScope
 import com.tanush.bouncer.data.MatchRepository
 import com.tanush.bouncer.data.history.PastMatchSource
 import com.tanush.bouncer.data.remote.CommentaryEntry
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -115,12 +117,18 @@ class MatchDetailParallelLoadTest {
         val fixture = match("Upcoming", startsInMs = 3 * 24 * 3_600_000L)
         assertTrue("the fixture must read as upcoming", fixture.isUpcoming)
         val vm = MatchDetailViewModel(fixture, repository({ Scorecard(emptyList()) }), source, PastMatchSource.None)
-        runCurrent()
+        try {
+            runCurrent()
 
-        assertEquals(emptyList<String>(), source.asked)
-        val ui = vm.uiState.value
-        assertFalse(ui.commentaryLoading)
-        assertFalse(ui.scorecardLoading)
-        assertNull(ui.loadError)
+            assertEquals(emptyList<String>(), source.asked)
+            val ui = vm.uiState.value
+            assertFalse(ui.commentaryLoading)
+            assertFalse(ui.scorecardLoading)
+            assertNull(ui.loadError)
+        } finally {
+            // The heartbeat of a match that is not over never ends, and runTest drains virtual time
+            // before it returns: left running, the test spins until the heap is full.
+            vm.viewModelScope.cancel()
+        }
     }
 }

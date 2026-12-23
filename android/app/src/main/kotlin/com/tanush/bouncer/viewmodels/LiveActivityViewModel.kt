@@ -78,6 +78,10 @@ internal fun matchesForStatus(
 internal fun pollFailureNeedsBanner(statusIsFresh: Boolean, onScreen: Boolean, kind: FailureKind): Boolean =
     onScreen && (!statusIsFresh || kind == FailureKind.Offline)
 
+/** Whether a list on screen under [selected] is still the one saved hours ago because its own fetch failed. */
+internal fun savedListStillFailing(selected: String, saved: Set<String>, failed: Set<String>): Boolean =
+    statusesToFetch(selected).any { it in saved && it in failed }
+
 /**
  * How the three lists stand together, for a screen that reads [LiveActivityViewModel.allMatches]
  * rather than one status. [failure] is why at least one list is missing or stale, so an empty
@@ -571,7 +575,10 @@ class LiveActivityViewModel(
 
     private fun onPollSuccess(status: String) {
         consecutiveFailures[status] = 0
-        if (_loadingState.value is LoadingState.Error) {
+        // One state for every list: Live answering says nothing about a saved Upcoming list whose own
+        // fetch failed, and clearing it swapped the banner for "Updating…" with nothing under way.
+        val stillFailing = savedListStillFailing(_selectedStatus.value, _savedLists.value.keys, statusFailures.keys)
+        if (_loadingState.value is LoadingState.Error && !stillFailing) {
             _loadingState.value = LoadingState.Idle
         }
     }
@@ -746,8 +753,10 @@ class LiveActivityViewModel(
     }
 
     private suspend fun store(status: String, matches: List<CricketMatch>) {
-        MatchCacheService.updateCache(matches, status)
+        // Held before it is written: the write suspends, and a win-probability join for the previous
+        // list, finding that one still held, stored it over this one.
         cachedMatches[status] = matches
+        MatchCacheService.updateCache(matches, status)
         freshStatuses += status
         _savedLists.update { it - status }
         attemptedStatuses += status
