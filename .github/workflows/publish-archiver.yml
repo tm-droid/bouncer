@@ -62,7 +62,7 @@ jobs:
           echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> ~/.ssh/known_hosts
           out=/tmp/archiver
           mkdir -p "$out/.github/workflows"
-          cp -R appwrite/tools/archive/archive.mjs appwrite/tools/archive/package.json \
+          cp -R appwrite/tools/archive/archive.mjs appwrite/tools/archive/claim.mjs appwrite/tools/archive/package.json \
             appwrite/tools/archive/src "$out/"
           # Only the archiver's own tests. The backfill and records tests import scripts and the
           # history tool that are not published (they run from a Mac), so they fail there.

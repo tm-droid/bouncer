@@ -31,8 +31,8 @@ import {
   mergeRows,
   monthOf,
   parsedColumn,
+  readPlan,
   rowKey,
-  stalePublish,
   yearsOf,
 } from "./src/archive.js";
 
@@ -81,11 +81,14 @@ const now = Date.now();
 const db = appwrite({ endpoint: APPWRITE_ENDPOINT, project: APPWRITE_PROJECT_ID, key: APPWRITE_API_KEY });
 const state = readJson("state.json", { v: SCHEMA_VERSION, watermark: null, pending: {} });
 
-// 0. Nothing is read while earlier pushes are failing: the watermark lives in the site, so each
-// such run would re-read every row since the last good push.
-const stale = stalePublish(readJson("manifest.json", null), now, process.env.ARCHIVE_CATCH_UP === "1");
-if (stale) {
-  console.error(stale);
+// 0. A stale site is read only by a run that claimed its one recovery attempt a day (`claim.mjs`),
+// or by a deliberate catch-up. The workflow sets ARCHIVE_CATCH_UP for both.
+const manifest = readJson("manifest.json", null);
+if (process.env.ARCHIVE_CATCH_UP !== "1" && readPlan(manifest, readJson("recovery.json", null), now) !== "normal") {
+  console.error(
+    `last publish ${manifest.updated} is ${((now - Date.parse(manifest.updated)) / 3_600_000).toFixed(1)} h old, and this run ` +
+      `holds no recovery attempt: not reading. One is made a day; to read now, run the workflow with catch_up.`
+  );
   process.exit(1);
 }
 
@@ -244,6 +247,7 @@ writeJson("manifest.json", {
   files,
   bytes,
   watermark,
+  drained,
   cycle: { start: cycle.start, end: cycle.end, commentaryRows: state.cycle.rows },
 });
 fs.writeFileSync(fileFor(".nojekyll"), "");

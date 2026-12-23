@@ -2,6 +2,7 @@ import { Client, Storage } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { buildModel, publishProblems } from "./build.js";
 import { MODEL_VERSION } from "./training.js";
+import { downloadArchive } from "./download.js";
 
 // Every match Cricsheet publishes, each exactly once. The archive this replaced — t20s_json.zip —
 // held 5,602 matches and 109 teams, all of them national sides, so every franchise fixture the app
@@ -65,9 +66,7 @@ export default async ({ req, res, log, error }) => {
   log("Downloading the Cricsheet archive...");
   let zipBuffer;
   try {
-    const resp = await fetch(CRICSHEET_URL, { signal: AbortSignal.timeout(180_000) });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    zipBuffer = Buffer.from(await resp.arrayBuffer());
+    zipBuffer = await downloadArchive(CRICSHEET_URL, { log });
     log(`Downloaded ${mb(zipBuffer.length)} MB`);
   } catch (e) {
     error(`Failed to download cricsheet: ${e?.message}`);

@@ -81,22 +81,34 @@ export function mergeRows(existing, incoming) {
   return [...byId.values()].sort((a, b) => (a.sort_key ?? 0) - (b.sort_key ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-// A run refuses to read Appwrite when the site's last publish is older than this. The site holds
-// the read watermark, so a run whose push fails re-reads everything since the last good push.
-// Twelve hours allows about four runs of that before the job fails cheaply, still emailing the
-// owner. A deliberate catch-up (`ARCHIVE_CATCH_UP=1`, the workflow's `catch_up` input) skips the
-// check.
+// A run does not read Appwrite freely when the site's last publish is older than this. The site
+// holds the read watermark, so a run whose push fails re-reads everything since the last good push.
 export const STALE_PUBLISH_MS = 12 * 3_600_000;
+// A stale site gets one capped recovery read a day. Refusing outright (2026-11-21) could not tell a
+// failed push from an Appwrite outage, so the pause of late November locked the archive for a month.
+// The attempt is recorded by a pushed marker BEFORE anything is read (`claim.mjs`), so once a site is
+// stale a push that always fails reads nothing, and one that fails only on the data costs
+// RECOVERY_MAX_ROWS a day. The small cap stays until a run drains the backlog (`rowCap`): a first
+// good push would otherwise let the next runs re-read the whole backlog if a later row is refused.
+export const RECOVERY_INTERVAL_MS = 24 * 3_600_000;
+export const RECOVERY_MAX_ROWS = 10_000;
 
-/** Why a run must not read, or null when it may: `manifest` is the site's, null on a new site. */
-export function stalePublish(manifest, now, catchUp) {
-  if (catchUp || !manifest?.updated) return null;
-  const age = now - Date.parse(manifest.updated);
-  if (!(age > STALE_PUBLISH_MS)) return null;
-  return (
-    `last publish ${manifest.updated} is ${(age / 3_600_000).toFixed(1)} h old: earlier pushes failed, ` +
-    `and reading now would re-read every row since. Fix the publish, then run the workflow with catch_up.`
-  );
+/**
+ * What a run may do. `manifest` is the site's (null on a new site), `attempt` its `recovery.json`.
+ * `normal`: read. `recover`: claim the attempt, then read up to RECOVERY_MAX_ROWS. `wait`: do not read.
+ */
+export function readPlan(manifest, attempt, now) {
+  if (!manifest?.updated) return "normal";
+  if (now - Date.parse(manifest.updated) <= STALE_PUBLISH_MS) return "normal";
+  const last = Date.parse(attempt?.at ?? "");
+  // An attempt older than the last good publish belongs to an outage that is over.
+  if (last > Date.parse(manifest.updated) && now - last < RECOVERY_INTERVAL_MS) return "wait";
+  return "recover";
+}
+
+/** The row cap for a run, or null for the default: small while recovering or with a backlog left. */
+export function rowCap(mode, manifest) {
+  return mode === "recover" || manifest?.drained === false ? RECOVERY_MAX_ROWS : null;
 }
 
 export const isTerminal = (status) => classifyStatus(status) === "TERMINAL";

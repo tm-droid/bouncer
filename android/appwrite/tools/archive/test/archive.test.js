@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -14,8 +16,8 @@ import {
   mergeIndex,
   mergeRows,
   monthOf,
+  readPlan,
   rowKey,
-  stalePublish,
   yearsOf,
 } from "../src/archive.js";
 import { appwrite } from "../src/appwrite.js";
@@ -159,12 +161,39 @@ test("a full-id row already in a file and its re-read short-id copy merge into o
   assert.equal(merged[0].commentary, "new");
 });
 
-test("a run does not read while the last publish is stale, unless it is a catch-up or a new site", () => {
-  const now = Date.parse("2026-11-21T12:00:00Z");
-  const fresh = { updated: "2026-11-21T03:00:00Z" };
-  const stale = { updated: "2026-11-04T06:20:00Z" };
-  assert.equal(stalePublish(fresh, now, false), null);
-  assert.match(stalePublish(stale, now, false), /catch_up/);
-  assert.equal(stalePublish(stale, now, true), null);
-  assert.equal(stalePublish(null, now, false), null);
+test("a stale site gets one recovery attempt a day, so an outage never locks the archive", () => {
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const site = (updated) => ({ updated });
+  const outage = site("2026-11-21T11:30:53Z");
+  assert.equal(readPlan(null, null, now), "normal");
+  assert.equal(readPlan(site("2026-12-23T03:00:00Z"), null, now), "normal");
+  // A month-long outage, never attempted: it recovers with no one's help.
+  assert.equal(readPlan(outage, null, now), "recover");
+  // The push keeps failing on the data: no second read inside a day, then another.
+  assert.equal(readPlan(outage, { at: "2026-12-23T03:00:00Z" }, now), "wait");
+  assert.equal(readPlan(outage, { at: "2026-12-22T11:59:00Z" }, now), "recover");
+  // The marker of an earlier, finished outage does not delay the next one.
+  assert.equal(readPlan(site("2026-12-22T20:00:00Z"), { at: "2026-12-22T19:00:00Z" }, now), "recover");
+});
+
+test("claim.mjs marks the attempt once, and keeps the cap small until the backlog is drained", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "claim-"));
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "claim.mjs");
+  const claim = () => execFileSync(process.execPath, [script, dir], { encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: "" } });
+  const manifest = (value) => fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(value));
+  const marker = path.join(dir, "recovery.json");
+  const now = new Date().toISOString();
+
+  manifest({ updated: now, drained: true });
+  assert.equal(claim(), "mode=normal\nmax_rows=\n");
+  assert.equal(fs.existsSync(marker), false);
+
+  manifest({ updated: "2026-11-21T11:30:53Z" });
+  assert.equal(claim(), "mode=recover\nmax_rows=10000\n");
+  assert.equal(fs.existsSync(marker), true);
+  assert.match(claim(), /^mode=wait\n/);
+
+  manifest({ updated: now, drained: false });
+  assert.equal(claim(), "mode=normal\nmax_rows=10000\n");
+  fs.rmSync(dir, { recursive: true, force: true });
 });
