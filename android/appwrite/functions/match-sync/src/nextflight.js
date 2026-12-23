@@ -36,13 +36,6 @@ function normalizeNextFlightPayload(raw) {
   return normalized.startsWith("{") || normalized.startsWith("[") ? normalized : null;
 }
 
-function unwrapNextFlightPayload(scriptContent) {
-  const el = parseLenient(scriptContent);
-  if (!Array.isArray(el)) return null;
-  if (el.length <= 1 || typeof el[1] !== "string") return null;
-  return normalizeNextFlightPayload(el[1]);
-}
-
 function findMatchingParenEnd(html, openParenIdx) {
   let parenCount = 0;
   let inString = false;
@@ -71,8 +64,60 @@ function findMatchingParenEnd(html, openParenIdx) {
   return -1;
 }
 
+/** The string a `push([1, "..."])` call carries, or null for any other push. */
+function pushedString(scriptContent) {
+  const el = parseLenient(scriptContent);
+  return Array.isArray(el) && typeof el[1] === "string" ? el[1] : null;
+}
+
+/**
+ * The `id:value` rows of a stretch of flight stream.
+ *
+ * A row ends at a newline, except a text row (`id:T<byte length in hex>,<text>`), which ends after
+ * that many UTF-8 bytes and has no newline, so the next row starts right behind it.
+ */
+function flightRows(stream) {
+  const rows = [];
+  const textRow = /[0-9a-f]+:T([0-9a-f]+),/y;
+  let pos = 0;
+  while (pos < stream.length) {
+    textRow.lastIndex = pos;
+    const text = textRow.exec(stream);
+    if (text) {
+      pos = textRow.lastIndex;
+      for (let bytes = Number.parseInt(text[1], 16); bytes > 0 && pos < stream.length; ) {
+        const code = stream.codePointAt(pos);
+        bytes -= code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+        pos += code < 0x10000 ? 1 : 2;
+      }
+      continue;
+    }
+    const newline = stream.indexOf("\n", pos);
+    const end = newline === -1 ? stream.length : newline;
+    rows.push(stream.slice(pos, end));
+    pos = end + 1;
+  }
+  return rows;
+}
+
+/**
+ * Every JSON row on the page, in order.
+ *
+ * Cricbuzz used to send one row per push. Since late November 2026 it sends the whole stream in one
+ * push, and Next.js may also cut a row across two. So a push that is not one row by itself is joined
+ * with its neighbours and split on the stream's own row boundaries.
+ */
 function forEachNextFlightPayload(html, cb) {
   const startMarker = "self.__next_f.push(";
+  let pending = "";
+  const flush = () => {
+    for (const row of flightRows(pending)) {
+      const payload = normalizeNextFlightPayload(row);
+      const parsed = payload && parseLenient(payload);
+      if (parsed) cb(parsed);
+    }
+    pending = "";
+  };
   let startIndex = 0;
   while (true) {
     const idx = html.indexOf(startMarker, startIndex);
@@ -83,14 +128,19 @@ function forEachNextFlightPayload(html, cb) {
       startIndex = idx + 1;
       continue;
     }
-    const scriptContent = html.substring(openParenIdx + 1, endIdx);
-    const unwrapped = unwrapNextFlightPayload(scriptContent);
-    if (unwrapped) {
-      const parsed = parseLenient(unwrapped);
-      if (parsed) cb(parsed);
-    }
     startIndex = endIdx + 1;
+    const pushed = pushedString(html.substring(openParenIdx + 1, endIdx));
+    if (pushed === null) continue;
+    const payload = normalizeNextFlightPayload(pushed);
+    const parsed = payload && parseLenient(payload);
+    if (parsed) {
+      flush();
+      cb(parsed);
+    } else {
+      pending += pushed;
+    }
   }
+  flush();
 }
 
 export { forEachNextFlightPayload };
