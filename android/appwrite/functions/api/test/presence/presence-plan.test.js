@@ -4,15 +4,18 @@ import assert from "node:assert/strict";
 import {
   FRESH_SKIP_MS,
   PRESENCE_TTL_MS,
-  SYNC_GAP_LIVE_MS,
+  GAP_CURVE,
+  MONTHLY_RUNS,
   SYNC_GAP_WAITING_MS,
-  SYNC_STAMP,
+  SYNC_KEY,
+  liveGapMs,
   createMatchIdSource,
   idsFromListFile,
   planPresence,
 } from "../../src/presence/presencePlan.js";
 
 const NOW = 1_800_000_000_000;
+const started = (runs = 1, at = NOW) => ({ at, month: new Date(NOW).toISOString().slice(0, 7), runs });
 const list = (...ids) => ({ data: { matches: ids.map((id) => ({ id })) }, fetchedAt: NOW });
 
 test("only ids on the live or upcoming list are stamped", () => {
@@ -20,7 +23,7 @@ test("only ids on the live or upcoming list are stamped", () => {
   assert.deepEqual(plan.accepted, ["1"]);
   assert.deepEqual(plan.rejected, ["999"]);
   assert.equal(plan.write, true);
-  assert.deepEqual(plan.next, { 1: NOW, [SYNC_STAMP]: NOW });
+  assert.deepEqual(plan.next, { 1: NOW, [SYNC_KEY]: started() });
 });
 
 test("a ping naming nothing listed writes nothing", () => {
@@ -33,15 +36,15 @@ test("a ping naming nothing listed writes nothing", () => {
 
 test("a fresh stamp skips the write; an older one does not", () => {
   const allowed = new Set(["1"]);
-  assert.equal(planPresence({ requested: ["1"], allowed, map: { 1: NOW - 1_000, [SYNC_STAMP]: NOW - 1_000 }, now: NOW }).write, false);
+  assert.equal(planPresence({ requested: ["1"], allowed, map: { 1: NOW - 1_000, [SYNC_KEY]: started(1, NOW - 1_000) }, now: NOW }).write, false);
   assert.equal(planPresence({ requested: ["1"], allowed, map: { 1: NOW - FRESH_SKIP_MS }, now: NOW }).write, true);
 });
 
 test("expired and malformed entries are pruned, others' fresh viewers kept", () => {
   const map = { old: NOW - PRESENCE_TTL_MS - 1, other: NOW - 30_000, bad: "x" };
   const plan = planPresence({ requested: ["1"], allowed: new Set(["1"]), map, now: NOW });
-  assert.deepEqual(plan.next, { other: NOW - 30_000, 1: NOW, [SYNC_STAMP]: NOW });
-  assert.deepEqual(planPresence({ requested: ["1"], allowed: new Set(["1"]), map: [], now: NOW }).next, { 1: NOW, [SYNC_STAMP]: NOW });
+  assert.deepEqual(plan.next, { other: NOW - 30_000, 1: NOW, [SYNC_KEY]: started() });
+  assert.deepEqual(planPresence({ requested: ["1"], allowed: new Set(["1"]), map: [], now: NOW }).next, { 1: NOW, [SYNC_KEY]: started() });
 });
 
 test("list files are read as match-sync writes them, ids sanitised like a ping's", () => {
@@ -78,34 +81,66 @@ test("no readable list is null: nothing can be validated", async () => {
   assert.equal(await source(NOW), null);
 });
 
-test("viewers of a live match start a run at most once per gap, however many they are", () => {
+test("many viewers of a live match cost what one does", () => {
   const allowed = new Set(["1", "2"]);
-  const live = allowed;
   let map = {};
-  let starts = 0;
-  // Ten viewers of two matches, each pinging every 40 s at a different moment, for ten minutes.
-  for (let t = 0; t < 600_000; t += 4_000) {
-    const plan = planPresence({ requested: [t % 8_000 ? "1" : "2"], allowed, live, map, now: NOW + t });
-    if (plan.startSync) {
-      starts++;
-      assert.equal(plan.write, true);
-    }
+  // Ten viewers of two matches, one ping every 2 s between them, for ten minutes.
+  for (let t = 0; t < 600_000; t += 2_000) {
+    const plan = planPresence({ requested: [t % 4_000 ? "1" : "2"], allowed, live: allowed, map, now: NOW + t });
+    if (plan.startSync) assert.equal(plan.write, true);
     map = plan.next;
   }
-  assert.ok(starts >= 14 && starts <= 600_000 / SYNC_GAP_LIVE_MS + 1, `${starts} starts`);
+  assert.equal(map[SYNC_KEY].runs, 600_000 / GAP_CURVE[0][1]);
 });
 
-test("one viewer pinging every 40 s starts a run each time", () => {
+test("one viewer pinging when told to starts a run every time", () => {
   const args = { requested: ["1"], allowed: new Set(["1"]), live: new Set(["1"]) };
-  const first = planPresence({ ...args, map: {}, now: NOW });
-  assert.equal(first.startSync, true);
-  assert.equal(planPresence({ ...args, map: first.next, now: NOW + 40_000 }).startSync, true);
+  let now = NOW;
+  let map = {};
+  for (let i = 0; i < 5; i++) {
+    const plan = planPresence({ ...args, map, now });
+    assert.equal(plan.startSync, true);
+    map = plan.next;
+    now += plan.nextPingMs;
+  }
+});
+
+test("the pace follows the month: fast while behind it, slower ahead of it, never stopped", () => {
+  const mid = Date.UTC(2026, 11, 16, 12);
+  const fast = GAP_CURVE[0][1];
+  const slowest = GAP_CURVE.at(-1)[1];
+  assert.equal(liveGapMs(0, mid), fast);
+  assert.equal(liveGapMs(MONTHLY_RUNS * 0.3, mid), fast);
+  const gaps = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map((share) => liveGapMs(MONTHLY_RUNS * share, mid));
+  assert.deepEqual(gaps, [...gaps].sort((a, b) => a - b));
+  assert.ok(gaps[2] <= 60_000, `on pace is ${gaps[2]} ms`);
+  assert.equal(liveGapMs(MONTHLY_RUNS * 5, mid), slowest);
+  // A new month starts fast again, from zero.
+  assert.equal(liveGapMs(0, Date.UTC(2027, 0, 1)), fast);
+});
+
+test("watching around the clock all month stays inside the plan", () => {
+  let runs = 0;
+  let now = Date.UTC(2026, 11, 1);
+  const end = Date.UTC(2027, 0, 1);
+  while (now < end) {
+    runs++;
+    now += liveGapMs(runs, now);
+  }
+  assert.ok(runs <= MONTHLY_RUNS * 1.2, `${runs} runs`);
+  assert.ok(runs >= MONTHLY_RUNS * 0.8, `${runs} runs`);
+});
+
+test("the month's count restarts with the month and survives a malformed value", () => {
+  const args = { requested: ["1"], allowed: new Set(["1"]), live: new Set(["1"]), now: NOW };
+  const old = planPresence({ ...args, map: { [SYNC_KEY]: { at: 1, month: "2020-01", runs: 9e9 } } });
+  assert.deepEqual(old.next[SYNC_KEY], started());
+  assert.deepEqual(planPresence({ ...args, map: { [SYNC_KEY]: NOW } }).next[SYNC_KEY], started());
 });
 
 test("a match that has not started starts runs slowly, an unlisted one never", () => {
-  const args = { requested: ["1"], allowed: new Set(["1"]), live: new Set() };
-  const map = { [SYNC_STAMP]: NOW - 60_000 };
-  assert.equal(planPresence({ ...args, map, now: NOW }).startSync, false);
-  assert.equal(planPresence({ ...args, map: { [SYNC_STAMP]: NOW - SYNC_GAP_WAITING_MS }, now: NOW }).startSync, true);
-  assert.equal(planPresence({ ...args, requested: ["made-up"], map: {}, now: NOW }).startSync, false);
+  const args = { requested: ["1"], allowed: new Set(["1"]), live: new Set(), now: NOW };
+  assert.equal(planPresence({ ...args, map: { [SYNC_KEY]: started(1, NOW - 60_000) } }).startSync, false);
+  assert.equal(planPresence({ ...args, map: { [SYNC_KEY]: started(1, NOW - SYNC_GAP_WAITING_MS) } }).startSync, true);
+  assert.equal(planPresence({ ...args, requested: ["made-up"], map: {} }).startSync, false);
 });

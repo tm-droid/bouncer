@@ -8,6 +8,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -71,5 +72,22 @@ class MatchPresenceDedupeTest {
         now += MatchPresenceReporter.RECENT_PING_MS
         MatchPresenceReporter.ping("1")
         coVerify(exactly = 3) { AppwriteClient.executeFunctionDetailed(any(), any()) }
+    }
+
+    @Test
+    fun `the server sets the pace, within bounds`() = runTest {
+        suspend fun paceAfter(next: Long): Long {
+            coEvery { AppwriteClient.executeFunctionDetailed(any(), any()) } returns
+                FunctionOutcome.Success("""{"ok":true,"nextPingMs":$next}""")
+            now += 60_000
+            MatchPresenceReporter.ping("1")
+            return MatchPresenceReporter.heartbeatMs
+        }
+        assertEquals(20_000L, paceAfter(20_000))
+        assertEquals(15_000L, paceAfter(1))
+        assertEquals(90_000L, paceAfter(3_600_000))
+        // A server that does not say leaves the pace alone, and no pace outruns the dedupe window.
+        assertEquals(90_000L, paceAfter(0))
+        assertTrue(MatchPresenceReporter.RECENT_PING_MS < 15_000L)
     }
 }

@@ -24,18 +24,26 @@ import org.json.JSONObject
 object MatchPresenceReporter {
     private const val FUNCTION_ID = "bouncer-api/presence"
 
+    /** How often a watcher re-pings until the server has said, and the bounds of what it may say. */
+    private const val DEFAULT_HEARTBEAT_MS = 40_000L
+    private const val MIN_HEARTBEAT_MS = 15_000L
+    private const val MAX_HEARTBEAT_MS = 90_000L
+
     /**
-     * How often a watcher re-pings. Each ping also starts the server's sync (`SYNC_GAP_LIVE_MS`, 35 s, in
-     * `functions/api/src/presence/presencePlan.js`), so this is how often a watched match updates.
+     * How long a watcher waits before its next ping. A ping also starts the server's sync, so this is
+     * how often a watched match updates. The server sets it (`nextPingMs`) from how much of the
+     * month's compute is left: `liveGapMs` in `functions/api/src/presence/presencePlan.js`.
      */
-    const val HEARTBEAT_MS = 40_000L
+    @Volatile
+    var heartbeatMs: Long = DEFAULT_HEARTBEAT_MS
+        private set
 
     /**
      * A match pinged this recently is not pinged again. An open match screen and the Live Update
      * service both heartbeat, so a match that was open and followed cost two executions per heartbeat
-     * for one viewer.
+     * for one viewer. Shorter than the shortest heartbeat, or a watcher would skip its own next ping.
      */
-    internal const val RECENT_PING_MS = 30_000L
+    internal const val RECENT_PING_MS = MIN_HEARTBEAT_MS - 3_000L
 
     /** How the server keys a match id: `sanitizeMatchId` in `functions/api/src/presence/presencePlan.js`. */
     private val SERVER_ID_DISALLOWED = Regex("[^a-zA-Z0-9._-]")
@@ -46,7 +54,10 @@ object MatchPresenceReporter {
     /** Replaced in tests. */
     internal var clock: () -> Long = System::currentTimeMillis
 
-    internal fun forgetPings() = lastAcceptedAt.clear()
+    internal fun forgetPings() {
+        lastAcceptedAt.clear()
+        heartbeatMs = DEFAULT_HEARTBEAT_MS
+    }
 
     internal fun pingedRecently(matchId: String, nowMs: Long): Boolean =
         lastAcceptedAt[matchId]?.let { nowMs - it in 0 until RECENT_PING_MS } == true
@@ -86,7 +97,7 @@ object MatchPresenceReporter {
     }
 
     /**
-     * Which of [sent] the server says it stamped, from a 2xx body.
+     * Which of [sent] the server says it stamped, from a 2xx body, whose pace [heartbeatMs] takes on.
      *
      * A 2xx alone is not acceptance. The server answers `{ok: false}` with a 200 for a match that is
      * on neither its live nor its upcoming list, and an older server answered a failed write the
@@ -96,6 +107,9 @@ object MatchPresenceReporter {
      */
     internal fun acceptedIds(body: String, sent: Collection<String>): Set<String> {
         val json = runCatching { JSONObject(body) }.getOrNull() ?: return emptySet()
+        json.optLong("nextPingMs").takeIf { it > 0 }?.let {
+            heartbeatMs = it.coerceIn(MIN_HEARTBEAT_MS, MAX_HEARTBEAT_MS)
+        }
         if (!json.optBoolean("ok", false)) return emptySet()
         val list = json.optJSONArray("accepted") ?: return sent.toSet()
         val stamped = (0 until list.length()).map { list.optString(it) }.filter { it.isNotEmpty() }.toSet()

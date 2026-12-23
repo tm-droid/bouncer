@@ -343,7 +343,7 @@ class MatchDetailViewModel(
         // The aggregate file is rewritten every run for every live match and is a Storage read: at
         // most 60s stale, and no billed DB reads (the quota a 402 takes out app-wide).
         //
-        // Riding this loop rather than owning a timer keeps the cadence at 90s, and the store's own
+        // Riding this loop rather than owning a timer keeps one cadence, and the store's own
         // 60s TTL no-ops the surplus calls. A payload that carries a probability still wins, since
         // applyDetail overwrites it — and the two cannot disagree, both come from the same run. A
         // null leaves state alone, so an absent number never blanks a bar applyDetail already
@@ -357,7 +357,7 @@ class MatchDetailViewModel(
                 // A fixture more than PRESENCE_LEAD_MS away is not synced by match-sync yet, so a
                 // ping and a win-probability download would buy nothing.
                 if (!shouldPingPresence(match, System.currentTimeMillis())) {
-                    delay(MatchPresenceReporter.HEARTBEAT_MS)
+                    delay(MatchPresenceReporter.heartbeatMs)
                     continue
                 }
                 MatchPresenceReporter.ping(match.id)
@@ -371,7 +371,7 @@ class MatchDetailViewModel(
                         )
                     }
                 }
-                delay(MatchPresenceReporter.HEARTBEAT_MS)
+                delay(MatchPresenceReporter.heartbeatMs)
             }
         }
         // The team sheet: one Cricbuzz page, no Appwrite. Asked again while only the squads are

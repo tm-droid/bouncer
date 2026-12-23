@@ -94,7 +94,7 @@ export function shouldPersistState({ persisted, next, persistedAt: at, now }) {
 // shipped build falls back to the Vercel API any more, so the older 150s bound no longer binds.
 // Each unchanged rewrite is a delete plus a multipart create, which is most of this bucket's POST
 // bandwidth.
-const REFRESH_FLOOR_LIVE_MS = Number(process.env.REFRESH_FLOOR_LIVE_MS) || 120_000;
+const REFRESH_FLOOR_LIVE_MS = Number(process.env.REFRESH_FLOOR_LIVE_MS) || 60_000;
 const REFRESH_FLOOR_STATIC_MS = Number(process.env.REFRESH_FLOOR_STATIC_MS) || 600_000;
 const REFRESH_FLOOR_MS = {
   live: REFRESH_FLOOR_LIVE_MS,
