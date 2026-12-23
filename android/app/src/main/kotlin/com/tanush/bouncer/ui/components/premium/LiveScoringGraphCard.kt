@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -381,7 +382,7 @@ fun LiveScoringGraphCard(
                     ScoringStatItem(
                         label = stringResource(R.string.live_required_rr),
                         value = String.format(Locale.US, "%.2f", rrr),
-                        subtext = stringResource(R.string.graph_required_from, required, oversRemaining),
+                        subtext = pluralStringResource(R.plurals.graph_required_from, oversRemaining, required, oversRemaining),
                     )
                 }
             }

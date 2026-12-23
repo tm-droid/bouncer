@@ -43,6 +43,7 @@ import com.tanush.bouncer.services.MatchCacheService
 import com.tanush.bouncer.ui.components.v2.NotificationsOffNotice
 import com.tanush.bouncer.ui.components.v2.SettingsItemV2
 import com.tanush.bouncer.ui.components.v2.SettingsTrailing
+import com.tanush.bouncer.ui.components.v2.openAppNotificationSettings
 import com.tanush.bouncer.ui.components.v2.rememberNotificationAccess
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.PreferencesHelper
@@ -100,12 +101,6 @@ internal fun NotificationSettingsGroup() {
         onClick = { context.openAppNotificationSettings() },
     )
     QuietHoursItems()
-}
-
-/** The system's notification screen for this app, where channel sound and vibration are set. */
-private fun Context.openAppNotificationSettings() {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-    if (intent.resolveActivity(packageManager) != null) runCatching { startActivity(intent) }
 }
 
 /** How the app behaves on this device, and what it keeps. */
@@ -227,7 +222,7 @@ private fun liveUpdateSubtitleRes(): Int {
  * The fallback is not only for older releases. `ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS` is
  * declared in the API 36 SDK but the screen behind it does not exist on every API 36 build — the
  * stock Android 16 emulator resolves nothing for it, where an unguarded `startActivity` is an
- * `ActivityNotFoundException`. Resolve before launching, and treat "no such screen" as ordinary.
+ * `ActivityNotFoundException`. Catch it and try the next screen; "no such screen" is ordinary.
  */
 private fun Context.openPromotedNotificationSettings() {
     // Each action addresses the app differently — the two notification screens by EXTRA_APP_PACKAGE,
@@ -240,7 +235,6 @@ private fun Context.openPromotedNotificationSettings() {
         add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
     for (intent in candidates) {
-        if (intent.resolveActivity(packageManager) == null) continue
         if (runCatching { startActivity(intent) }.isSuccess) return
     }
 }

@@ -141,7 +141,6 @@ internal fun Context.openAppNotificationSettings() {
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
     )
     for (intent in candidates) {
-        if (intent.resolveActivity(packageManager) == null) continue
         if (runCatching { startActivity(intent) }.isSuccess) return
     }
 }

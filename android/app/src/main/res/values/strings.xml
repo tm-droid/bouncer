@@ -683,7 +683,10 @@
     <!-- Graphs tab cards. -->
     <string name="graph_projected_score">Projected: %1$d</string>
     <string name="graph_of_overs">of %1$d</string>
-    <string name="graph_required_from">%1$d from %2$d overs</string>
+    <plurals name="graph_required_from">
+        <item quantity="one">%1$d from %2$d over</item>
+        <item quantity="other">%1$d from %2$d overs</item>
+    </plurals>
     <string name="run_rate_comparison_title">Run rate comparison</string>
     <string name="run_rate_required_legend">Required (%1$s)</string>
     <string name="run_rate_axis_overs">Overs</string>

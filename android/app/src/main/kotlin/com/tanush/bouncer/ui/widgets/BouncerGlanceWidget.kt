@@ -140,8 +140,6 @@ class BouncerGlanceWidget : GlanceAppWidget() {
         // The match chosen for this widget when it has one; the automatic match otherwise.
         val view = WidgetSelectionStore.selectedSnapshot(context, appWidgetId)?.let { glanceViewOf(it) }
             ?: glanceViewOf(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE))
-        val team1Name = view.team1Name
-        val team2Name = view.team2Name
         val matchId = view.matchId
 
         val size = LocalSize.current
@@ -158,25 +156,32 @@ class BouncerGlanceWidget : GlanceAppWidget() {
                     if (matchId != null) createMatchDeepLinkAction(context, matchId) else actionStartActivity<BouncerActivity>(),
                 )
         ) {
-            if (team1Name != null && team2Name != null) {
-                LiveMatchLayout(
-                    team1Name        = team1Name,
-                    team1Score       = view.team1Score ?: "-",
-                    team2Name        = team2Name,
-                    team2Score       = view.team2Score ?: "-",
-                    matchStatus      = view.matchStatus ?: "Unknown",
-                    isLive           = view.isLive,
-                    winProbability   = view.winProbability,
-                    recentBallsRaw   = view.recentBalls,
-                    battingPairRaw   = view.battingPair,
-                    currentBowlerRaw = view.currentBowler,
-                    showRichData     = isMediumOrLarger,
-                    showBattingData  = isLargeWidget
-                )
-            } else {
-                NoMatchLayout()
-            }
+            MatchOrEmpty(view, showRichData = isMediumOrLarger, showBattingData = isLargeWidget)
         }
+    }
+
+    @Composable
+    private fun MatchOrEmpty(view: GlanceMatchView, showRichData: Boolean, showBattingData: Boolean) {
+        val team1Name = view.team1Name
+        val team2Name = view.team2Name
+        if (team1Name == null || team2Name == null) {
+            NoMatchLayout()
+            return
+        }
+        LiveMatchLayout(
+            team1Name        = team1Name,
+            team1Score       = view.team1Score ?: "-",
+            team2Name        = team2Name,
+            team2Score       = view.team2Score ?: "-",
+            matchStatus      = view.matchStatus ?: "Unknown",
+            isLive           = view.isLive,
+            winProbability   = view.winProbability,
+            recentBallsRaw   = view.recentBalls,
+            battingPairRaw   = view.battingPair,
+            currentBowlerRaw = view.currentBowler,
+            showRichData     = showRichData,
+            showBattingData  = showBattingData
+        )
     }
 
     @Composable

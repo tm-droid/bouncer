@@ -104,8 +104,6 @@ fun HeadToHeadCard(
                 team1Wins = stats.team1Wins,
                 team2Wins = stats.team2Wins,
                 totalMatches = stats.totalMatches,
-                team1Color = team1Color,
-                team2Color = team2Color,
             )
             
             Spacer(modifier = Modifier.height(24.dp))
@@ -217,8 +215,6 @@ private fun TeamWinsComparison(
     team1Wins: Int,
     team2Wins: Int,
     totalMatches: Int,
-    team1Color: Color,
-    team2Color: Color,
 ) {
     val colors = BouncerThemeV2.colors
     Row(
@@ -230,7 +226,6 @@ private fun TeamWinsComparison(
         TeamWinColumn(
             team = team1,
             wins = team1Wins,
-            color = team1Color,
             alignment = Alignment.Start
         )
         
@@ -253,7 +248,6 @@ private fun TeamWinsComparison(
         TeamWinColumn(
             team = team2,
             wins = team2Wins,
-            color = team2Color,
             alignment = Alignment.End
         )
     }
@@ -263,7 +257,6 @@ private fun TeamWinsComparison(
 private fun TeamWinColumn(
     team: CricketMatch.Team?,
     wins: Int,
-    color: Color,
     alignment: Alignment.Horizontal
 ) {
     val colors = BouncerThemeV2.colors

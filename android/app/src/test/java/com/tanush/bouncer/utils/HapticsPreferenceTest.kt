@@ -24,18 +24,18 @@ class HapticsPreferenceTest {
         HapticFeedback(view).longPress()
         HapticFeedback(view).event(HapticEvent.Wicket)
 
-        verify(exactly = 0) { view.performHapticFeedback(any()) }
+        verify(exactly = 0) { view.performHapticFeedback(any<Int>()) }
     }
 
     @Test
     fun `vibrations resume when haptics are switched back on`() {
         val view = mockk<View>()
-        every { view.performHapticFeedback(any()) } returns true
+        every { view.performHapticFeedback(any<Int>()) } returns true
         HapticsPreference.update(false)
         HapticsPreference.update(true)
 
         HapticFeedback(view).click()
 
-        verify(exactly = 1) { view.performHapticFeedback(any()) }
+        verify(exactly = 1) { view.performHapticFeedback(any<Int>()) }
     }
 }
