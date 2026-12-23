@@ -266,6 +266,7 @@ function phase2() {
       ...old,
       v: SCHEMA_VERSION,
       updated: new Date().toISOString(),
+      drained: false, // this publish read no rows, so it must not end a stale archive's small read cap
       matches: Object.values(all).reduce((n, r) => n + r.length, 0),
       files,
       bytes,

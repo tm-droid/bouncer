@@ -197,3 +197,10 @@ test("claim.mjs marks the attempt once, and keeps the cap small until the backlo
   assert.equal(claim(), "mode=normal\nmax_rows=10000\n");
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("archive.mjs records whether it drained the backlog", () => {
+  // Without it `rowCap` sees no backlog and the next run after a recovery reads 60,000 rows.
+  const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "archive.mjs"), "utf8");
+  const manifest = source.slice(source.indexOf('writeJson("manifest.json"'));
+  assert.match(manifest.slice(0, manifest.indexOf("});")), /^\s*drained,$/m);
+});

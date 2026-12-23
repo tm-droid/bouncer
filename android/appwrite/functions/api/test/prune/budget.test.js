@@ -58,6 +58,7 @@ test("no prune on a stale count, without a watermark, or outside the window", ()
   assert.equal(planRun({ manifest: manifest(now, { watermark: undefined }), state: null, now }).action, "skip");
   assert.equal(planRun({ manifest: manifest(now), state: null, now: at("2026-11-01T00:00:00Z") }).action, "skip");
   assert.equal(planRun({ manifest: null, state: null, now }).action, "skip");
+  assert.equal(planRun({ manifest: manifest(now, { drained: false }), state: null, now }).action, "skip");
 });
 
 test("final ids come oldest month first, oldest match first within a month", () => {

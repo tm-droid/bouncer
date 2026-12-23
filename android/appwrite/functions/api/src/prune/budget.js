@@ -49,6 +49,7 @@ export function planRun({ manifest, state, now }) {
   if (!inWindow(cycle, now)) return { action: "skip", reason: "outside the end-of-cycle window" };
   const age = now - Date.parse(manifest.updated ?? "");
   if (!(age <= MANIFEST_MAX_AGE_MS)) return { action: "skip", reason: "the archive's count is stale" };
+  if (manifest.drained === false) return { action: "skip", reason: "the archive is still catching up, so its count is low" };
   if (!manifest.watermark) return { action: "skip", reason: "no archive watermark" };
   const current =
     state?.cycleStart === cycle.start
