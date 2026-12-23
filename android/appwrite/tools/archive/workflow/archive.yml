@@ -5,8 +5,8 @@
 # Edit it there, in `appwrite/tools/archive/`, never here: the next publish replaces this repo's
 # `main`.
 #
-# It runs here, not in the app repo, because a public repo's Actions minutes are free and the app
-# repo's are not (its CI alone used ~1,600 of them in the first half of October 2026).
+# It runs here, not in the app repo, because it moved in October 2026, while that repo was private and
+# its Actions minutes were billed. Both repos are public now, so both run free.
 #
 # The site is the `gh-pages` branch, appended to, never rebuilt: its source is pruned from Appwrite.
 #

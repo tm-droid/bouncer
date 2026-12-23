@@ -19,13 +19,16 @@
 # Coverage (optional; the upload is skipped while unset):
 #   CODECOV_TOKEN             — repository upload token from app.codecov.io (Student Pack account)
 #
-# Minutes. This repo is private, so every minute is billed, and in the first half of October 2026
-# it spent ~2,170 of them: six jobs per push, each paying its own checkout, JDK, cache restore and
-# Gradle configuration, and each rounded up to a whole minute — plus a release build on every push,
-# including the 4 in 10 that changed only the functions and so had nothing to upload. Now there is
-# one job, it does only what the push's changes call for, and pushes that change nothing it checks
-# start no run at all (paths-ignore). The checks still gate the upload: they run first in the same
-# Gradle invocation, and any failure ends the job before the publish steps.
+# Shape. The repository is public, so runner minutes are free and the workflow is laid out for speed:
+#
+#   plan ─┬─ functions ─┐
+#         ├─ checks ────┤
+#         ├─ lint ──────┼─ publish (Play upload, only when every job that had to run passed)
+#         └─ release ───┴─ dependency-graph (after release)
+#
+# Lint and R8 are the two slow parts. In one job they competed for the same four cores; each has a
+# runner of its own now. A push still runs only what its changes call for, and one that changes
+# nothing checked here starts no run at all (paths-ignore).
 
 name: CI
 
@@ -68,27 +71,22 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 
 jobs:
-  ci:
-    name: Check, build and publish
+  # What the push changed, so every other job can be skipped as a whole.
+  plan:
+    name: Plan
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    # Read-only, the repository default: this job runs npm installs and the whole Gradle build.
-    # Only the dependency-graph job below can write.
+    timeout-minutes: 5
     permissions:
       contents: read
       # Read-only, for one lookup: whether this exact commit already has a tested bundle (below).
       actions: read
     outputs:
+      android: ${{ steps.changes.outputs.android }}
+      functions: ${{ steps.changes.outputs.functions }}
+      gradle: ${{ steps.changes.outputs.gradle }}
       bundle: ${{ steps.changes.outputs.bundle }}
-    # Job-level so a step's `if` can see it; a step `if` cannot read `secrets`.
-    env:
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-    # The Android app and its functions live under android/ in the monorepo; `uses:` inputs below
-    # are repository-relative and carry the prefix themselves.
-    defaults:
-      run:
-        working-directory: android
-
+      ship: ${{ steps.changes.outputs.ship }}
+      reuse: ${{ steps.changes.outputs.reuse }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -106,8 +104,8 @@ jobs:
       # everything changed, as the publish job did before.
       #
       # A run that checks the app but does not bundle (every pull request, and a push to main that
-      # changes only tools/ or this file) still runs R8 over the release variant: see the Gradle
-      # step.
+      # changes only tools/ or this file) still runs R8 over the release variant: see the release
+      # job.
       - name: What changed?
         id: changes
         env:
@@ -140,7 +138,7 @@ jobs:
           # A release whose exact commit already passed this workflow, with its signed bundle kept,
           # ships that bundle instead of building it again. That is the usual case: a branch is
           # checked by a dispatch, then main is fast-forwarded to it — the same tree, so the same
-          # tests, lint, detekt and bundle, and ~18 billed minutes spent twice. The bundle's
+          # tests, lint, detekt and bundle, built twice. The bundle's
           # Sentry mapping was uploaded when it was built. Its versionCode is that run's, which is
           # lower than this run's; if Play already holds a higher one the upload fails loudly, and
           # a dispatch with `publish` builds a fresh bundle.
@@ -165,11 +163,26 @@ jobs:
           printf 'android=%s\nfunctions=%s\ngradle=%s\nbundle=%s\nship=%s\nreuse=%s\n' \
             "${android}" "${functions}" "${gradle}" "${bundle}" "${ship}" "${reuse}" | tee -a "$GITHUB_OUTPUT"
 
+  functions:
+    name: Function tests
+    needs: plan
+    if: needs.plan.outputs.functions == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # The Android app and its functions live under android/ in the monorepo; `uses:` inputs below
+    # are repository-relative and carry the prefix themselves.
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+
       # The provider ladder, the fact-checker, the rewrite backlog and the win-probability maths
-      # exist only in JavaScript. First, because they take seconds and Gradle takes minutes.
+      # exist only in JavaScript.
       # npm's download cache is kept between runs, keyed on every lockfile below.
       - uses: actions/setup-node@v7
-        if: steps.changes.outputs.functions == 'yes'
         with:
           node-version: '22'
           cache: npm
@@ -179,7 +192,6 @@ jobs:
             android/appwrite/tools/archive/package-lock.json
 
       - name: Run every function's tests
-        if: steps.changes.outputs.functions == 'yes'
         run: |
           set -euo pipefail
           # appwrite/tools/history is the history-site builder (workflow/build.yml, run in the public repo), not a function,
@@ -226,9 +238,28 @@ jobs:
           done
           exit "$failed"
 
+  # The unit tests with coverage, and detekt.
+  checks:
+    name: Unit tests and detekt
+    needs: plan
+    if: needs.plan.outputs.gradle == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    # Job-level so a step's `if` can see it; a step `if` cannot read `secrets`.
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - &checkout
+        uses: actions/checkout@v7
+
       # detekt 1.23 cannot run on JDK 25; 21 is what this workflow uses throughout.
-      - uses: actions/setup-java@v6
-        if: steps.changes.outputs.gradle == 'yes'
+      - &java
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: temurin
@@ -237,23 +268,23 @@ jobs:
       # only reads it on pull requests. The build cache is what makes a functions-only push cheap:
       # its compile and the tests whose inputs did not change come back FROM-CACHE. setup-java's
       # `cache: gradle` could not do that: it saves only when its key is new, so the build cache
-      # inside froze at the first save. This is the default (enhanced) provider, free for private
-      # repositories in preview; `cache-provider: basic` is the always-free fallback, and is
-      # setup-java's behaviour again.
-      #
-      # The dependency graph is recorded from the release build, which resolves
-      # releaseRuntimeClasspath — the graph Dependabot alerts read — and saved as an artifact for
-      # the dependency-graph job to submit. It replaces the repository's "Automatic dependency
-      # submission", a second Gradle run on every push (~280 minutes in the first half of October
-      # 2026). GitHub keeps the last snapshot between submissions.
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        if: steps.changes.outputs.gradle == 'yes'
-        with:
-          dependency-graph: ${{ steps.changes.outputs.bundle == 'yes' && github.ref == 'refs/heads/main' && 'generate-and-upload' || 'disabled' }}
+      # inside froze at the first save. This is the default (enhanced) provider; `cache-provider:
+      # basic` is setup-java's behaviour again. Each job keeps its own entry.
+      - &gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - name: Decode keystore
-        if: steps.changes.outputs.bundle == 'yes'
-        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > app/bouncer-release.keystore
+      # Limits for the runner (4 cores, 16 GB). android/gradle.properties holds the ones for an 8 GB
+      # Mac; the user-level file outranks it, and exists only on the runner.
+      - &limits
+        name: Use the whole runner
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+
+          org.gradle.workers.max=4
+          org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
+          kotlin.daemon.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          EOF
 
       # The Appwrite ids and the Sentry DSN come from the checked-in template, not from secrets:
       # they are public configuration, and the release job used to read them from secrets that
@@ -261,38 +292,139 @@ jobs:
       # 2026-09-22 had a blank endpoint — no Appwrite call at all — and no DSN to report it, while
       # CI stayed green. `verifyReleaseConfig` now fails bundleRelease on a blank.
       #
-      # The same lines on every run, bundling or not, so the debug compile's inputs match between
-      # runs and its build-cache entry is reused. Signing values are placeholders unless bundling.
+      # The same lines on every run, so the compile inputs match between runs and the build cache is
+      # reused. Signing values are placeholders here; only the release job has the real ones.
       #
       # Not a plain `cp`: the template's sdk.dir is a macOS path, and its SENTRY_USER_AUTH_TOKEN
       # placeholder would outrank the SENTRY_AUTH_TOKEN the build step supplies.
-      - name: Create local.properties
-        if: steps.changes.outputs.gradle == 'yes'
+      - &properties
+        name: Create local.properties
+        run: |
+          grep -E '^(APPWRITE_[A-Z_]+|SENTRY_DSN)=' local.properties.template > local.properties
+          printf 'KEYSTORE_PASSWORD=placeholder\nKEY_ALIAS=placeholder\nKEY_PASSWORD=placeholder\n' >> local.properties
+
+      # The coverage task depends on testDebugUnitTest, so it still fails on a failing test.
+      # `--continue` reports every failing check at once. BOUNCER_VERSION_CODE is not set here or in
+      # lint: a new code every run would change BuildConfig and recompile everything.
+      - name: Gradle
         env:
-          BUNDLE: ${{ steps.changes.outputs.bundle }}
+          ANDROID_CHECKS: ${{ needs.plan.outputs.android }}
+        run: |
+          set -euo pipefail
+          tasks=(createDebugUnitTestCoverageReport)
+          if [ "${ANDROID_CHECKS}" = yes ]; then tasks+=(detekt); fi
+          ./gradlew "${tasks[@]}" --continue --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results
+          path: android/app/build/reports/tests/
+          retention-days: 7
+
+      # Coverage is reported, not gated: an upload failure never blocks the Play build. The step is
+      # skipped until CODECOV_TOKEN exists, and on Dependabot runs, which see no secrets.
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        if: env.CODECOV_TOKEN != ''
+        with:
+          token: ${{ env.CODECOV_TOKEN }}
+          files: android/app/build/reports/coverage/test/debug/report.xml
+          disable_search: true
+          flags: unit
+
+  # Full lint on the release variant. It checks everything lintVital does (the release-blocking
+  # subset: a NewApi call, a wrong exported flag, an invalid backup rule) and everything lintDebug
+  # did, so the release job skips lintVital and publish waits for this one.
+  lint:
+    name: Lint
+    needs: plan
+    if: needs.plan.outputs.android == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - *checkout
+      - *java
+      - *gradle
+      - *limits
+      - *properties
+
+      # sentryUpload=false: nothing built here ships, so no mapping or source bundle is uploaded.
+      - name: Gradle
+        run: ./gradlew lintRelease -Pbouncer.sentryUpload=false --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lint-report
+          path: android/app/build/reports/lint-results-*.html
+          retention-days: 7
+
+  # The signed bundle on a run that bundles; otherwise R8 alone.
+  #
+  # R8 has broken the shipped app twice while every other check here was green (proguard-rules.pro
+  # records both), and only a bundling run used to minify anything, so a pull request could not see
+  # an R8 failure before it reached main and Play. A run that does not bundle runs
+  # minifyReleaseWithR8: the whole release compile plus R8 and resource shrinking, but no packaging,
+  # so it needs no keystore. bouncer.sentryUpload=false keeps that throwaway build from uploading a
+  # mapping or source bundle (forks and Dependabot have no token). It catches what R8 rejects at
+  # build time (missing classes, broken keep rules), not a crash only a device would show.
+  release:
+    name: Release bundle
+    needs: plan
+    if: needs.plan.outputs.android == 'yes' || needs.plan.outputs.bundle == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - *checkout
+      - *java
+
+      # The dependency graph is recorded from the release build, which resolves
+      # releaseRuntimeClasspath — the graph Dependabot alerts read — and saved as an artifact for
+      # the dependency-graph job to submit. It replaces the repository's "Automatic dependency
+      # submission", a second Gradle run on every push. GitHub keeps the last snapshot between
+      # submissions.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          dependency-graph: ${{ needs.plan.outputs.bundle == 'yes' && github.ref == 'refs/heads/main' && 'generate-and-upload' || 'disabled' }}
+
+      - *limits
+      - *properties
+
+      - name: Signing key
+        if: needs.plan.outputs.bundle == 'yes'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          grep -E '^(APPWRITE_[A-Z_]+|SENTRY_DSN)=' local.properties.template > local.properties
-          if [ "${BUNDLE}" = yes ]; then
-            printf 'KEYSTORE_PASSWORD=%s\nKEY_ALIAS=%s\nKEY_PASSWORD=%s\n' \
-              "${KEYSTORE_PASSWORD}" "${KEY_ALIAS}" "${KEY_PASSWORD}" >> local.properties
-          else
-            printf 'KEYSTORE_PASSWORD=placeholder\nKEY_ALIAS=placeholder\nKEY_PASSWORD=placeholder\n' >> local.properties
-          fi
+          set -euo pipefail
+          base64 --decode <<< "${KEYSTORE_BASE64}" > app/bouncer-release.keystore
+          sed -i -E '/^(KEYSTORE_PASSWORD|KEY_ALIAS|KEY_PASSWORD)=/d' local.properties
+          printf 'KEYSTORE_PASSWORD=%s\nKEY_ALIAS=%s\nKEY_PASSWORD=%s\n' \
+            "${KEYSTORE_PASSWORD}" "${KEY_ALIAS}" "${KEY_PASSWORD}" >> local.properties
 
       # GitHub's expression language has no arithmetic operators, so the offset cannot live in
       # a ${{ }} — it has to be computed by a shell.
       - name: Derive versionCode
-        if: steps.changes.outputs.bundle == 'yes'
+        if: needs.plan.outputs.bundle == 'yes'
         run: echo "BOUNCER_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       # A named version, checked against its hash. This step runs with the release keystore and
       # its passwords already on disk, and it used to pipe whatever sentry.io/get-cli/ served that
       # minute into bash.
       - name: Install sentry-cli
-        if: steps.changes.outputs.bundle == 'yes'
+        if: needs.plan.outputs.bundle == 'yes'
         env:
           SENTRY_CLI_VERSION: 3.5.0
           SENTRY_CLI_SHA256: 522d469086996996322052b8f46bb679f010c53d884521023e79aa7680627104
@@ -302,86 +434,69 @@ jobs:
           sudo install -m 0755 /tmp/sentry-cli /usr/local/bin/sentry-cli
           printf 'defaults.project=android\ndefaults.org=tanush-4w\ncli.executable=/usr/local/bin/sentry-cli\n' > sentry.properties
 
-      # One invocation, so the debug compile the tests and lint share is done once. The coverage
-      # task depends on testDebugUnitTest, so it still fails on a failing test. `--continue` reports
-      # every failing check at once, as the parallel jobs did; any failure fails this step, and
-      # nothing after it uploads.
-      #
-      # lintVital* is not excluded from bundleRelease. It is the release-blocking subset — the check
-      # that catches a NewApi call, a wrong exported flag or an invalid backup rule before an
-      # upload.
       - name: Gradle
-        if: steps.changes.outputs.gradle == 'yes'
         env:
-          ANDROID_CHECKS: ${{ steps.changes.outputs.android }}
-          BUNDLE: ${{ steps.changes.outputs.bundle }}
+          BUNDLE: ${{ needs.plan.outputs.bundle }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.parallel=true"
         run: |
           set -euo pipefail
-          tasks=(createDebugUnitTestCoverageReport)
-          skip=()
-          # One lint analysis, not two. A bundling run used to analyse the debug variant (lintDebug)
-          # and then the release variant again for bundleRelease's lintVitalRelease, ~4 minutes
-          # each. Full lint on the release variant checks everything lintVital does and everything
-          # lintDebug did, so it replaces both; a run that does not bundle still lints debug and
-          # never compiles release.
-          #
-          # R8 has broken the shipped app twice while every check here was green (proguard-rules.pro
-          # records both), and only a bundling run minified anything, so a pull request could not
-          # see an R8 failure before it reached main and Play. A run that does not bundle now runs
-          # minifyReleaseWithR8 too: the whole release compile plus R8 and resource shrinking, but
-          # no packaging, so it needs no keystore. bouncer.sentryUpload=false keeps that throwaway
-          # build from uploading a mapping or source bundle (forks and Dependabot have no token).
-          # It costs a release compile on top of the debug one; the release outputs land in the
-          # build cache, so the bundling run on main reuses them. It catches what R8 rejects at
-          # build time (missing classes, broken keep rules), not a crash only a device would show.
-          props=()
-          if [ "${ANDROID_CHECKS}" = yes ] && [ "${BUNDLE}" = yes ]; then
-            tasks+=(lintRelease detekt)
-            skip=(-x lintVitalRelease)
-          elif [ "${ANDROID_CHECKS}" = yes ]; then
-            tasks+=(lintDebug detekt minifyReleaseWithR8)
-            props=(-Pbouncer.sentryUpload=false)
+          if [ "${BUNDLE}" = yes ]; then
+            args=(bundleRelease -x lintVitalRelease)
+          else
+            args=(minifyReleaseWithR8 -Pbouncer.sentryUpload=false)
           fi
-          if [ "${BUNDLE}" = yes ]; then tasks+=(bundleRelease); fi
-          echo "Tasks: ${tasks[*]} ${skip[*]:-} ${props[*]:-}"
-          ./gradlew "${tasks[@]}" "${skip[@]}" "${props[@]}" --continue --no-daemon --stacktrace
+          ./gradlew "${args[@]}" --no-daemon --stacktrace
 
+      # Kept for the reuse lookup in the plan job.
       - uses: actions/upload-artifact@v7
-        if: failure() && steps.changes.outputs.gradle == 'yes'
-        with:
-          name: test-results
-          path: android/app/build/reports/tests/
-
-      - uses: actions/upload-artifact@v7
-        if: always() && steps.changes.outputs.android == 'yes'
-        with:
-          name: lint-report
-          path: android/app/build/reports/lint-results-*.html
-
-      # Coverage is reported, not gated: an upload failure never blocks the Play build. The step is
-      # skipped until CODECOV_TOKEN exists, and on Dependabot runs, which see no secrets.
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: env.CODECOV_TOKEN != '' && steps.changes.outputs.gradle == 'yes'
-        with:
-          token: ${{ env.CODECOV_TOKEN }}
-          files: android/app/build/reports/coverage/test/debug/report.xml
-          disable_search: true
-          flags: unit
-
-      - uses: actions/upload-artifact@v7
-        if: steps.changes.outputs.bundle == 'yes'
+        if: needs.plan.outputs.bundle == 'yes'
         with:
           name: release-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+  # The Play upload. `needs` alone is not the gate: a job skipped because nothing it checks changed
+  # must not stop a release, and a bare `if` would then let a failed one through. So the condition
+  # says it in full: nothing failed or was cancelled, and either the bundle comes from a run of
+  # this commit that already passed, or tests, lint and the bundle all succeeded in this one.
+  publish:
+    name: Upload to Play
+    needs: [plan, functions, checks, lint, release]
+    if: >-
+      !cancelled()
+      && needs.plan.result == 'success'
+      && needs.plan.outputs.ship == 'yes'
+      && !contains(needs.*.result, 'failure')
+      && !contains(needs.*.result, 'cancelled')
+      && (needs.plan.outputs.reuse != ''
+          || (needs.checks.result == 'success' && needs.lint.result == 'success' && needs.release.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # To fetch the bundle another run built.
+      actions: read
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      # Full history: the forced-update check reads every commit of the push.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        if: needs.plan.outputs.reuse == ''
+        with:
+          name: release-aab
+          path: android/app/build/outputs/bundle/release
 
       # The tested bundle, to the path the Gradle build would have left it at.
       - name: Fetch the tested bundle
-        if: steps.changes.outputs.reuse != ''
+        if: needs.plan.outputs.reuse != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ steps.changes.outputs.reuse }}
+          RUN_ID: ${{ needs.plan.outputs.reuse }}
         run: |
           set -euo pipefail
           gh run download "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" --name release-aab --dir app/build/outputs/bundle/release
@@ -400,7 +515,6 @@ jobs:
       # silent: priority 5 takes over every tester's screen until they update.
       - name: Is this a forced update?
         id: priority
-        if: steps.changes.outputs.ship == 'yes'
         env:
           BEFORE: ${{ github.event.before }}
           ACTOR: ${{ github.actor }}
@@ -436,10 +550,9 @@ jobs:
       # 1000 + the building run's number (Derive versionCode, above).
       - name: Which versionCode ships?
         id: version
-        if: steps.changes.outputs.ship == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
-          REUSE: ${{ steps.changes.outputs.reuse }}
+          REUSE: ${{ needs.plan.outputs.reuse }}
         run: |
           set -euo pipefail
           number="${GITHUB_RUN_NUMBER}"
@@ -451,7 +564,6 @@ jobs:
       # Internal testing: the whole bundle at 100%. It has no review and few testers, and it is
       # where a build is tried first. Internal testing has no staged rollouts anyway.
       - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        if: steps.changes.outputs.ship == 'yes'
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.tanush.bouncer
@@ -475,7 +587,6 @@ jobs:
       # code the internal upload just stored to `alpha`, through the Publishing API's edits
       # (insert, tracks.update, commit), signed in with the same service account.
       - name: Staged rollout to closed testing
-        if: steps.changes.outputs.ship == 'yes'
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
@@ -528,12 +639,12 @@ jobs:
           echo "Closed testing: versionCode ${VERSION_CODE} at ${FRACTION} of testers, priority ${PRIORITY}."
           echo "### Closed testing: versionCode ${VERSION_CODE} to ${FRACTION} of testers" >> "$GITHUB_STEP_SUMMARY"
 
-  # Submits the graph the ci job saved. Separate so that only this job, which runs no repository
+  # Submits the graph the release job saved. Separate so that only this job, which runs no repository
   # code, holds a token that can write. A few seconds, on bundling runs only.
   dependency-graph:
     name: Submit dependency graph
-    needs: ci
-    if: needs.ci.outputs.bundle == 'yes' && github.ref == 'refs/heads/main'
+    needs: [plan, release]
+    if: needs.plan.outputs.bundle == 'yes' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

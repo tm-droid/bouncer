@@ -2,8 +2,8 @@
 # `tm-droid/bouncer-archive`, whose own workflow runs it every three hours and appends to that
 # repo's `gh-pages` site (`.claude/rules/archive-data.md`).
 #
-# The archiver runs there because a public repo's Actions minutes are free; this repo's are spent
-# by CI. `main` there is replaced by one orphan commit of this directory each time, so this
+# The archiver runs there because it moved while this repo was private and its Actions minutes were
+# billed. This repo is public now too, so its minutes are also free. `main` there is replaced by one orphan commit of this directory each time, so this
 # directory is its only source. The site branch is never touched from here.
 #
 # Required GitHub Secret:
@@ -68,8 +68,8 @@ jobs:
           # history tool that are not published (they run from a Mac), so they fail there.
           mkdir -p "$out/test"
           cp appwrite/tools/archive/test/archive.test.js "$out/test/"
-          # archive.yml, and appwrite-alive.yml, the Appwrite pause alarm, which runs there because
-          # that repo's minutes are free.
+          # archive.yml, and appwrite-alive.yml, the Appwrite pause alarm, which moved
+          # there with it.
           cp appwrite/tools/archive/workflow/*.yml "$out/.github/workflows/"
           cd "$out"
           git init -q -b main

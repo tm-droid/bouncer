@@ -5,8 +5,8 @@
 # builder. Edit it there, in `appwrite/tools/history/`, never here: the next publish replaces this
 # repo's `main`.
 #
-# It runs here, not in the app repo, because a public repo's Actions minutes are free and the app
-# repo's are not.
+# It runs here, not in the app repo, because it moved in October 2026, while that repo was private and
+# its Actions minutes were billed. Both repos are public now, so both run free.
 #
 # The site is the `gh-pages` branch, replaced by a single orphan commit each week so the repo never
 # accumulates history: a rebuild rewrites most files, and keeping each would grow the repo by the
@@ -49,7 +49,18 @@ jobs:
         run: npm test
 
       - name: Download Cricsheet
-        run: curl -fsSL --retry 3 -o /tmp/all_json.zip https://cricsheet.org/downloads/all_json.zip
+        # --retry alone does not retry a connection dropped part-way (curl exit 56, which failed the
+        # 14 December 2026 build after a 50-minute run); --retry-all-errors does, and --speed-limit
+        # gives up on a stalled transfer (under 10 kB/s for a minute) so that it is retried too. The
+        # server could still send something else with a 200, so the archive is tested before use.
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 \
+            --speed-limit 10000 --speed-time 60 \
+            -o /tmp/all_json.zip https://cricsheet.org/downloads/all_json.zip
+          unzip -tqq /tmp/all_json.zip \
+            || { echo "::error::Cricsheet's all_json.zip is not a complete zip"; ls -l /tmp/all_json.zip; exit 1; }
+          echo "all_json.zip: $(wc -c < /tmp/all_json.zip) bytes, $(unzip -Z1 /tmp/all_json.zip | wc -l) files"
 
       # Fails over 900 MB: GitHub Pages refuses a site over 1 GB.
       # Weather is fetched for matches the published site (the self-cache) lacks, at most

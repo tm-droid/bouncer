@@ -1,7 +1,7 @@
 version: 2
 
-# Monthly, not weekly: this repo is private, so every Dependabot run is billed Actions minutes, and a
-# Gradle update run alone takes 12-17 of them. Security updates are not on this schedule; they still
+# Monthly, not weekly, to keep the number of update PRs one maintainer has to review small. The repo is
+# public, so the runs themselves cost nothing. Security updates are not on this schedule; they still
 # open as soon as an advisory lands.
 
 updates:

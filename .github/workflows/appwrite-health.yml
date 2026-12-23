@@ -18,7 +18,7 @@
 # The archive repo's own `appwrite-alive.yml` (tools/archive/workflow) probes one file every six
 # hours too, but only for a 200: it cannot see a function that stopped while Storage still serves.
 #
-# Minutes: this repo is private, so each run is billed (one runner-minute, four times a day).
+# Minutes: this repo is public, so runs are free. Four a day is enough for an early warning.
 
 name: Appwrite health
 
