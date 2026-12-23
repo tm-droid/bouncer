@@ -267,8 +267,8 @@ internal fun upcomingStillAhead(json: String, nowMs: Long): List<CricketMatch>? 
  *
  * The Live value is deliberately equal to `LiveActivityViewModel.LIVE_POLL_INTERVAL_MS`, which
  * means `get("Live")` essentially never hits for the poll loop itself: by the time it asks again,
- * the entry has just expired. That is the intended behaviour and not a dead tier — a minute-old
- * score is not worth serving on a one-minute poll. Readers outside the loop (the Live Update card's
+ * the entry has just expired. That is the intended behaviour and not a dead tier — a score one
+ * poll old is not worth serving. Readers outside the loop (the Live Update card's
  * sources, the widget) get the list the loop last stored while it is current. What this tier is
  * mostly for is the offline/stale path, which reads through `peek()` and ignores TTL entirely.
  *
@@ -277,7 +277,7 @@ internal fun upcomingStillAhead(json: String, nowMs: Long): List<CricketMatch>? 
 private fun getCacheExpirationInterval(status: String): Long {
     try {
         return when (status) {
-            MatchCacheService.LIVE -> 60_000L // matches the Live poll interval; see the KDoc above
+            MatchCacheService.LIVE -> 30_000L // matches the Live poll interval; see the KDoc above
             // Upcoming and Recent matches cache expires after 60 seconds
             MatchCacheService.UPCOMING, MatchCacheService.RECENT -> 60_000L
             else -> 30_000L // Default fallback

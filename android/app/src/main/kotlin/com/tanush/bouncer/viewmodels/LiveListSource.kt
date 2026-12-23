@@ -13,19 +13,18 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * How old the server's Live list may be before Home stops trusting it. `match-sync` rewrites the
- * file at least every two minutes (`REFRESH_FLOOR_LIVE_MS`) and every minute the scores move, so
- * past five minutes the function has stopped, not merely skipped an unchanged run. Generous on
- * purpose: the age is the device clock against the server's, and a phone a minute or two off must
- * not fall back to scraping every minute.
+ * How old the server's Live list may be before Home stops trusting it. While anyone watches a match,
+ * `match-sync` rewrites the file at least about once a minute (`REFRESH_FLOOR_LIVE_MS`); with nobody
+ * watching it runs hourly, and the phone's own scrape is what keeps Home current. The age is the
+ * device clock against the server's, so a phone running a minute or two fast scrapes when it need not.
  */
-internal const val PUBLISHED_LIST_MAX_AGE_MS = 300_000L
+internal const val PUBLISHED_LIST_MAX_AGE_MS = 120_000L
 
 /**
  * The on-device scrape is a fallback, rate-limited to one attempt this often per ViewModel,
  * failed attempts included. It used to be the Live list's only source, on a six-second poll.
  */
-internal const val FALLBACK_SCRAPE_MIN_INTERVAL_MS = 60_000L
+internal const val FALLBACK_SCRAPE_MIN_INTERVAL_MS = 30_000L
 
 /**
  * Bound on OkHttp's cache for the published file. Home polls once a minute and the server writes at
@@ -41,12 +40,12 @@ internal enum class LiveListSource {
     SCRAPE,
 
     /**
-     * The server's list although it is stale: a scrape was tried under a minute ago. Served only
+     * The server's list although it is stale: a scrape was tried moments ago. Served only
      * when nothing is on screen, since storing it would stamp a frozen list as just fetched.
      */
     STALE_PUBLISHED,
 
-    /** Nothing new to serve: no server list, and a scrape was tried under a minute ago. */
+    /** Nothing new to serve: no server list, and a scrape was tried moments ago. */
     KEEP_CURRENT,
 }
 

@@ -274,6 +274,6 @@ private suspend fun presenceHeartbeat(followed: () -> List<String>) {
     while (currentCoroutineContext().isActive) {
         val ids = followed()
         if (ids.isNotEmpty()) MatchPresenceReporter.pingAll(ids)
-        delay(MatchPresenceReporter.HEARTBEAT_MS)
+        delay(MatchPresenceReporter.heartbeatMs)
     }
 }

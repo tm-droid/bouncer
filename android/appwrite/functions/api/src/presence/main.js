@@ -1,7 +1,7 @@
 import { Client, Functions, Storage } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { parseJsonFile } from "./storageJson.js";
-import { createMatchIdSource, planPresence, presenceIds, SYNC_STAMP } from "./presencePlan.js";
+import { createMatchIdSource, planPresence, presenceIds, SYNC_KEY } from "./presencePlan.js";
 import { replaceFile } from "./stateFile.js";
 
 // Records a "viewer is watching match X" ping so bouncer-match-sync can gate LLM
@@ -86,7 +86,7 @@ export default async ({ req, res, log, error }) => {
     return res.json({ ok: false, reason: "not_live", accepted: [], rejected: plan.rejected });
   }
   if (!plan.write) {
-    return res.json({ ok: true, matchId, accepted: plan.accepted, rejected: plan.rejected, skipped: true });
+    return res.json({ ok: true, matchId, accepted: plan.accepted, rejected: plan.rejected, nextPingMs: plan.nextPingMs, skipped: true });
   }
 
   try {
@@ -119,13 +119,14 @@ export default async ({ req, res, log, error }) => {
     }
   }
 
-  const active = Object.keys(plan.next).filter((id) => id !== SYNC_STAMP).length;
-  log(`Presence ping: ${matchId} (${active} active${started ? ", started a sync" : ""})`);
+  const active = Object.keys(plan.next).filter((id) => id !== SYNC_KEY).length;
+  log(`Presence ping: ${matchId} (${active} active${started ? `, started sync ${plan.next[SYNC_KEY].runs} this month` : ""}, next in ${Math.round(plan.nextPingMs / 1000)}s)`);
   return res.json({
     ok: true,
     matchId,
     accepted: plan.accepted,
     rejected: plan.rejected,
     active,
+    nextPingMs: plan.nextPingMs,
   });
 };
