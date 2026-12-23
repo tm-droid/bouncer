@@ -447,6 +447,24 @@ class CricBuzzScraperTest {
         assertEquals("S Tendulkar", batsmen[0].name)
     }
 
+    private fun flightRowsOf(vararg pushes: String): List<String> = buildList {
+        val html = pushes.joinToString("") { "<script>self.__next_f.push([1,${com.google.gson.Gson().toJson(it)}])</script>" }
+        forEachNextFlightPayload(html) { add(it.toString()) }
+    }
+
+    @Test
+    fun `forEachNextFlightPayload reads every row of a page sent in one push`() {
+        val stream = "1:\"\$Sreact.fragment\"\n9:I[33,[],\"x\"]\na:{\"n\":1}\nb:T5,caf\u00e9c:{\"n\":2}\nd:[{\"n\":3}]\n"
+        assertEquals(listOf("""[33,[],"x"]""", """{"n":1}""", """{"n":2}""", """[{"n":3}]"""), flightRowsOf(stream))
+    }
+
+    @Test
+    fun `forEachNextFlightPayload keeps the first row from hiding the rest and joins a row cut in two`() {
+        assertEquals(listOf("""{"n":1}""", """{"n":2}"""), flightRowsOf("a:{\"n\":1}\nb:{\"n\":2}\n"))
+        assertEquals(listOf("""{"n":1}""", """{"n":[2,3]}"""), flightRowsOf("a:{\"n\":1}\nb:{\"n\":[2", ",3]}\n"))
+        assertEquals(listOf("""{"n":1}""", """{"n":2}"""), flightRowsOf("a:{\"n\":1}", "b:{\"n\":2}"))
+    }
+
     @Test
     fun `normalizeNextFlightPayload handles empty string`() {
         assertNull(normalizeNextFlightPayload(""))
