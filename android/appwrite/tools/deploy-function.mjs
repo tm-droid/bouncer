@@ -256,6 +256,8 @@ async function verifyLive(deploymentId, before) {
   // any wait worth having, and a `{}` body takes its ordinary request path. Schedule-only
   // functions are never nudged — a POST to the prune or the trainer would run the job.
   const onDemand = (fn.$permissions ?? []).some((p) => p.startsWith("execute("));
+  // An interval (the Free plan's only schedule, 60 minutes or more) is too long to wait for, so the
+  // function is run once instead. The one such function, `bouncer-match-sync`, holds a run lease.
   const scheduled = Boolean(fn.schedule) && !onDemand;
   if (!scheduled) {
     await fetch(`${endpoint}/functions/${functionId}/executions`, {

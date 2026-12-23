@@ -13,8 +13,9 @@ Functions live in `appwrite/functions/` (Node.js). `appwrite/appwrite.config.jso
 
 Appwrite's Education plan ends for this org in November 2026 and Free allows **two functions per project**, 512 MB each. So:
 
-- `bouncer-match-sync` — the per-minute job, unchanged.
-- `bouncer-api` (`functions/api`) — five former functions, each still a self-contained handler in its own directory under `src/` with its tests under `test/<name>/`. `src/main.js` only routes: an on-demand execution by its **path** (`/news`, `/player-search`, `/presence`; anything else is a 404, never a default handler), a scheduled one by the clock (`scheduledJobs`: highlights on the first tick of each hour, the prune on the third tick of every hour, the player-index rebuild at 04:15 every third day — **one job per `*/15` slot**, pinned by `router.test.js`, because together they do not fit the 300 s timeout).
+- `bouncer-match-sync` — the match lists, live details and commentary.
+- `bouncer-api` (`functions/api`) — five former functions, each still a self-contained handler in its own directory under `src/` with its tests under `test/<name>/`. `src/main.js` only routes: an on-demand execution by its **path** (`/news`, `/player-search`, `/presence`; anything else is a 404, never a default handler), a scheduled one by the hour (`scheduledJobs`: highlights on even hours, the prune on odd hours, the player-index rebuild at 05:00 every third day — **one job per hourly tick**, pinned by `router.test.js`, because together they do not fit the 300 s timeout).
+- **The Free plan has no cron.** Since 2026-10-19 it only accepts `interval`, 60 minutes or more, and it converted both functions (`schedule: ""`, `interval: 60`). Appwrite picks the minute, so nothing may depend on it: the router did, the tick landed on :55, and highlights, prune and index did not run until December. `match-sync` therefore also runs hourly on its own; anything written as "per minute" about it needs a paid plan or an outside trigger.
 - **Each public route carries its own timeout** (`ROUTES[...].timeoutMs`: news 30 s, player-search 90 s, presence 15 s — what each had as a function). The function's timeout is 300 s for the prune and the routes are `execute("any")`; a route added without a cap inherits 300 s for any caller.
 - **One server SDK, `node-appwrite` 33, in every function and in `tools/`**, and rows go through `TablesDB` (`createRow`/`getRow`/`listRows`/`deleteRows`), never the deprecated `Databases`. It targets the Cloud 2.7.x response format, the same as the Android SDK 32. Since 31 it **does not follow redirects** (a 3xx throws an `AppwriteException` naming the `Location`), and `Client.setEndpoint` throws on a missing endpoint at construction. Until December 2026 `api` installed 15 and 26 side by side; Dependabot no longer ignores node-appwrite majors, so review each one against sdk-for-node's CHANGELOG.
 - The device calls a route as `bouncer-api/<route>`; `AppwriteClient` splits it into function id and path and keeps the whole string as the guard, usage and Sentry key.
@@ -28,9 +29,9 @@ The sections below describe the handlers; the names are their directories under 
 
 ## `highlights-sync`
 
-15-min schedule; syncs highlight clips to Appwrite. Reads `HIGHLIGHTLY_API_KEY`, falling back to `RAPIDAPI_KEY` (the same value; reading the override alone lost every sync 2026-10-13..14, ANDROID-5N); optional `SENTRY_DSN`.
+Every even hour; syncs highlight clips to Appwrite. Reads `HIGHLIGHTLY_API_KEY`, falling back to `RAPIDAPI_KEY` (the same value; reading the override alone lost every sync 2026-10-13..14, ANDROID-5N); optional `SENTRY_DSN`.
 
-- **Only one run per hour does anything** (`minute < 15`), and only every 4th hour sweeps the 3-day back-window. Highlightly allows 100 requests per rolling window and `*/15` alone would spend 96 on today. Never make it fetch on every run without raising that plan.
+- **Only every 4th hour sweeps the 3-day back-window.** Highlightly allows 100 requests per rolling window; this schedule spends 30 a day. Never make it fetch on every run without raising that plan.
 - The back-window exists because Highlightly publishes a clip hours-to-days after its match; a same-day-only query permanently loses whatever the lag exceeds.
 - Deploy: the ~13 MB `--with-node-modules` archive is rejected whole by the CDN edge (`503 backend write error` in ~55 ms), so it goes up in 5 MB chunks. `node appwrite/tools/deploy-function.mjs` does that and is the deploy path.
 

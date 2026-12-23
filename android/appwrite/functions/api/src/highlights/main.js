@@ -30,22 +30,12 @@ const MAX_PAGES_PER_DATE = 2;
 // source with publication lag loses whatever the lag exceeds.
 const BACKFILL_DAYS = 3;
 
-// ── Why the run is slot-gated instead of the cron being changed ──────────────
+// ── Why not every run sweeps the back-window ─────────────────────────────────
 //
 // The Highlightly plan allows 100 requests per rolling window (`x-ratelimit-requests-limit: 100`,
-// header verified live 2026-08-06, reset observed at ~12.5h rather than midnight). The schedule is
-// `*/15` = 96 runs, so fetching even one date on every run consumes the entire budget and leaves
-// no room for the look-back above — the fix would be shipped and never fire.
-//
-// Rather than edit the schedule, the run decides in code whether it is on a working slot:
-//   - minute < 15  → the one run per hour that does anything      (24 runs/day)
-//   - hour % 4 == 0 → that run also sweeps the back-window        (6 runs/day)
-// Cost: 24 + 6*3 = 42 requests/day against a cap of 100.
-//
-// `minute < 15` rather than `minute === 0` because Appwrite schedules drift by seconds and
-// observed start times are :00:04, :15:12, :30:03, :45:19. Exactly one run per hour lands in
-// [0, 15), whatever the drift.
-const WORKING_SLOT_MINUTE = 15;
+// header verified live 2026-08-06, reset observed at ~12.5h rather than midnight). `scheduledJobs`
+// in `../main.js` runs this every even hour (12 runs/day), and the runs with hour % 4 == 0 also sweep
+// the back-window (6 runs/day). Cost: 12 + 6*3 = 30 requests/day. A faster schedule multiplies that.
 const SWEEP_EVERY_HOURS = 4;
 
 // Below this many remaining requests, a run stops after `today` and skips the back-window. The
@@ -107,16 +97,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HIGHLIGHTLY_FETCH_TIMEOUT_MS = 15_000;
 
 /**
- * The dates this run should fetch, newest first, or `[]` when the run is not on a working slot.
+ * The dates this run should fetch, newest first, with the back-window on a sweep hour.
  *
  * Exported for tests: the slot arithmetic is the whole quota argument above, and getting it wrong
  * is either a silently dead back-window or a blown budget.
  */
 export function planDates(nowMs) {
-  const now = new Date(nowMs);
-  if (now.getUTCMinutes() >= WORKING_SLOT_MINUTE) return [];
   const dates = [isoDate(nowMs)];
-  if (now.getUTCHours() % SWEEP_EVERY_HOURS === 0) {
+  if (new Date(nowMs).getUTCHours() % SWEEP_EVERY_HOURS === 0) {
     for (let i = 1; i <= BACKFILL_DAYS; i++) dates.push(isoDate(nowMs - i * DAY_MS));
   }
   return dates;
@@ -198,7 +186,7 @@ export default async ({ req, res, log, error }) => {
   // ── Slot gate ───────────────────────────────────────────────────────────
   // Three runs in four do nothing and spend nothing. See the constants above for why this is not a
   // schedule change.
-  // A manual reachability probe: one execution fetches exactly the named date, whatever slot it
+  // A manual reachability probe: one execution fetches exactly the named date, whatever hour it
   // lands on, and reports how many items that date returns. This is the only way to tell "upstream
   // has published nothing recently" from "the plan, host or endpoint changed", because a laptop
   // has no Highlightly key and the container's answer is the one that counts. Remember that an
@@ -210,12 +198,6 @@ export default async ({ req, res, log, error }) => {
     return await finish({ skipped: true, reason: "bad_probe_date" });
   }
   const dates = probeDate ? [probeDate] : planDates(nowMs);
-  if (dates.length === 0) {
-    // Logged rather than returning silently: three runs in four take this path, and an execution
-    // with an empty log reads the same as a deployment that died before reaching any code.
-    log(`Off-slot run at ${new Date(nowMs).toISOString()} — no Highlightly requests`);
-    return await finish({ skipped: true, reason: "off_slot" });
-  }
   const sweep = isSweep(dates);
 
   if (!HIGHLIGHTLY_API_KEY) {
