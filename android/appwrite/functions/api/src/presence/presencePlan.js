@@ -15,18 +15,18 @@ export const FRESH_SKIP_MS = 20 * 1000;
 // viewers cost what one does.
 //
 // The plan's quota is monthly (100 GB-hours for every function together), so the gap follows it: fast
-// while this month's runs are behind the calendar, slower as they get ahead of it, never stopping.
+// while this month's runs are behind the calendar, slower as they get ahead of it. A minute is the
+// slowest a live score may be, and it is also always affordable: a run a minute, all month, at a
+// generous 8 s each is 48 GB-hours.
 
 /** Started runs a month may hold: 60 of the 100 GB-hours, at 8 s of a 512 MB container each (3-15 s measured). */
 export const MONTHLY_RUNS = 54_000;
 /** Part of the month's runs usable before its first day is over, so a big opening weekend is not slowed. */
 export const HEAD_START = 0.1;
 /** [runs used as a share of the runs due by now, gap in ms]; between two points the gap is interpolated. */
-export const GAP_CURVE = [[0.7, 20_000], [1, 45_000], [1.3, 5 * 60_000]];
+export const GAP_CURVE = [[0.7, 20_000], [1, 30_000], [1.3, 60_000]];
 /** Nothing named is live yet: often enough to notice the match has started. */
-export const SYNC_GAP_WAITING_MS = 5 * 60 * 1000;
-/** How often a device waiting for a match to start pings; inside PRESENCE_TTL_MS with one ping to spare. */
-export const WAITING_PING_MS = 90 * 1000;
+export const SYNC_GAP_WAITING_MS = 60 * 1000;
 /** Where the pacing state lives in the viewers map. An object, so match-sync never reads it as a viewer. */
 export const SYNC_KEY = "sync";
 
@@ -144,9 +144,8 @@ export function planPresence({ requested, allowed, live = new Set(), map, now })
   const sync = syncState(current, now);
   const watchingLive = accepted.some((id) => live.has(id));
   const gap = watchingLive ? liveGapMs(sync.runs, now) : SYNC_GAP_WAITING_MS;
-  const nextPingMs = Math.min(gap, WAITING_PING_MS);
   const startSync = accepted.length > 0 && now - sync.at >= gap;
-  const verdict = { accepted, rejected, startSync, nextPingMs };
+  const verdict = { accepted, rejected, startSync, nextPingMs: gap };
   if (stale.length === 0 && !startSync) return { ...verdict, write: false, next: current };
   const next = { ...current };
   for (const id of accepted) next[id] = now;

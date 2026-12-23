@@ -209,8 +209,8 @@ export default async ({ req, res, log, error }) => {
     error(`Failed to write news cache: ${e?.message}`);
   }
 
-  // Retention sweep rides the headline refresh rather than a schedule of its own. The 4-hour TTL
-  // above already caps this path at ~6 runs a day, which is the right cadence for a sweep and costs
+  // Retention sweep rides the headline refresh rather than a schedule of its own. The TTL
+  // above already caps this path at ~4 runs a day, which is the right cadence for a sweep and costs
   // no extra function and no extra executions. It is deliberately NOT on the article-body path:
   // that one is a user waiting for an article to open.
   await pruneArticleBodies({ storage, STATS_BUCKET_ID, log, error });
