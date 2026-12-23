@@ -70,7 +70,8 @@ private val CODE_MIN = 44.dp
  *   and "T/NR" as soon as the text was enlarged.
  * @param useCode the team column shows codes, for the whole table rather than row by row.
  * @param scrolls rank and team stay put and the figures scroll sideways together, as the series
- *   stats table does, because not even the codes fit beside them.
+ *   stats table does, because not even the codes fit beside them. Points then come first, so the
+ *   figure a table is read for is in view without a swipe.
  */
 @Immutable
 internal data class StandingsLayout(val scale: Float, val showDrawn: Boolean, val useCode: Boolean, val scrolls: Boolean) {
@@ -138,12 +139,13 @@ internal fun StandingsHeader(layout: StandingsLayout, scroll: ScrollState) {
             modifier = if (layout.scrolls) Modifier.width(layout.fixedTeam) else Modifier.weight(1f),
         )
         Figures(layout, scroll) {
+            if (layout.scrolls) Figure("Pts", layout.points, style, colors.textSecondary)
             Figure("P", layout.small, style, colors.textSecondary)
             Figure("W", layout.small, style, colors.textSecondary)
             Figure("L", layout.small, style, colors.textSecondary)
             if (layout.showDrawn) Figure("T/NR", layout.drawn, style, colors.textSecondary)
             Figure("NRR", layout.nrr, style, colors.textSecondary)
-            Figure("Pts", layout.points, style, colors.textSecondary)
+            if (!layout.scrolls) Figure("Pts", layout.points, style, colors.textSecondary)
         }
     }
     HorizontalDivider(color = colors.divider)
@@ -215,12 +217,16 @@ private fun TeamCell(entry: PointsTableEntry, useCode: Boolean, modifier: Modifi
 private fun StandingsFigures(entry: PointsTableEntry, layout: StandingsLayout) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
+    val points = @Composable {
+        Figure(entry.points.toString(), layout.points, typography.scoreMedium, colors.onSurface, FontWeight.Bold)
+    }
+    if (layout.scrolls) points()
     Figure(entry.matches.toString(), layout.small, typography.numeric, colors.textSecondary)
     Figure(entry.won.toString(), layout.small, typography.numeric, colors.onSurface)
     Figure(entry.lost.toString(), layout.small, typography.numeric, colors.textSecondary)
     if (layout.showDrawn) Figure(entry.drawOrNR.toString(), layout.drawn, typography.numeric, colors.textSecondary)
     Figure(signedNrr(entry.netRunRate), layout.nrr, typography.numeric, colors.textSecondary)
-    Figure(entry.points.toString(), layout.points, typography.scoreMedium, colors.onSurface, FontWeight.Bold)
+    if (!layout.scrolls) points()
 }
 
 /** "+0.412", "-1.050", "0.000": always signed, always three places, so the column aligns. */

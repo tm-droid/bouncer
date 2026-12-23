@@ -43,7 +43,11 @@ internal fun LazyListScope.playerRecentFormItems(profile: PlayerProfile) {
             modifier = Modifier.padding(horizontal = BouncerThemeV2.spacing.lg, vertical = BouncerThemeV2.spacing.xs),
         )
     }
-    item(key = "form_rows") { BouncerRowGroup(profile.recentForm) { InningsRow(it) } }
+    item(key = "form_rows") {
+        Column(Modifier.padding(horizontal = BouncerThemeV2.spacing.lg)) {
+            BouncerRowGroup(profile.recentForm) { InningsRow(it) }
+        }
+    }
 }
 
 @Composable
