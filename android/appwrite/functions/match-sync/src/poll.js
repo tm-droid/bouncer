@@ -2,6 +2,7 @@ import { InputFile } from "node-appwrite/file";
 import { createHash } from "crypto";
 import { seriesCategory, isWomensSeries } from "./series.js";
 import { parseJsonFile } from "./storageJson.js";
+import { replaceFile } from "./stateFile.js";
 import { CricbuzzBlockedError, fetchHtml } from "./cricbuzz-http.js";
 import { parseMatchList } from "./matchlist.js";
 import { classifyStatus } from "./matchstate.js";
@@ -15,11 +16,11 @@ import { fcmConfigured, matchTopic, sendTopicMessage } from "./fcm.js";
  * It was the third independent parser of the match list (the device scrapes these same pages for
  * the phone UI, and this function already fetches Cricbuzz directly for the schedule, the series
  * list and the archives), and the thinnest of the three fed everything server-side: `match-sync`,
- * the widgets, Android Auto and `ScorePollingWorker`.
+ * the widgets and `ScorePollingWorker`.
  *
  * Its output shape is what forced the rest. With no team objects the widget had to split the title
- * on " vs " to name the sides, Android Auto had no score to show at all, and nothing downstream
- * carried Cricbuzz's team ids — the only key the live payload can be aligned on.
+ * on " vs " to name the sides, and nothing downstream carried Cricbuzz's team ids — the only key
+ * the live payload can be aligned on.
  */
 /**
  * How many matches each file may carry.
@@ -34,8 +35,8 @@ import { fcmConfigured, matchTopic, sendTopicMessage } from "./fcm.js";
  * being played (18 on the day this was measured; `match-sync` slices its own work to 12 anyway), so
  * 40 is a ceiling against a freak day rather than a working limit. `recent` and `upcoming` grow
  * with the calendar and have no natural bound, so theirs do bind — and the phone's own Recent and
- * Upcoming tabs are scraped on the device, not read from here, so the cap reaches Android Auto and
- * the widgets and nothing else.
+ * Upcoming tabs are scraped on the device, not read from here, so the cap reaches the widgets and
+ * nothing else.
  *
  * Page order is newest first, so a cap drops the oldest.
  */
@@ -52,6 +53,9 @@ const FILE_IDS = { live: "live-matches", recent: "recent-matches", upcoming: "up
 // Tracks the last-written content hash per type so an unchanged list is not rewritten every
 // minute. One small download replaces three large uploads.
 const STATE_FILE_ID = "poll-state";
+// Every state file here is replaced through `replaceFile` (stateFile.js): a 404 on delete is fine,
+// any other delete failure is reported instead of swallowed, and a failed create is retried once.
+const fromBuffer = (bytes, name) => InputFile.fromBuffer(bytes, name);
 let stateMemo = null; // warm-container copy of the current state — authoritative while warm
 let persistedMemo = null; // what the poll-state FILE holds, as far as this container knows
 let persistedAt = 0;
@@ -112,14 +116,13 @@ const MAX_REMEMBERED_FORMATS = 400;
 
 /**
  * One poll: Cricbuzz's live, recent and upcoming lists → the three Storage files, match-start
- * alerts, the live-count broadcast and the daily series walk.
+ * alerts and the daily series walk.
  *
  * This was the whole of the `bouncer-poll-live-matches` function, scheduled every minute on its
  * own. It now runs at the top of every `bouncer-match-sync` run instead, which hands match-sync
  * the live list in memory: two schedules on the same minute cost ~1,440 extra executions a day,
  * and match-sync then downloaded the `live-matches` file its sibling had just uploaded. The files
- * are still written — the widgets, Android Auto, `ScorePollingWorker` and the Upcoming fallback
- * read them.
+ * are still written — the widgets, `ScorePollingWorker` and the Upcoming fallback read them.
  *
  * @returns `{ results, lists, started }` — per-type outcome, each type's parsed data (`null` for a
  *   type whose fetch failed this run, in which case the caller reads the file instead), and the ids
@@ -181,8 +184,10 @@ export async function runPoll({ storage, log, error }) {
 
     const payload = JSON.stringify({ data, fetchedAt: now });
     const buffer = Buffer.from(payload, "utf8");
-    await storage.deleteFile(BUCKET_ID, FILE_IDS[type]).catch(() => {});
-    await storage.createFile(BUCKET_ID, FILE_IDS[type], InputFile.fromBuffer(buffer, `${type}-matches.json`), ["read(\"any\")"]);
+    await replaceFile({
+      storage, bucketId: BUCKET_ID, fileId: FILE_IDS[type], bytes: buffer, filename: `${type}-matches.json`,
+      permissions: ["read(\"any\")"], makeInput: fromBuffer,
+    });
     log(unchanged ? `Refreshed ${type} (floor elapsed)` : `Updated ${type}`);
     return { type, data, hash, writtenAt: now, skipped: false };
   }));
@@ -202,45 +207,18 @@ export async function runPoll({ storage, log, error }) {
     }
   }
 
-  // Check if live match count changed and send FCM topic message if so
+  // Per-match start alerts. There is no global broadcast any more: a `cricket-live-updates`
+  // message went out whenever the worldwide live count changed and woke every installed phone, for a
+  // widget refresh most of them had no widget for. Devices leave that topic; a followed match's own
+  // topic carries its start (here) and its result (match-sync's finalising run).
   const liveResult = settled[0]; // "live" is index 0
   if (liveResult.status === "fulfilled") {
     try {
       // Use in-memory data directly — no self-read needed
       const liveData = liveResult.value?.data;
-      const newLiveCount = liveData?.matches?.length ?? liveData?.count ?? 0;
+      // The count only fed that broadcast; dropping it from poll-state is a one-off durable change.
+      delete nextState.liveCount;
 
-      // Stored as JSON because the bucket's allowedFileExtensions is ["json"]. It was previously
-      // written as `live-count.txt`, which Appwrite rejected; the throw was swallowed by the catch
-      // below, so prevCount was ALWAYS 0 and this branch fired an FCM topic push every single
-      // minute that any match was live.
-      //
-      // The count now rides in poll-state, which this run has already downloaded. Reading the
-      // separate `live-count` file every minute was a second download per run for one integer; it
-      // is read only once, to migrate a state file written before `liveCount` existed.
-      let prevCount = 0;
-      if (typeof prevState.liveCount === "number") {
-        prevCount = prevState.liveCount;
-      } else {
-        try {
-          const parsed = parseJsonFile(await storage.getFileDownload(BUCKET_ID, "live-count"));
-          // Tolerate a bare number in case a legacy body ever landed.
-          prevCount = (typeof parsed === "number" ? parsed : parsed?.count) || 0;
-        } catch { /* first run, or legacy non-JSON body */ }
-      }
-      if (newLiveCount !== prevCount) {
-        log(`Live match count changed: ${prevCount} → ${newLiveCount}`);
-
-        // Send FCM BEFORE recording the count so a timeout or throw can't update it without notifying
-        await sendTopicMessage(
-          "cricket-live-updates",
-          { type: newLiveCount > prevCount ? "MATCH_STARTED" : "MATCH_ENDED", liveCount: String(newLiveCount) },
-          { onError: error }
-        );
-      }
-      nextState.liveCount = newLiveCount;
-
-      // Per-match start alerts, to the topic a device subscribes to when it follows a match.
       const { starts, started } = matchStarts({
         matches: liveData?.matches ?? [],
         previous: prevState.startedIds,
@@ -253,7 +231,7 @@ export async function runPoll({ storage, log, error }) {
         await Promise.all(starts.map((m) => sendTopicMessage(matchTopic(m.id), startAlert(m), { onError: error })));
       }
     } catch (e) {
-      error(`FCM state-change check failed: ${e?.message}`);
+      error(`Match start alerts failed: ${e?.message}`);
     }
   }
 
@@ -261,12 +239,11 @@ export async function runPoll({ storage, log, error }) {
 
   if (shouldPersistState({ persisted: persistedMemo, next: nextState, persistedAt, now })) {
     try {
-      await storage.deleteFile(BUCKET_ID, STATE_FILE_ID).catch(() => {});
-      await storage.createFile(
-        BUCKET_ID, STATE_FILE_ID,
-        InputFile.fromBuffer(Buffer.from(JSON.stringify(nextState), "utf8"), `${STATE_FILE_ID}.json`),
-        ["read(\"any\")"]
-      );
+      await replaceFile({
+        storage, bucketId: BUCKET_ID, fileId: STATE_FILE_ID,
+        bytes: Buffer.from(JSON.stringify(nextState), "utf8"), filename: `${STATE_FILE_ID}.json`,
+        permissions: ["read(\"any\")"], makeInput: fromBuffer,
+      });
       persistedMemo = nextState;
       persistedAt = now;
     } catch (e) {
@@ -337,12 +314,11 @@ export async function syncSeries({ storage, prevState, nextState, now, log, erro
       fetchedAt: now,
       archiveCursor: merged.cursor,
     });
-    await storage.deleteFile(BUCKET_ID, "active-series").catch(() => {});
-    await storage.createFile(
-      BUCKET_ID, "active-series",
-      InputFile.fromBuffer(Buffer.from(payload, "utf8"), "active-series.json"),
-      ["read(\"any\")"]
-    );
+    await replaceFile({
+      storage, bucketId: BUCKET_ID, fileId: "active-series",
+      bytes: Buffer.from(payload, "utf8"), filename: "active-series.json",
+      permissions: ["read(\"any\")"], makeInput: fromBuffer,
+    });
     nextState.seriesFetchedAt = now;
     delete nextState.seriesRetryAt;
     log(`Updated active-series (${merged.series.length} series, archive cursor ${merged.cursor})`);

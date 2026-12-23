@@ -14,11 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -27,7 +25,7 @@ import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.ui.FeaturedKind
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.HapticsPreference
 import kotlinx.coroutines.delay
 
 /**
@@ -54,8 +52,7 @@ fun HeroMatchCard(
     val spacing = BouncerThemeV2.spacing
     val live = kind == FeaturedKind.Live
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
     val fetchedMs by produceState(initialValue = if (live) lastFetchedMs() else null, live) {
         while (live) {
             delay(FETCH_STAMP_REREAD_MS)
@@ -110,5 +107,5 @@ private fun HeroHeaderRow(match: CricketMatch, upcoming: Boolean) {
     }
 }
 
-/** Home polls every ~6 s; re-reading the stamp at this pace keeps "updated N min ago" honest. */
+/** Home polls once a minute; re-reading the stamp between polls keeps "updated N min ago" honest. */
 private const val FETCH_STAMP_REREAD_MS = 10_000L

@@ -16,6 +16,7 @@ import com.tanush.bouncer.BuildConfig
 import com.tanush.bouncer.data.remote.AppwriteClient
 import com.tanush.bouncer.utils.openStoreListing
 import com.tanush.bouncer.utils.sentryBreadcrumb
+import com.tanush.bouncer.utils.sentryCaptureThrottled
 import io.sentry.SentryLevel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +61,17 @@ class AppUpdateGate(private val activity: ComponentActivity) {
         activity.lifecycleScope.launch {
             val bytes = AppwriteClient.downloadFile(BUCKET_ID, FILE_ID, MAX_AGE_SECONDS) ?: return@launch
             val minimum = AppUpdatePolicy.parseMinimum(bytes)
+            if (AppUpdatePolicy.implausibleMinimum(installed, minimum)) {
+                // Ignored (belowMinimum refuses it too): no build can satisfy it, and obeying it
+                // would lock this install out with nothing to update to.
+                sentryCaptureThrottled(
+                    key = "app.update.implausible_minimum",
+                    message = "Ignored implausible app-config minVersionCode $minimum (installed $installed)",
+                    level = SentryLevel.ERROR,
+                    data = mapOf("minVersionCode" to (minimum ?: 0), "installed" to installed),
+                )
+                return@launch
+            }
             if (AppUpdatePolicy.belowMinimum(installed, minimum)) markRequired("versionCode $installed is below $minimum")
         }
     }

@@ -9,14 +9,15 @@ import com.tanush.bouncer.network.models.SanwebMatchesListResponse
  *
  * This exists because [CricketRepository.getMatches] had no cache of its own: it downloaded the
  * whole matches JSON from Appwrite Storage and only *then* checked the embedded `fetchedAt`
- * freshness stamp. The Live tab polls every 6s while the backend cron writes the file once a
- * minute, so roughly nine of every ten downloads paid full bandwidth for bytes the caller already
- * had.
+ * freshness stamp. The Live tab then polled every 6 s while the backend cron writes the file once
+ * a minute, so roughly nine of every ten downloads paid full bandwidth for bytes the caller already
+ * had. Home's Live list now reads [CricketRepository.getPublishedMatches] once a minute; the
+ * widgets, fixture follow-ups and `ScorePollingWorker` still come through here.
  *
  * Deliberately separate from [com.tanush.bouncer.services.MatchCacheService], which caches mapped
- * domain models for the offline/stale-read path and whose 6s Live TTL is tuned to the poll loop
- * (equal to the poll interval, so it can never hit). This one caches the untouched network
- * response and exists purely to stop redundant transfers.
+ * domain models for the offline/stale-read path and whose 60 s Live TTL equals the poll interval
+ * (so the poll loop itself never hits it). This one caches the untouched network response and
+ * exists purely to stop redundant transfers.
  */
 class MatchesResponseCache(
     uptimeMs: () -> Long = SystemClock::elapsedRealtime,

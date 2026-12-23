@@ -8,12 +8,12 @@ import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.MatchFlowData
 import com.tanush.bouncer.models.Scorecard
 import com.tanush.bouncer.models.WinProbabilityPoint
-import com.tanush.bouncer.ui.components.HighlightHighlightMomentType
 import com.tanush.bouncer.ui.components.HighlightMoment
+import com.tanush.bouncer.ui.components.KeyMomentType
 import com.tanush.bouncer.ui.components.MatchPhaseData
 import com.tanush.bouncer.ui.components.OverRunRate
+import com.tanush.bouncer.ui.components.swingPointsBetween
 import com.tanush.bouncer.utils.TimelineEventExtractor
-import kotlin.math.abs
 
 /** Derived collections for the Live, Summary and Graphs tabs, memoized so per-ball recompositions don't re-derive them. */
 internal class OverviewDerivedData(
@@ -91,32 +91,33 @@ private fun buildOverAggregates(
     return cumulative to perOver
 }
 
-private fun buildKeyMoments(probabilityHistory: List<WinProbabilityPoint>): List<HighlightMoment> =
+/**
+ * Every reading the history names a reason for, with how far it moved the first side's chance.
+ * The swing is the reading's own change, not a score built from it.
+ */
+internal fun buildKeyMoments(probabilityHistory: List<WinProbabilityPoint>): List<HighlightMoment> =
     probabilityHistory.mapIndexedNotNull { idx, point ->
         val event = point.keyEvent ?: return@mapIndexedNotNull null
-        val prevProb = probabilityHistory.getOrNull(idx - 1)
-        val impact = if (prevProb != null) {
-            (abs(point.team1Probability - prevProb.team1Probability) * 2f).coerceIn(0f, 1f)
-        } else 0.5f
         HighlightMoment(
             overNumber = point.over,
             title = event,
-            description = "${(point.team1Probability * 100).toInt()}% win probability",
             type = momentTypeFor(event),
-            impactScore = impact,
-            timestamp = "Over ${point.over.toInt()}",
+            team1Probability = point.team1Probability,
+            swingPoints = probabilityHistory.getOrNull(idx - 1)
+                ?.let { swingPointsBetween(it.team1Probability, point.team1Probability) },
         )
     }
 
+// Order matters: "15 runs off the over" is a big over, not a fifty.
 private val momentKeywordTypes = listOf(
-    listOf("wicket") to HighlightHighlightMomentType.WICKET,
-    listOf("six") to HighlightHighlightMomentType.SIX,
-    listOf("four", "boundary") to HighlightHighlightMomentType.FOUR,
-    listOf("50", "half century") to HighlightHighlightMomentType.FIFTY,
-    listOf("100", "century") to HighlightHighlightMomentType.CENTURY,
+    listOf("wicket") to KeyMomentType.WICKET,
+    listOf("runs off the over") to KeyMomentType.BIG_OVER,
+    listOf("six") to KeyMomentType.SIX,
+    listOf("four", "boundary") to KeyMomentType.FOUR,
+    listOf("half century", "century", "fifty") to KeyMomentType.MILESTONE,
 )
 
-private fun momentTypeFor(event: String): HighlightHighlightMomentType =
+internal fun momentTypeFor(event: String): KeyMomentType =
     momentKeywordTypes.firstOrNull { (keywords, _) ->
         keywords.any { event.contains(it, ignoreCase = true) }
-    }?.second ?: HighlightHighlightMomentType.MILESTONE
+    }?.second ?: KeyMomentType.OTHER

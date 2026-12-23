@@ -3,6 +3,7 @@ package com.tanush.bouncer
 import android.app.Application
 import android.util.Log
 import coil.ImageLoader
+import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.tanush.bouncer.managers.FavouriteTeamsManager
@@ -27,9 +28,9 @@ import com.tanush.bouncer.data.remote.AppwriteReadGuard
 import com.tanush.bouncer.data.repository.HighlightsRepository
 import com.tanush.bouncer.network.HttpClientProvider
 import com.tanush.bouncer.network.PlayerImages
-import com.google.firebase.messaging.FirebaseMessaging
 import com.tanush.bouncer.services.AICacheService
 import com.tanush.bouncer.services.DatabaseCleanupWorker
+import com.tanush.bouncer.services.LegacyLiveTopic
 import com.tanush.bouncer.services.MatchCacheService
 import com.tanush.bouncer.services.ScorePollingWorker
 import com.tanush.bouncer.services.SeriesSyncWorker
@@ -43,6 +44,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +53,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import com.tanush.bouncer.data.repository.NewsDiskCache
 import com.tanush.bouncer.utils.RemindersManager
+import com.tanush.bouncer.utils.rethrowIfCancellation
+import com.tanush.bouncer.utils.runCatchingCancellable
 
 /**
  * Global health snapshot of init steps. Other code can query whether a specific
@@ -67,7 +71,7 @@ object AppHealth {
     internal fun setAppwriteReachable(reachable: Boolean) { _appwriteReachable.value = reachable }
 }
 
-class BouncerApp : Application() {
+class BouncerApp : Application(), ImageLoaderFactory {
 
     companion object {
         private const val TAG = "BouncerApp"
@@ -112,12 +116,25 @@ class BouncerApp : Application() {
 
         // ── Initialize managers ──────────────────────────────────────────
         HttpClientProvider.initialize(cacheDir)
-        // Before anything that reads a preference — AppwriteReadGuard's latch restore, a few lines
-        // down, is the first. warmUp() blocks on the initial store read, and on the first launch
-        // after upgrade also on the one-time SharedPreferences migration.
-        initializeSafely("PreferenceStore") {
-            PreferenceStore.initialize(this)
-            PreferenceStore.warmUp()
+        // Before anything that reads a preference. initialize() does no I/O: it starts the store's
+        // first read (and, on the first launch after an upgrade, the SharedPreferences migration)
+        // on Dispatchers.IO. Nothing here waits for it on the main thread any more — this onCreate
+        // also runs for every FCM, WorkManager, widget and boot wake. What needs the stored values
+        // first (the read-guard latch, reminders) waits for them below, off the main thread.
+        initializeSafely("PreferenceStore") { PreferenceStore.initialize(this) }
+        applicationScope.launch(Dispatchers.IO) {
+            initializeSafely("PreferenceStore.hydrate") { PreferenceStore.awaitHydrated() }
+            // Restore the persisted 402 breaker latches, so a relaunch after a budget-exhausted
+            // 402 keeps short-circuiting instead of re-probing. This used to run on the main thread
+            // before AppwriteClient.initialize and blocked on the store read to do it. Here it runs
+            // as soon as the store has been read, before the first screen's reads in practice; a
+            // read that does get ahead of it can cost one refused request, which re-latches.
+            initializeSafely("AppwriteReadGuard") {
+                AppwriteReadGuard.initPersistence(AppwriteReadGuard.PrefsBreakerStore(this@BouncerApp))
+            }
+            // Alarms do not survive a restore onto a new phone, an app update on some devices, or
+            // a force stop. Setting one that is already set changes nothing.
+            initializeSafely("Reminders") { RemindersManager.rescheduleAll(this@BouncerApp) }
         }
         // TeamLogoManager: Gson cold-init + JSON parsing is heavy — run off main thread.
         // The manager returns null/emptyMap gracefully until initialized, so callers are safe.
@@ -125,29 +142,33 @@ class BouncerApp : Application() {
             initializeSafely("TeamLogoManager") { TeamLogoManager.initialize(applicationContext) }
             initializeSafely("TeamColorsLoader") { TeamColorsLoader.initialize(applicationContext) }
         }
+        // Records where the table lives; the 30 KB asset is parsed on first use, or when the first
+        // screen is created (onFirstActivityCreated below), never here on the main thread.
         initializeSafely("TeamAcronymManager") { TeamAcronymManager.initialize(this) }
         initializeSafely("FavouriteTeamsManager") { FavouriteTeamsManager.initialize(this) }
         applicationScope.launch(Dispatchers.IO) {
             initializeSafely("PlayerImages") { PlayerImages.initialize(applicationContext, applicationScope) }
         }
-        applicationScope.launch(Dispatchers.IO) {
+        // The one load of the followed matches. The worker schedule below waits for it, so its first
+        // value is the saved set, not the empty one before the load (which would cancel a needed
+        // schedule). It used to be loaded a second time there for that reason.
+        val subscriptionsLoaded = applicationScope.launch(Dispatchers.IO) {
             initializeSafely("MatchSubscriptionManager") { MatchSubscriptionManager.initialize(this@BouncerApp) }
-            // Alarms do not survive a restore onto a new phone, an app update on some devices, or
-            // a force stop. Setting one that is already set changes nothing.
-            initializeSafely("Reminders") { RemindersManager.rescheduleAll(this@BouncerApp) }
         }
         initializeSafely("NotificationChannels") {
             RichNotificationBuilder.CricketNotificationChannel.createNotificationChannels(this)
         }
         initializeSafely("MatchCacheService") { MatchCacheService.initDiskCache(this) }
         initializeSafely("NewsDiskCache") { NewsDiskCache.initialize(cacheDir) }
-        // Restore the persisted 402 breaker latch before any Appwrite read can fire, so a
-        // relaunch after a budget-exhausted 402 keeps short-circuiting instead of re-probing.
-        initializeSafely("AppwriteReadGuard") {
-            AppwriteReadGuard.initPersistence(AppwriteReadGuard.PrefsBreakerStore(this))
-        }
         initializeSafely("AppwriteClient") { AppwriteClient.initialize(this) }
         probeAppwriteReachabilityOnFirstScreen()
+        // Work only a screen needs. A process started for FCM, WorkManager, a widget or boot never
+        // creates an activity, so it never pays for it.
+        onFirstActivityCreated {
+            applicationScope.launch(Dispatchers.IO) {
+                initializeSafely("TeamAcronymManager.preload") { TeamAcronymManager.preload() }
+            }
+        }
         initializeSafely("AppwriteAICache") { AppwriteAICache.initialize() }
         initializeSafely("AppwriteHighlightsClient") { AppwriteHighlightsClient.initialize() }
         initializeSafely("AppwritePlayerProfilesClient") { AppwritePlayerProfilesClient.initialize() }
@@ -170,7 +191,7 @@ class BouncerApp : Application() {
                         // Fuzzy-match + enrich before persisting so the row gets a
                         // matchedBouncerMatchId and actually appears on its match's Highlights tab.
                         applicationScope.launch(Dispatchers.IO) {
-                            runCatching { highlightsRepo.ingestRows(listOf(row)) }
+                            runCatchingCancellable { highlightsRepo.ingestRows(listOf(row)) }
                                 .onFailure { Sentry.captureException(it) }
                         }
                     }
@@ -201,28 +222,8 @@ class BouncerApp : Application() {
             AppwriteUsageTracker.startPeriodicFlush(applicationScope)
         }
 
-        // ── Configure Coil ImageLoader ───────────────────────────────────
-        initializeSafely("CoilImageLoader") {
-            // The lambda overload: the shared client is built on Coil's first request, off the
-            // main thread, instead of here in onCreate.
-            val imageLoader = ImageLoader.Builder(this)
-                .okHttpClient { HttpClientProvider.sharedClient }
-                .diskCache {
-                    DiskCache.Builder()
-                        .directory(File(cacheDir, "image_cache"))
-                        .maxSizeBytes(40L * 1024 * 1024) // 40 MB
-                        .build()
-                }
-                .memoryCache {
-                    MemoryCache.Builder(this)
-                        .maxSizePercent(0.15) // 15 % of app memory
-                        .build()
-                }
-                .respectCacheHeaders(false)
-                .build()
-
-            coil.Coil.setImageLoader(imageLoader)
-        }
+        // Coil's ImageLoader is not built here: Coil asks newImageLoader() (below) for it on its
+        // first image request, so a process that never loads an image never builds one.
 
         // ── Off the main thread: FCM, startup metrics, periodic workers ─────
         // `FirebaseMessaging.getInstance()` initialises the messaging component (disk, IPC to
@@ -232,20 +233,14 @@ class BouncerApp : Application() {
         // either.
         applicationScope.launch(Dispatchers.IO) {
             Sentry.metrics().count("app_start", 1.0)
-            Sentry.metrics().gauge("app_init_components", 4.0)
-            FirebaseMessaging.getInstance().subscribeToTopic("cricket-live-updates")
-                .addOnCompleteListener { task ->
-                    if (!task.isSuccessful) {
-                        Log.w(TAG, "FCM topic subscription failed: ${task.exception?.message}")
-                        Sentry.captureException(task.exception ?: Exception("FCM subscribe failed"))
-                    }
-                }
-            // Workers after first frame — not needed for launch.
-            kotlinx.coroutines.delay(500L)
+            // No global topic any more: alerts arrive on the topic of each followed match. Installs
+            // that joined the old live-count broadcast leave it once.
+            initializeSafely("LegacyLiveTopic") { LegacyLiveTopic.leaveOnce(this@BouncerApp) }
+            // Not needed for launch, so it waits a moment rather than competing with the first frame.
+            delay(500L)
             applicationScope.launch(Dispatchers.IO) {
-                // initialize() is idempotent; it is called here so the first value is the saved
-                // set, not the empty one before the load, which would cancel a needed schedule.
-                initializeSafely("MatchSubscriptionManager") { MatchSubscriptionManager.initialize(this@BouncerApp) }
+                // After the saved follows have loaded, so the first value is that set (see above).
+                subscriptionsLoaded.join()
                 MatchSubscriptionManager.subscriptions
                     .map { it.isNotEmpty() }
                     .distinctUntilChanged()
@@ -275,17 +270,48 @@ class BouncerApp : Application() {
         }
     }
 
-    // ── Helper: wrap any init step so a failure is reported but never kills startup ──
     /**
-     * Records whether Appwrite answers, so the UI can show a degraded state.
-     *
-     * The timeout guards against an indefinite hang on a captive-portal network, where the
-     * connection is up and nothing resolves.
+     * Coil's shared loader, built on Coil's first request rather than in [onCreate]. The lambda
+     * overloads also defer the shared OkHttp client and the caches until a request needs them.
      */
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this)
+            .okHttpClient { HttpClientProvider.sharedClient }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(File(cacheDir, "image_cache"))
+                    .maxSizeBytes(40L * 1024 * 1024) // 40 MB
+                    .build()
+            }
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.15) // 15 % of app memory
+                    .build()
+            }
+            .respectCacheHeaders(false)
+            .build()
+
+    /** Runs [action] once, when the process creates its first activity; never in a background wake. */
+    private fun onFirstActivityCreated(action: () -> Unit) {
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {
+                unregisterActivityLifecycleCallbacks(this)
+                action()
+            }
+            override fun onActivityStarted(activity: android.app.Activity) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivityStopped(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
+    }
+
     /**
      * The ping answers "can the screens reach Appwrite", so it runs when the first screen starts.
      * onCreate also runs for WorkManager and FCM wakes that never show one, and each of those paid
-     * a network round trip for an answer nothing would read.
+     * a network round trip for an answer nothing would read. The timeout guards against an
+     * indefinite hang on a captive-portal network, where the connection is up and nothing resolves.
      */
     private fun probeAppwriteReachabilityOnFirstScreen() {
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -309,6 +335,7 @@ class BouncerApp : Application() {
                     AppwriteClient.client?.ping()
                 } != null
             } catch (e: Exception) {
+                e.rethrowIfCancellation()
                 Sentry.addBreadcrumb(
                     Breadcrumb().apply {
                         category = "app.init"
@@ -330,7 +357,11 @@ class BouncerApp : Application() {
         }
     }
 
-    private fun initializeSafely(componentName: String, block: () -> Unit) {
+    /**
+     * Runs one init step so a failure is reported but never kills startup. Inline so a step on a
+     * background coroutine can suspend; a cancellation of that coroutine is not a failed step.
+     */
+    private inline fun initializeSafely(componentName: String, block: () -> Unit) {
         try {
             block()
             Sentry.addBreadcrumb(
@@ -341,6 +372,7 @@ class BouncerApp : Application() {
                 }
             )
         } catch (e: Exception) {
+            e.rethrowIfCancellation()
             AppHealth.markFailed(componentName)
             Log.e(TAG, "Failed to initialize $componentName", e)
             Sentry.captureException(e)

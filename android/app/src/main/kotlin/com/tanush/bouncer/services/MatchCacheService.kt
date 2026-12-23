@@ -8,6 +8,7 @@ import com.tanush.bouncer.models.CricketMatch
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -142,8 +143,12 @@ object MatchCacheService {
             cache.put(status, matches)
         
             // Persist to disk for offline access. Off the caller's thread: the Live tab calls this
-            // from viewModelScope (Main) on every 6 s poll, and encoding the list is the cost.
+            // from viewModelScope (Main) on every list poll, and encoding the list is the cost.
             withContext(Dispatchers.Default) { saveToDisk(status, matches) }
+        } catch (e: CancellationException) {
+            // The poll that called this was cancelled (the Live tab left, the app backgrounded):
+            // not a cache failure, and it reached Sentry on every such poll.
+            throw e
         } catch (e: Exception) {
             Sentry.captureException(e)
             throw e
@@ -261,18 +266,18 @@ internal fun upcomingStillAhead(json: String, nowMs: Long): List<CricketMatch>? 
  * Per-status TTL for the in-memory tier.
  *
  * The Live value is deliberately equal to `LiveActivityViewModel.LIVE_POLL_INTERVAL_MS`, which
- * means `get("Live")` essentially never hits: by the time the poll loop asks again, the entry
- * has just expired. That is the intended behaviour and not a dead tier — a 6-second-old score
- * is not worth serving on a 6-second poll, and the redundant *transfer* is already prevented a
- * layer up by [com.tanush.bouncer.data.MatchesResponseCache]. What this tier is actually for is
- * the offline/stale path, which reads through `peek()` and ignores TTL entirely.
+ * means `get("Live")` essentially never hits for the poll loop itself: by the time it asks again,
+ * the entry has just expired. That is the intended behaviour and not a dead tier — a minute-old
+ * score is not worth serving on a one-minute poll. Readers outside the loop (the Live Update card's
+ * sources, the widget) get the list the loop last stored while it is current. What this tier is
+ * mostly for is the offline/stale path, which reads through `peek()` and ignores TTL entirely.
  *
  * If the poll interval changes, this changes with it: the two are one decision.
  */
 private fun getCacheExpirationInterval(status: String): Long {
     try {
         return when (status) {
-            MatchCacheService.LIVE -> 6_000L // matches the Live poll interval; see the KDoc above
+            MatchCacheService.LIVE -> 60_000L // matches the Live poll interval; see the KDoc above
             // Upcoming and Recent matches cache expires after 60 seconds
             MatchCacheService.UPCOMING, MatchCacheService.RECENT -> 60_000L
             else -> 30_000L // Default fallback

@@ -8,9 +8,10 @@ import java.util.UUID
  * The stable per-install id this device presents to Appwrite functions.
  *
  * Not a credential and not authentication — the app is deliberately unauthenticated (see
- * `.claude/rules/appwrite-patterns.md`). It is a bucket key: `bouncer-generate-commentary` rate
- * limits per device so one runaway client cannot burn the project's provider spend, and a request
- * without it simply lands in the server's shared IP bucket rather than being let through.
+ * `.claude/rules/appwrite-patterns.md`). It is a bucket key: `bouncer-api` counts every public
+ * route per caller IP (the `x-appwrite-client-ip` Appwrite puts on the execution) and, when this id
+ * is present, per device as well, so one runaway install cannot spend its whole IP's allowance. A
+ * request without it is still limited, by its IP alone (`functions/api/src/rateLimit.js`).
  *
  * The id itself predates this file — the since-deleted favourites sync persisted
  * `appwrite_device_id`, and the same value is reused so a device does not acquire a second identity.
@@ -33,8 +34,8 @@ object DeviceIdentity {
     /**
      * The device id, or `"unidentified"` before [initialize] has run.
      *
-     * Never blank: a blank header would read to the server as a missing one, quietly moving every
-     * such request into the shared IP bucket where devices throttle each other.
+     * Never blank. The server ignores both a blank id and this placeholder as a device key, so such
+     * a request is limited by its IP bucket alone, which devices behind one address share.
      */
     val id: String get() = cached.ifEmpty { "unidentified" }
 

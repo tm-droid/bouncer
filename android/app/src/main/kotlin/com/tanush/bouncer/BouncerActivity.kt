@@ -1,9 +1,6 @@
 package com.tanush.bouncer
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -11,15 +8,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.tanush.bouncer.liveactivity.LiveUpdateNotifier
-import com.tanush.bouncer.managers.MatchSubscriptionManager
 import com.tanush.bouncer.managers.FavouriteTeamsManager
+import com.tanush.bouncer.managers.FixtureFollowUps
+import com.tanush.bouncer.managers.MatchSubscriptionManager
+import com.tanush.bouncer.managers.toFollowFixture
 import com.tanush.bouncer.services.AppUpdateGate
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.viewmodels.LiveActivityViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Main entry point for the Bouncer cricket app.
@@ -54,11 +60,11 @@ class BouncerActivity : ComponentActivity() {
         // Foreground-service starts are refused from the background, so a subscription made while
         // the app was closed only becomes a Live Update here.
         MatchSubscriptionManager.resumeLiveUpdates(this)
-        // Onboarding handles the permission prompt for new users.
-        // Only request here for users who already completed onboarding (pre-onboarding installs).
-        val onboardingDone = PreferencesHelper.getBoolean(this, PreferencesHelper.KEY_ONBOARDING_COMPLETE, false)
-            || FavouriteTeamsManager.favourites.value.isNotEmpty()
-        if (onboardingDone) requestNotificationPermissionIfNeeded()
+        // No notification permission request here. It used to fire the bare system dialog on every
+        // cold start for anyone without the permission, the user who said no in onboarding
+        // included. It is asked in context instead: onboarding, the bell, a reminder
+        // (`rememberNotificationAccess`), with a rationale before any second ask.
+        followFavouriteFixtures()
         // Only on a fresh launch. A recreation (theme, font scale, locale) hands back the same
         // intent, and reading it again reopened a match the reader had already closed.
         if (savedInstanceState == null) externalDeepLinkUri.value = intent?.dataString
@@ -88,22 +94,23 @@ class BouncerActivity : ComponentActivity() {
         externalDeepLinkUri.value = intent.dataString
     }
 
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val granted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                REQUEST_POST_NOTIFICATIONS
-            )
+    /**
+     * Every match list the screens load is checked for a favourite team's matches (followed for
+     * alerts) and for reminders waiting on a start time, and the favourites are re-checked when
+     * they change, which is what undoes a removed team's follows. The view model is the one the
+     * screens use: same owner, same default key.
+     */
+    private fun followFavouriteFixtures() {
+        val matches = ViewModelProvider(this)[LiveActivityViewModel::class.java]
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(matches.allMatches, FavouriteTeamsManager.favourites) { list, _ -> list }
+                    .collectLatest { list ->
+                        withContext(Dispatchers.IO) {
+                            FixtureFollowUps.onFixtures(applicationContext, list.map { it.toFollowFixture() })
+                        }
+                    }
+            }
         }
-    }
-
-    companion object {
-        private const val REQUEST_POST_NOTIFICATIONS = 4112
     }
 }

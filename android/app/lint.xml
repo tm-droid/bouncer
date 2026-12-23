@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- The Appwrite SDK ships a trust-all certificate manager that only `Client.setSelfSigned(true)` installs. It is
+         off by default and Bouncer never calls it. Scoped to the SDK's jar, so our own code is still checked. -->
+    <issue id="TrustAllX509TrustManager">
+        <ignore regexp="sdk-for-android-[0-9.]+/jars/classes\.jar" />
+    </issue>
+</lint>

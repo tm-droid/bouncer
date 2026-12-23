@@ -6,6 +6,7 @@ import com.tanush.bouncer.data.CacheConfig
 import com.tanush.bouncer.network.HttpClientProvider
 import com.tanush.bouncer.services.backoffDelayMs
 import com.tanush.bouncer.utils.sentryCaptureThrottled
+import io.appwrite.Client
 import io.appwrite.services.Realtime
 import io.appwrite.services.TablesDB
 import kotlinx.coroutines.CancellationException
@@ -23,6 +24,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Whether a subscription has been silent long enough to be presumed dead.
@@ -118,7 +120,7 @@ abstract class AppwriteTableClient(private val tag: String) {
                     try {
                         val client = AppwriteClient.client ?: break
                         val realtime = Realtime(client)
-                        installRealtimeErrorHook(realtime)
+                        installRealtimeErrorHook(client, realtime)
                         (handle as? java.io.Closeable)?.close()
                         handle = null
                         val serverError = CompletableDeferred<Throwable>()
@@ -298,9 +300,8 @@ abstract class AppwriteTableClient(private val tag: String) {
                 AppwriteReadGuard.recordSuccess(rows)
                 AppwriteUsageTracker.recordRead(rows)
             },
-            onFailure = { e ->
-                if (e !is CancellationException) AppwriteReadGuard.recordFailure(name, e)
-            }
+            // Cancellations included: recording one is what frees a cancelled probe's slot.
+            onFailure = { e -> AppwriteReadGuard.recordFailure(name, e) }
         )
         return result.getOrThrow()
     }
@@ -312,6 +313,10 @@ abstract class AppwriteTableClient(private val tag: String) {
      * budget had nothing standing in front of it. Returns null when the table is not configured or
      * the guard is blocking; failures are recorded (a 402 latches the write breaker) and rethrown so
      * each caller's existing handling is unchanged.
+     *
+     * A success is recorded on the guard as well as the usage tracker. It used to reach only the
+     * tracker, so a write probe that succeeded never closed the DB_WRITE breaker: one write 402
+     * latched it, persisted the latch, and switched writes off on that device for good.
      */
     protected suspend fun <T> guardedWrite(name: String, block: suspend (TablesDB) -> T): T? {
         val db = tablesDB ?: return null
@@ -321,12 +326,11 @@ abstract class AppwriteTableClient(private val tag: String) {
         }
         val result = runCatching { block(db) }
         result.fold(
-            onSuccess = { AppwriteUsageTracker.recordWrite() },
-            onFailure = { e ->
-                if (e !is CancellationException) {
-                    AppwriteReadGuard.recordFailure(name, e, AppwriteReadGuard.Quota.DB_WRITE)
-                }
-            }
+            onSuccess = {
+                AppwriteReadGuard.recordSuccess(quota = AppwriteReadGuard.Quota.DB_WRITE)
+                AppwriteUsageTracker.recordWrite()
+            },
+            onFailure = { e -> AppwriteReadGuard.recordFailure(name, e, AppwriteReadGuard.Quota.DB_WRITE) }
         )
         return result.getOrThrow()
     }
@@ -390,7 +394,8 @@ abstract class AppwriteTableClient(private val tag: String) {
     private companion object {
         /** Channels currently waiting on a subscription; each gets every server error frame. */
         val realtimeErrorSinks = java.util.concurrent.CopyOnWriteArrayList<(Throwable) -> Unit>()
-        private val realtimeErrorHookInstalled = AtomicBoolean(false)
+        /** The [Client] whose Realtime connection carries the hook; see [installRealtimeErrorHook]. */
+        private val realtimeErrorHookClient = AtomicReference<Client?>(null)
         const val REPORT_AFTER_FAILURES = 3
         const val REALTIME_REPORT_WINDOW_MS = 6 * 60 * 60_000L
 
@@ -398,12 +403,16 @@ abstract class AppwriteTableClient(private val tag: String) {
          * Route the SDK's Realtime error frames to [realtimeErrorSinks].
          *
          * SDK 25.1.0 threw an error frame from an unhandled coroutine and killed the process on
-         * launch while the project was paused (ANDROID-5Y). 27.1.0 hands it to `onError` instead,
-         * but keeps those callbacks in one process-wide list with no way to remove one, so this
-         * registers exactly once rather than once per `Realtime` instance.
+         * launch while the project was paused (ANDROID-5Y). Since 27.1.0 it goes to `onError`
+         * instead, and callbacks can only be removed by tearing the whole connection down. From
+         * 31.0.1 they live on the [Client]'s shared Realtime connection rather than in one
+         * process-wide list, so every `Realtime(client)` wrapper on the same client reaches the
+         * same list. Registering once per client, not once per wrapper, keeps it from growing by
+         * one callback per reconnect; keying on the client means a replaced client still gets one.
          */
-        fun installRealtimeErrorHook(realtime: Realtime) {
-            if (realtimeErrorHookInstalled.compareAndSet(false, true)) {
+        fun installRealtimeErrorHook(client: Client, realtime: Realtime) {
+            val hooked = realtimeErrorHookClient.get()
+            if (hooked !== client && realtimeErrorHookClient.compareAndSet(hooked, client)) {
                 realtime.onError { error, code ->
                     val cause = error ?: IOException("Realtime error frame, code $code")
                     realtimeErrorSinks.forEach { it(cause) }

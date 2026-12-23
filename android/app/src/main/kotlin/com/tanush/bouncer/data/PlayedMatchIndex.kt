@@ -22,7 +22,7 @@ object PlayedMatchIndex {
     private var repository: HighlightsRepository? = null
     private var scope: CoroutineScope? = null
 
-    // The Live list is re-fetched every 6s and is usually unchanged; an identical list is not
+    // The Live list is re-fetched every minute and is usually unchanged; an identical list is not
     // rewritten.
     private val lastRecorded = ConcurrentHashMap<String, List<CricketMatch>>()
 

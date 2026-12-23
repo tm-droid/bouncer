@@ -80,8 +80,10 @@ internal fun hasGraphs(
         derived.cumulativeScores.isNotEmpty(),
         derived.perOverRuns.isNotEmpty(),
         derived.matchPhases.isNotEmpty(),
+        // Each moment states the first side's chance, so it needs that side named.
+        derived.keyMoments.size >= KEY_MOMENTS_MIN,
     )
-    val unsided = listOf(derived.keyMoments.size >= KEY_MOMENTS_MIN, derived.worm != null, wheels)
+    val unsided = listOf(derived.worm != null, wheels)
     return (match.teams.size >= 2 && sided.any { it }) || unsided.any { it }
 }
 
@@ -106,9 +108,9 @@ private fun LazyListScope.graphsWinProbability(
         }
     }
     // The moments are the chart's own key events, so they sit under it.
-    if (derived.keyMoments.size >= KEY_MOMENTS_MIN) {
+    if (derived.keyMoments.size >= KEY_MOMENTS_MIN && match.teams.size >= 2) {
         item(key = "key_moments_header") { SectionHeaderV2(title = stringResource(R.string.overview_key_moments)) }
-        item(key = "key_moments_card") { HighlightMomentsCard(moments = derived.keyMoments) }
+        item(key = "key_moments_card") { HighlightMomentsCard(moments = derived.keyMoments, team1Name = match.teams[0].name) }
     }
     if (probabilityHistory.size >= 2 && match.teams.size >= 2) {
         item(key = "prediction_card") {

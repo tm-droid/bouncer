@@ -18,12 +18,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.ui.theme.*
@@ -62,35 +62,15 @@ fun HeadToHeadCard(
     team2Color: Color = BouncerDesignSystem.colors.statusInfo,
     modifier: Modifier = Modifier
 ) {
-    val colors = BouncerDesignSystem.colors
-    val hierarchy = BouncerDesignSystem.hierarchy
+    val colors = BouncerThemeV2.colors
     val team1 = match.teams.firstOrNull()
     val team2 = match.teams.getOrNull(1)
-    
-    // Ambient loop removed: motion in this app reports a state change, never idles.
-    // See BouncerCard's docs for the rule.
-    val shimmerOffset = 0.5f
 
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 0.dp,
-                shape = BouncerThemeV2.shapes.medium,
-                spotColor = hierarchy.secondary.primary.copy(alpha = 0.2f)
-            ),
-        colors = CardDefaults.cardColors(containerColor = colors.glassSurface),
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
         shape = BouncerThemeV2.shapes.medium,
-        border = BorderStroke(
-            0.5.dp,
-            Brush.linearGradient(
-                colors = listOf(
-                    hierarchy.secondary.secondary.copy(alpha = 0.3f * shimmerOffset),
-                    colors.glassBorder.copy(alpha = 0.3f),
-                    hierarchy.secondary.secondary.copy(alpha = 0.3f * (1 - shimmerOffset))
-                )
-            )
-        )
+        border = BorderStroke(1.dp, colors.divider)
     ) {
         Column(
             modifier = Modifier.padding(24.dp)
@@ -104,16 +84,14 @@ fun HeadToHeadCard(
                 Icon(
                     Icons.AutoMirrored.Filled.CompareArrows,
                     contentDescription = null,
-                    tint = hierarchy.secondary.primary,
+                    tint = colors.textSecondary,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    "HEAD TO HEAD",
-                    color = hierarchy.secondary.primary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 2.sp
+                    stringResource(R.string.common_head_to_head),
+                    style = BouncerThemeV2.typography.titleSmall,
+                    color = colors.onSurface
                 )
             }
             
@@ -126,8 +104,6 @@ fun HeadToHeadCard(
                 team1Wins = stats.team1Wins,
                 team2Wins = stats.team2Wins,
                 totalMatches = stats.totalMatches,
-                team1Color = team1Color,
-                team2Color = team2Color,
             )
             
             Spacer(modifier = Modifier.height(24.dp))
@@ -142,7 +118,7 @@ fun HeadToHeadCard(
             )
             
             Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(color = colors.glassBorder.copy(alpha = 0.2f))
+            HorizontalDivider(color = colors.divider)
             Spacer(modifier = Modifier.height(20.dp))
             
             // Match stats grid
@@ -169,16 +145,15 @@ fun HeadToHeadCard(
             }
             
             Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(color = colors.glassBorder.copy(alpha = 0.2f))
+            HorizontalDivider(color = colors.divider)
             Spacer(modifier = Modifier.height(20.dp))
             
             // Last 5 matches
             Text(
-                "LAST 5 MATCHES",
-                color = colors.textTertiary,
-                fontSize = 11.sp,
+                stringResource(R.string.h2h_last_five),
+                color = colors.textSecondary,
+                style = BouncerThemeV2.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
             
@@ -219,7 +194,7 @@ private fun OptionalScoreRecords(
     val records = listOf(stats.team1HighestScore, stats.team2HighestScore, stats.team1LowestScore, stats.team2LowestScore)
     if (records.none { it.isNotBlank() }) return
     Spacer(modifier = Modifier.height(24.dp))
-    HorizontalDivider(color = BouncerDesignSystem.colors.glassBorder.copy(alpha = 0.2f))
+    HorizontalDivider(color = BouncerThemeV2.colors.divider)
     Spacer(modifier = Modifier.height(20.dp))
     ScoreRecords(
         team1Name = team1Name,
@@ -240,10 +215,8 @@ private fun TeamWinsComparison(
     team1Wins: Int,
     team2Wins: Int,
     totalMatches: Int,
-    team1Color: Color,
-    team2Color: Color,
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -253,31 +226,21 @@ private fun TeamWinsComparison(
         TeamWinColumn(
             team = team1,
             wins = team1Wins,
-            color = team1Color,
             alignment = Alignment.Start
         )
         
         // VS Badge
         Box(
             modifier = Modifier
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            BouncerThemeV2.colors.surfaceVariant,
-                            colors.glassSurface
-                        )
-                    ),
-                    CircleShape
-                )
-                .border(1.dp, colors.glassBorder.copy(alpha = 0.3f), CircleShape)
+                .background(colors.surfaceVariant, CircleShape)
+                .border(1.dp, colors.divider, CircleShape)
                 .padding(16.dp)
         ) {
             Text(
-                "VS",
+                stringResource(R.string.hero_vs),
                 color = colors.textSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
+                style = BouncerThemeV2.typography.bodySmall,
+                fontWeight = FontWeight.Bold
             )
         }
         
@@ -285,7 +248,6 @@ private fun TeamWinsComparison(
         TeamWinColumn(
             team = team2,
             wins = team2Wins,
-            color = team2Color,
             alignment = Alignment.End
         )
     }
@@ -295,10 +257,9 @@ private fun TeamWinsComparison(
 private fun TeamWinColumn(
     team: CricketMatch.Team?,
     wins: Int,
-    color: Color,
     alignment: Alignment.Horizontal
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Column(
         horizontalAlignment = alignment,
         modifier = Modifier.width(100.dp)
@@ -310,8 +271,8 @@ private fun TeamWinColumn(
         // Team name
         Text(
             team?.acronym ?: team?.name?.take(3)?.uppercase() ?: "TM",
-            color = colors.textPrimary,
-            fontSize = 14.sp,
+            color = colors.onSurface,
+            style = BouncerThemeV2.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -321,11 +282,10 @@ private fun TeamWinColumn(
         
         // Wins
         Text(
-            "$wins WINS",
-            color = color,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = (-0.5).sp
+            pluralStringResource(R.plurals.h2h_team_wins, wins, wins),
+            color = colors.onSurface,
+            style = BouncerThemeV2.typography.titleLarge,
+            fontWeight = FontWeight.Black
         )
     }
 }
@@ -338,7 +298,7 @@ private fun WinPercentageBar(
     team1Color: Color,
     team2Color: Color
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     val total = (team1Wins + team2Wins + draws).coerceAtLeast(1)
     val team1Percent = team1Wins.toFloat() / total
     val team2Percent = team2Wins.toFloat() / total
@@ -364,13 +324,13 @@ private fun WinPercentageBar(
             Text(
                 "${(team1Percent * 100).toInt()}%",
                 color = team1Color,
-                fontSize = 14.sp,
+                style = BouncerThemeV2.typography.bodyMedium,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 "${(team2Percent * 100).toInt()}%",
                 color = team2Color,
-                fontSize = 14.sp,
+                style = BouncerThemeV2.typography.bodyMedium,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -388,7 +348,7 @@ private fun WinPercentageBar(
             
             // Background
             drawRoundRect(
-                color = colors.surface1,
+                color = colors.surfaceVariant,
                 size = size,
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
             )
@@ -431,7 +391,7 @@ private fun StatColumn(
     value: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -439,19 +399,19 @@ private fun StatColumn(
         Icon(
             icon,
             contentDescription = null,
-            tint = colors.textTertiary,
+            tint = colors.textSecondary,
             modifier = Modifier.size(18.dp)
         )
         Text(
             value,
-            color = colors.textPrimary,
-            fontSize = 20.sp,
+            color = colors.onSurface,
+            style = BouncerThemeV2.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
         Text(
             label,
-            color = colors.textTertiary,
-            fontSize = 11.sp,
+            color = colors.textSecondary,
+            style = BouncerThemeV2.typography.labelMedium,
             fontWeight = FontWeight.Medium
         )
     }
@@ -465,7 +425,7 @@ private fun LastFiveResults(
     team1Color: Color,
     team2Color: Color
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly
@@ -474,7 +434,7 @@ private fun LastFiveResults(
             val (color, text) = when (result) {
                 "W1" -> team1Color to team1Name
                 "W2" -> team2Color to team2Name
-                else -> colors.textTertiary to "D"
+                else -> colors.textSecondary to "D"
             }
             
             Box(
@@ -487,7 +447,7 @@ private fun LastFiveResults(
                 Text(
                     text,
                     color = color,
-                    fontSize = 11.sp,
+                    style = BouncerThemeV2.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -498,14 +458,14 @@ private fun LastFiveResults(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(colors.surface1, BouncerThemeV2.shapes.medium)
-                    .border(0.5.dp, colors.glassBorder.copy(alpha = 0.2f), BouncerThemeV2.shapes.medium),
+                    .background(colors.surfaceVariant, BouncerThemeV2.shapes.medium)
+                    .border(0.5.dp, colors.divider, BouncerThemeV2.shapes.medium),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     "-",
-                    color = colors.textMuted,
-                    fontSize = 11.sp,
+                    color = colors.textSecondary,
+                    style = BouncerThemeV2.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -524,7 +484,7 @@ private fun ScoreRecords(
     team1Color: Color,
     team2Color: Color
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
@@ -534,27 +494,26 @@ private fun ScoreRecords(
             modifier = Modifier.weight(1f)
         ) {
             Text(
-                "HIGHEST SCORE",
-                color = colors.textTertiary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
+                stringResource(R.string.h2h_highest_score),
+                color = colors.textSecondary,
+                style = BouncerThemeV2.typography.bodySmall,
+                fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(team1Name, color = team1Color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(": ", color = colors.textTertiary, fontSize = 12.sp)
-                Text(team1Highest, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(team1Name, color = team1Color, style = BouncerThemeV2.typography.bodySmall, fontWeight = FontWeight.Bold)
+                Text(": ", color = colors.textSecondary, style = BouncerThemeV2.typography.bodySmall)
+                Text(team1Highest, color = colors.onSurface, style = BouncerThemeV2.typography.bodyMedium, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(4.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(team2Name, color = team2Color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(": ", color = colors.textTertiary, fontSize = 12.sp)
-                Text(team2Highest, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(team2Name, color = team2Color, style = BouncerThemeV2.typography.bodySmall, fontWeight = FontWeight.Bold)
+                Text(": ", color = colors.textSecondary, style = BouncerThemeV2.typography.bodySmall)
+                Text(team2Highest, color = colors.onSurface, style = BouncerThemeV2.typography.bodyMedium, fontWeight = FontWeight.Bold)
             }
         }
         
@@ -563,7 +522,7 @@ private fun ScoreRecords(
             modifier = Modifier
                 .width(1.dp)
                 .height(60.dp)
-                .background(colors.glassBorder.copy(alpha = 0.2f))
+                .background(colors.divider)
         )
         
         // Lowest scores
@@ -572,27 +531,26 @@ private fun ScoreRecords(
             horizontalAlignment = Alignment.End
         ) {
             Text(
-                "LOWEST SCORE",
-                color = colors.textTertiary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
+                stringResource(R.string.h2h_lowest_score),
+                color = colors.textSecondary,
+                style = BouncerThemeV2.typography.bodySmall,
+                fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(team1Lowest, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(" :", color = colors.textTertiary, fontSize = 12.sp)
-                Text(team1Name, color = team1Color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(team1Lowest, color = colors.onSurface, style = BouncerThemeV2.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                Text(" :", color = colors.textSecondary, style = BouncerThemeV2.typography.bodySmall)
+                Text(team1Name, color = team1Color, style = BouncerThemeV2.typography.bodySmall, fontWeight = FontWeight.Bold)
             }
             Spacer(modifier = Modifier.height(4.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(team2Lowest, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text(" :", color = colors.textTertiary, fontSize = 12.sp)
-                Text(team2Name, color = team2Color, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(team2Lowest, color = colors.onSurface, style = BouncerThemeV2.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                Text(" :", color = colors.textSecondary, style = BouncerThemeV2.typography.bodySmall)
+                Text(team2Name, color = team2Color, style = BouncerThemeV2.typography.bodySmall, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -609,12 +567,12 @@ fun HeadToHeadChip(
     team2Abbrev: String,
     modifier: Modifier = Modifier
 ) {
-    val colors = BouncerDesignSystem.colors
+    val colors = BouncerThemeV2.colors
     Surface(
         modifier = modifier,
         color = BouncerThemeV2.colors.surfaceVariant,
         shape = BouncerThemeV2.shapes.small,
-        border = BorderStroke(0.5.dp, colors.glassBorder.copy(alpha = 0.3f))
+        border = BorderStroke(0.5.dp, colors.divider)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -624,13 +582,13 @@ fun HeadToHeadChip(
             Icon(
                 Icons.AutoMirrored.Filled.CompareArrows,
                 contentDescription = null,
-                tint = colors.textTertiary,
+                tint = colors.textSecondary,
                 modifier = Modifier.size(14.dp)
             )
             Text(
                 "$team1Abbrev $team1Wins-$team2Wins $team2Abbrev",
                 color = colors.textSecondary,
-                fontSize = 11.sp,
+                style = BouncerThemeV2.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
         }

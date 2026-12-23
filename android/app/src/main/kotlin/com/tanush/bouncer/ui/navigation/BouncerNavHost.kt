@@ -107,13 +107,7 @@ private fun NavGraphBuilder.primaryTabDestinations(
     onThemeModeChanged: (ThemeModeV2) -> Unit,
 ) {
     // Home Tab
-    composable(
-        BouncerScreen.Home.route,
-        enterTransition = { BouncerMotion.Transitions.tabEnter() },
-        exitTransition = { BouncerMotion.Transitions.tabExit() },
-        popEnterTransition = { BouncerMotion.Transitions.tabEnter() },
-        popExitTransition = { BouncerMotion.Transitions.tabExit() }
-    ) {
+    tabDestination(BouncerScreen.Home.route) {
         HomeScreenV2(
             viewModel = liveActivityViewModel,
             onMatchClick = onMatchClick,
@@ -127,13 +121,7 @@ private fun NavGraphBuilder.primaryTabDestinations(
     }
 
     // Series Tab
-    composable(
-        BouncerScreen.SeriesList.route,
-        enterTransition = { BouncerMotion.Transitions.tabEnter() },
-        exitTransition = { BouncerMotion.Transitions.tabExit() },
-        popEnterTransition = { BouncerMotion.Transitions.tabEnter() },
-        popExitTransition = { BouncerMotion.Transitions.tabExit() }
-    ) {
+    tabDestination(BouncerScreen.SeriesList.route) {
         SeriesListScreen(
             onSeriesClick = { seriesId ->
                 navController.navigateForward(BouncerScreen.SeriesDetail.createRoute(seriesId))
@@ -145,13 +133,7 @@ private fun NavGraphBuilder.primaryTabDestinations(
     }
 
     // News Tab (primary tab in V2)
-    composable(
-        BouncerScreen.News.route,
-        enterTransition = { BouncerMotion.Transitions.tabEnter() },
-        exitTransition = { BouncerMotion.Transitions.tabExit() },
-        popEnterTransition = { BouncerMotion.Transitions.tabEnter() },
-        popExitTransition = { BouncerMotion.Transitions.tabExit() }
-    ) {
+    tabDestination(BouncerScreen.News.route) {
         LaunchedEffect(Unit) { newsViewModel.ensureLoaded() }
         NewsScreenV2(
             viewModel = newsViewModel,

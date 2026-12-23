@@ -16,6 +16,7 @@ import org.json.JSONObject
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import com.tanush.bouncer.utils.sentryBreadcrumb
 
 /**
@@ -51,6 +52,9 @@ class PlayerCacheWorker(
                 SentryLevel.WARNING
             )
             retryOrFail()
+        } catch (e: CancellationException) {
+            // WorkManager stopping the run is not an unexpected error.
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Unexpected error in PlayerCacheWorker for '$playerName'", e)
             Sentry.captureException(e)

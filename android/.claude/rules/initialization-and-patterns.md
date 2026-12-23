@@ -11,19 +11,18 @@ Order matters for dependency + error isolation:
 
 0. **Diagnostics.start()** — starts Sentry unless the user has switched diagnostics off
 1. **Global exception handler** — Installed after Sentry. Logs the crash, then delegates to the previous handler (Sentry's), which records it as a fatal, unhandled event. It must not call `Sentry.captureException`: that sent every crash as a handled error first (ANDROID-5Y never looked like a crash)
-2. **TeamLogoManager.initialize()** — Team branding assets
-3. **TeamAcronymManager.initialize()** — Team shorthand text
-4. **FavouriteTeamsManager.initialize()** — Restore persisted user favorites
-5. **MatchSubscriptionManager.initialize()** — FCM match subscription state (lightweight, no I/O)
-6. **MatchCacheService.initDiskCache()** — Initialize Room database + disk cache, then **NewsDiskCache.initialize(cacheDir)**
-7. **AppwriteClient.initialize()** — Creates SDK singleton; sets `isReady = false` if keys blank
-8. **AppwriteClient.client?.ping()** — Fired on `Dispatchers.IO`; verifies connectivity
-9. **AppwriteAICache.initialize()** — Reads DB/table IDs, validates readiness
-10. **AppwriteHighlightsClient.initialize()** — Same pattern
-11. **NotificationInboxManager.initialize()** — Local notification inbox state
-12. **AppwriteRealtime subscriptions** — Registers highlights → Room upsert with `RealtimeLifecycleController`, which starts it on the first activity start (never in a background-only process). No AI-cache subscription.
-13. **CoilImageLoader** — Configure HTTP client + image loader (depends on cache directory from step 6)
-14. **ScorePollingWorker.enqueuePeriodicWork()** — Schedule background score updates via WorkManager
+2. **PreferenceStore.initialize()** — constructs the DataStore and starts its first read on `Dispatchers.IO`; **no read on the main thread**. An IO coroutine then `awaitHydrated()`s and restores the **AppwriteReadGuard** 402 latches, then reschedules reminders. (Both used to run on main behind a `runBlocking` `warmUp()`, paid by every FCM/WorkManager/widget wake.) A synchronous `PreferencesHelper` read that arrives before the first load joins it on its own thread rather than answering a default; `PreferenceStore.hydratedState` is there for a splash screen to hold on.
+3. **TeamLogoManager / TeamColorsLoader / PlayerImages** — on `Dispatchers.IO`
+4. **TeamAcronymManager.initialize()** — records the asset only; the 30 KB JSON is parsed on first use, or preloaded on IO when the first activity is created (`onFirstActivityCreated`)
+5. **FavouriteTeamsManager.initialize()** — Restore persisted user favorites
+6. **MatchSubscriptionManager.initialize()** — once, on IO; the worker schedule `join()`s that job so its first value is the saved set (it used to be initialised a second time for that)
+7. **MatchCacheService.initDiskCache()**, then **NewsDiskCache.initialize(cacheDir)**
+8. **AppwriteClient.initialize()** — Creates SDK singleton; sets `isReady = false` if keys blank. The reachability ping runs when the first activity starts, never in a background wake.
+9. **AppwriteAICache / AppwriteHighlightsClient / …Client.initialize()**
+10. **NotificationInboxManager.initialize()** — Local notification inbox state
+11. **AppwriteRealtime subscriptions** — Registers highlights → Room upsert with `RealtimeLifecycleController`, which starts it on the first activity start (never in a background-only process). No AI-cache subscription.
+12. **Coil** — not built in onCreate: `BouncerApp` is Coil's `ImageLoaderFactory`, so the loader is built on the first image request
+13. **Workers** — on IO after a short delay: SeriesSync, DatabaseCleanup, then ScorePollingWorker kept in step with the followed set
 
 Each step wrapped in `initializeSafely()` block (try-catch + Sentry breadcrumb). If one manager fails, others still initialize.
 
@@ -44,10 +43,10 @@ Each step wrapped in `initializeSafely()` block (try-catch + Sentry breadcrumb).
 ## Why This Order
 
 - Exception handler first: catches initialization failures
-- Logo/Acronym/MatchSubscription managers early: lightweight, no I/O
+- PreferenceStore before anything that reads a preference; its readers wait with `awaitHydrated()` off main
+- The read-guard latch restore runs as soon as the store is read; an Appwrite read that gets ahead of it can cost one refused request, which re-latches
 - MatchCacheService before Appwrite: `AppwriteHighlightsClient` Realtime callback writes to Room DAO, needs DB initialized first
 - Appwrite inits before Realtime subscriptions: subscriptions reference already-initialized clients
-- CoilImageLoader after MatchCacheService: HTTP client config depends on cache directory setup
 - ScorePollingWorker last: depends on all services ready
 
 ## Failure Isolation

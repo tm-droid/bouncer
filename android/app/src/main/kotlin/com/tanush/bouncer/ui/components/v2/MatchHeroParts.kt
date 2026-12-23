@@ -37,7 +37,8 @@ internal fun HeroScore(
         return
     }
     val ink = heroScoreInk(team, result, match.isLive)
-    HeroInningsScore(innings, team, isTest, heroScoreStyle(size), ink, alignEnd)
+    // One live region per screen: only the side batting in a live match announces its score.
+    HeroInningsScore(innings, team, isTest, heroScoreStyle(size), ink, alignEnd, live = match.isLive && team.isBatting)
 }
 
 @Composable
@@ -48,12 +49,13 @@ private fun HeroInningsScore(
     style: TextStyle,
     ink: Color,
     alignEnd: Boolean,
+    live: Boolean,
 ) {
     val current = innings.last()
-    val overs = team.overs.takeIf { it.isNotBlank() && it != NOT_STARTED_OVERS }?.let { displayOvers(it) }
+    val overs = heroOvers(team)
     val sentence = scoreSentence(team.name.ifBlank { team.acronym }, current.runs, spokenWickets(current, isTest), overs)
     Column(
-        modifier = Modifier.scoreSemantics(sentence),
+        modifier = Modifier.scoreSemantics(sentence, live = live),
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
     ) {
         if (isTest && innings.size > 1) {
@@ -69,6 +71,20 @@ private fun HeroInningsScore(
         if (overs != null) SmallScoreLine("($overs)")
     }
 }
+
+/**
+ * The sentence the hero speaks for [team]'s current innings ("India 187 for 4, 32.1 overs"), or
+ * null before the side has a score. The collapsed bar reuses it so the screen's single live region
+ * says the same thing whichever header is showing.
+ */
+@Composable
+internal fun teamScoreSentence(team: CricketMatch.Team, isTest: Boolean): String? {
+    val current = splitInningsScore(team.score).lastOrNull() ?: return null
+    return scoreSentence(team.name.ifBlank { team.acronym }, current.runs, spokenWickets(current, isTest), heroOvers(team))
+}
+
+private fun heroOvers(team: CricketMatch.Team): String? =
+    team.overs.takeIf { it.isNotBlank() && it != NOT_STARTED_OVERS }?.let { displayOvers(it) }
 
 @Composable
 private fun SmallScoreLine(text: String) {

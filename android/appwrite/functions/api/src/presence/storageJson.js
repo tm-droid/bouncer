@@ -1,7 +1,7 @@
 // Decoding for Appwrite Storage downloads.
 //
-// node-appwrite 15 inspects the file's mimeType: an `application/json` file comes back already
-// parsed, as a plain object, while anything else arrives as bytes. Every reader in this repo was
+// node-appwrite (15, and still 33) inspects the download's content type: an `application/json`
+// file comes back already parsed, as a plain object, while anything else arrives as bytes. Every reader in this repo was
 // written against the bytes case and called `Buffer.from(raw)` unconditionally, which throws
 //
 //   The first argument must be of type string or an instance of Buffer, ArrayBuffer, or Array
@@ -28,6 +28,24 @@ function isBytes(raw) {
 }
 
 /**
+ * [value] rebuilt from ordinary objects, as `JSON.parse` would have produced it.
+ *
+ * node-appwrite 22+ parses responses with json-bigint, which builds every object with
+ * `Object.create(null)` and turns an integer beyond 2^53 into a BigInt. A null-prototype object has
+ * no `hasOwnProperty`, `toString` or `constructor`, so `${obj}` and `obj.hasOwnProperty(k)` throw and
+ * `obj instanceof Object` is false; a BigInt makes `JSON.stringify` throw when the file is written
+ * back. node-appwrite 15 used `response.json()`, and every reader here was written against that.
+ */
+function plain(value) {
+  if (Array.isArray(value)) return value.map(plain);
+  if (typeof value === "bigint") return Number(value);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).map((key) => [key, plain(value[key])]));
+  }
+  return value;
+}
+
+/**
  * Parsed contents of a downloaded JSON file, whichever form the SDK returned.
  * Throws for genuinely malformed bytes — callers decide what a parse failure means.
  */
@@ -35,7 +53,7 @@ export function parseJsonFile(raw) {
   if (raw == null) return null;
   if (typeof raw === "string") return JSON.parse(raw);
   if (isBytes(raw)) return JSON.parse(Buffer.from(raw).toString("utf8"));
-  if (typeof raw === "object") return raw;
+  if (typeof raw === "object") return plain(raw);
   throw new TypeError(`Unsupported download type: ${typeof raw}`);
 }
 
@@ -44,5 +62,5 @@ export function fileText(raw) {
   if (raw == null) return "";
   if (typeof raw === "string") return raw;
   if (isBytes(raw)) return Buffer.from(raw).toString("utf8");
-  return JSON.stringify(raw);
+  return JSON.stringify(plain(raw));
 }

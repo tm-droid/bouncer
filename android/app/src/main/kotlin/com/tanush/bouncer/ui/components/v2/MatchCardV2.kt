@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -42,7 +41,7 @@ import com.tanush.bouncer.ui.homeCrestShared
 import com.tanush.bouncer.ui.screens.FormResult
 import com.tanush.bouncer.ui.screens.formResult
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.HapticsPreference
 import com.tanush.bouncer.utils.rememberHapticFeedback
 import androidx.compose.foundation.layout.heightIn
 
@@ -69,7 +68,6 @@ fun MatchCardV2(
     isFollowing: Boolean = false,
     /** Shows the bell. Its tap opens [MatchFollowSheet]. */
     followable: Boolean = false,
-    onSetReminder: () -> Unit = {},
     isFavouriteTeam: Boolean = false,
     /** Home rows only: the crests morph into the match header's when this match opens. */
     shareCrests: Boolean = false,
@@ -77,8 +75,7 @@ fun MatchCardV2(
     val colors = BouncerThemeV2.colors
     val spacing = BouncerThemeV2.spacing
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
 
     var showContextMenu by remember { mutableStateOf(false) }
     var showFollowSheet by remember { mutableStateOf(false) }
@@ -132,12 +129,16 @@ fun MatchCardV2(
         showFollowSheet = showFollowSheet,
         onDismissContextMenu = { showContextMenu = false },
         onDismissFollowSheet = { showFollowSheet = false },
-        onSetReminder = onSetReminder,
         isFollowing = isFollowing,
         openFollow = openFollow,
     )
 }
 
+/**
+ * The row's sheets. "Set reminder" used to call an `onSetReminder` parameter that no caller passed,
+ * so on every list in the app it closed the menu and did nothing. The row owns the reminder sheet
+ * now, the same one the match screen opens, and offers it only before the match starts.
+ */
 @Composable
 private fun MatchCardSheets(
     match: CricketMatch,
@@ -145,21 +146,30 @@ private fun MatchCardSheets(
     showFollowSheet: Boolean,
     onDismissContextMenu: () -> Unit,
     onDismissFollowSheet: () -> Unit,
-    onSetReminder: () -> Unit,
     isFollowing: Boolean,
     openFollow: (() -> Unit)?,
 ) {
+    var showReminderSheet by remember { mutableStateOf(false) }
     if (showContextMenu) {
         MatchContextMenuSheet(
             match = match,
             onDismiss = onDismissContextMenu,
-            onSetReminder = onSetReminder,
+            // Only before the start; one with no confirmed time yet keeps the reminder until it has one.
+            onSetReminder = { showReminderSheet = true }.takeIf { match.isUpcoming },
             isSubscribed = isFollowing,
             onSubscribeToggle = openFollow,
         )
     }
     if (showFollowSheet) {
         MatchFollowSheet(matchId = match.id, matchTitle = match.matchTitle, onDismiss = onDismissFollowSheet)
+    }
+    if (showReminderSheet) {
+        ReminderBottomSheet(
+            matchId = match.id,
+            matchTitle = match.matchTitle,
+            matchStartTime = match.startDateMs ?: 0L,
+            onDismiss = { showReminderSheet = false },
+        )
     }
 }
 
@@ -208,8 +218,7 @@ private fun MatchCardHeaderRow(
 @Composable
 private fun SubscribeBellButton(isSubscribed: Boolean, onToggle: () -> Unit) {
     val colors = BouncerThemeV2.colors
-    val context = LocalContext.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
     val haptics = rememberHapticFeedback()
     IconButton(
         onClick = {

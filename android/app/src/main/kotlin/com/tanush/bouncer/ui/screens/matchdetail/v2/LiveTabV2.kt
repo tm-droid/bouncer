@@ -20,7 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
-import com.tanush.bouncer.models.DRSReviewData
 import com.tanush.bouncer.models.MatchFlowData
 import com.tanush.bouncer.models.Scorecard
 import com.tanush.bouncer.models.ScrapedBatsman
@@ -101,14 +100,7 @@ private fun PartnershipLine(partnership: Pair<Int, Int>) {
 private fun LazyListScope.liveLatestReview(matchFlow: MatchFlowData?) {
     val latest = matchFlow?.drsReviews?.lastOrNull() ?: return
     item(key = "drs_card") {
-        DRSReviewCard(
-            review = DRSReviewData(
-                isSuccessful = latest.isUpheld,
-                over = latest.over,
-                decision = latest.decision,
-                umpireName = latest.umpireName,
-            ),
-        )
+        DRSReviewCard(review = latest)
     }
 }
 

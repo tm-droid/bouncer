@@ -21,7 +21,6 @@ class SentryOptionsConfig(
 
     companion object {
         private const val TAG = "SentryOptionsConfig"
-        private const val CAUSE_DEPTH = 6
         internal const val UI_LOAD_DEADLINE_MS = 15_000L
         private const val TRACES_SAMPLE_RATE = 0.2
         private const val LOW_END_TRACES_SAMPLE_RATE = 0.05
@@ -123,7 +122,11 @@ class SentryOptionsConfig(
      * without reflection, giving regression coverage on the noise-filter rules.
      */
     internal fun shouldDropEvent(event: SentryEvent): Boolean {
-        if (isCancellation(event.throwable)) return true
+        // Coroutine cancellations are deliberately NOT dropped here any more. They reached Sentry
+        // only because a `catch (e: Exception)` in suspend code captured them; the workers, widget
+        // code and startup now rethrow cancellation instead (utils/CoroutineHelpers.kt). Dropping
+        // every *CancellationException at the sink also hid that bug wherever it remains, so an
+        // event that still arrives names a catch site to fix.
         val exceptions = event.exceptions ?: return false
 
         for (sentryException in exceptions) {
@@ -138,15 +141,10 @@ class SentryOptionsConfig(
             //    already degrade and breadcrumb on them. Appwrite's 5xx stay: that host is ours.
             if (type == "SentryHttpClientException" && !isOwnBackend(event.request?.url)) return true
 
-            // 1. Benign cancellations (Coil image loads, OkHttp lifecycle, coroutines)
-            //    - type check: catches JobCancellationException, CancellationException, etc.
-            //    - value fallback: catches cases where the SDK stores a fully-qualified class
-            //      name or wraps the exception so the type field doesn't match the simple name.
-            //    - IGNORED_EXCEPTION_MESSAGES also covers SocketException (IOException subclass):
-            //      Sentry serializes the actual runtime type ("SocketException"), not "IOException".
+            // 1. Benign I/O closures (OkHttp's "Canceled", a peer closing the socket).
+            //    IGNORED_EXCEPTION_MESSAGES also covers SocketException (IOException subclass):
+            //    Sentry serializes the actual runtime type ("SocketException"), not "IOException".
             if (value in IGNORED_EXCEPTION_MESSAGES) return true
-            if (type.endsWith("CancellationException")) return true
-            if (value.contains("was cancelled")) return true
             if (type == "UnknownHostException") return true
             // HTTP/2 stream reset — only drop benign codes; INTERNAL_ERROR/PROTOCOL_ERROR are bugs
             if (type == "StreamResetException" &&
@@ -175,22 +173,6 @@ class SentryOptionsConfig(
             }
         }
 
-        return false
-    }
-
-    /**
-     * True when the captured throwable is, or wraps, a cancellation. The type-name test below
-     * cannot be the only one: in a release build R8 renames library-internal classes, so
-     * Compose's `LeftCompositionCancellationException` arrives here under a two-letter name and
-     * is only called that again once the server has deobfuscated it (ANDROID-53).
-     */
-    private fun isCancellation(throwable: Throwable?): Boolean {
-        var t = throwable
-        repeat(CAUSE_DEPTH) {
-            val current = t ?: return false
-            if (current is java.util.concurrent.CancellationException) return true
-            t = current.cause
-        }
         return false
     }
 

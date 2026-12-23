@@ -16,13 +16,13 @@ import com.tanush.bouncer.managers.NotificationInboxManager
 import com.tanush.bouncer.managers.NotificationItem
 import com.tanush.bouncer.ui.notifications.RichNotificationBuilder.CricketNotificationChannel
 import com.tanush.bouncer.ui.screens.NotificationPrefsManager
+import com.tanush.bouncer.utils.NotificationHelper
 import com.tanush.bouncer.utils.PreferencesHelper
 import com.tanush.bouncer.ui.widgets.WidgetSnapshotStore
 import com.tanush.bouncer.ui.widgets.WidgetUpdateWorker
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
-import kotlin.random.Random
 
 /**
  * Handles incoming Firebase Cloud Messaging notifications for live cricket updates.
@@ -36,14 +36,6 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
 
     companion object {
         private const val TAG = "BouncerFCM"
-
-        /**
-         * Window across which a topic-broadcast refresh is spread.
-         *
-         * Topic messages reach every installed device simultaneously, so an unspread fan-out is a
-         * self-inflicted thundering herd against both Cricbuzz and the Glance APIs.
-         */
-        private const val TOPIC_FANOUT_JITTER_MS = 60_000L
 
         // Data payload keys
         private const val KEY_TYPE = "type"
@@ -64,7 +56,7 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
         private const val TYPE_BOUNDARY = MatchAlertType.BOUNDARY
         private const val TYPE_SCORE_UPDATE = "score_update"
 
-        // Types sent by poll-live-matches Appwrite Function via cricket-live-updates topic
+        // The live-count broadcast's types, from the retired global topic (LEGACY_LIVE_UPDATES_TOPIC).
         private const val TYPE_MATCH_STARTED = "MATCH_STARTED"
         private const val TYPE_MATCH_ENDED = "MATCH_ENDED"
 
@@ -115,20 +107,12 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
 
         val type = data[KEY_TYPE] ?: return
 
-        // Topic messages from poll-live-matches (no match_id) — refresh widget + trigger score poll
+        // The retired global live-count broadcast. It refreshed a widget and enqueued a score poll
+        // on every install whenever the number of live matches anywhere changed; a message still
+        // in flight from an older server, or reaching a device that has not yet left the topic,
+        // does no work. A followed match's own topic carries its start and result.
         if (type == TYPE_MATCH_STARTED || type == TYPE_MATCH_ENDED) {
-            Log.d(TAG, "Live match state changed ($type), refreshing widget and triggering score poll")
-            Sentry.addBreadcrumb(Breadcrumb().apply {
-                category = "fcm"
-                message = "Widget refresh + score poll triggered by topic message: type=$type"
-                level = SentryLevel.INFO
-                setData("type", type)
-            })
-            // This arrives as a TOPIC broadcast, so every installed device handles it at the same
-            // instant. Without a spread they all hit Cricbuzz and the Glance APIs together.
-            val jitterMs = Random.nextLong(0, TOPIC_FANOUT_JITTER_MS)
-            WidgetUpdateWorker.triggerImmediateUpdate(applicationContext, jitterMs)
-            ScorePollingWorker.enqueueOneTimeWork(applicationContext, jitterMs)
+            Log.d(TAG, "Ignoring retired live-count broadcast ($type)")
             return
         }
 
@@ -159,7 +143,7 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
         // subscribed, but the preferences may have changed since, and the global switches and quiet
         // hours are never known server-side — so the decision is made here, every time.
         MatchSubscriptionManager.initialize(applicationContext)
-        val show = shouldShowMatchAlert(
+        val delivery = matchAlertDelivery(
             type = type,
             prefs = MatchSubscriptionManager.alertsFor(matchId),
             global = GlobalAlertSwitches(
@@ -173,7 +157,7 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
             // Nothing follows a result, so the topic is left whatever the user chose to see.
             MatchSubscriptionManager.setAlerts(matchId, MatchAlertPrefs.NONE)
         }
-        if (!show) {
+        if (delivery == AlertDelivery.DROP) {
             Log.d(TAG, "Alert not shown: type=$type matchId=$matchId")
             return
         }
@@ -190,6 +174,10 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
                 type = inboxType(type, data[KEY_EVENT]),
             )
         )
+        if (delivery == AlertDelivery.INBOX_ONLY) {
+            Log.d(TAG, "Quiet hours: alert kept in the inbox only, type=$type matchId=$matchId")
+            return
+        }
 
         showNotification(
             tag = notificationTag(matchId),
@@ -242,7 +230,7 @@ class BouncerFirebaseMessagingService : FirebaseMessagingService() {
         // Tap → open match in BouncerActivity
         val contentIntent = Intent(this, BouncerActivity::class.java).apply {
             data = android.net.Uri.parse("app://bouncer/match/$matchId")
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = NotificationHelper.TAP_FLAGS
         }
         val contentPendingIntent = PendingIntent.getActivity(
             this, requestBase, contentIntent, pendingIntentFlags

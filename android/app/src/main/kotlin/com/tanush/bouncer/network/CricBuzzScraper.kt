@@ -14,6 +14,7 @@ import com.tanush.bouncer.models.StatusSignal
 import com.tanush.bouncer.models.ScrapedBatsman
 import com.tanush.bouncer.models.ScrapedBowler
 import com.tanush.bouncer.models.Scorecard
+import com.tanush.bouncer.network.models.SanwebMatchSummary
 import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
@@ -351,6 +352,59 @@ class CricBuzzScraper {
 
     /** One `{matchInfo, matchScore}` object as a match, or null if it is not one. For [SeriesDetailScraper]. */
     internal fun matchOf(obj: JsonObject): CricketMatch? = parseMatchObject(obj)
+
+    /**
+     * One match of a server-published `{type}-matches` file, built the way [parseMatchObject] builds
+     * a scraped one, or null when the summary names fewer than two sides (a file written before
+     * summaries carried them).
+     *
+     * `match-sync`'s `matchlist.js` reads the same `matchInfo`/`matchScore` fields this class does,
+     * so everything a list row needs arrives except the venue, Cricbuzz's crest image id, the toss
+     * and the umpires: the crest falls back to the bundled map, and the caller carries the others
+     * over from a scraped copy of the same match where it has one.
+     */
+    internal fun matchOfPublished(summary: SanwebMatchSummary): CricketMatch? {
+        val side1 = summary.teams.getOrNull(0) ?: return null
+        val side2 = summary.teams.getOrNull(1) ?: return null
+        val team1 = side1.name
+        val team2 = side2.name
+        val matchType = mapMatchFormat(summary.matchFormat).ifBlank {
+            determineMatchType("$team1 vs $team2 ${summary.matchDesc}")
+        }
+        val competitionType = classifyCompetitionType(summary.seriesName, summary.matchDesc)
+        val scoreFields = MatchScoreFields(
+            team1Score = side1.score,
+            team2Score = side2.score,
+            team1Overs = side1.overs,
+            team2Overs = side2.overs,
+            team1IsBatting = side1.isBatting,
+            team2IsBatting = side2.isBatting,
+        )
+        val startMs = summary.startDate.toLongOrNull()
+        return CricketMatch(
+            id = summary.id,
+            seriesId = summary.seriesId,
+            matchTitle = "$team1 vs $team2",
+            matchType = matchType,
+            status = summary.status,
+            teams = listOf(
+                cricketTeam(team1, side1.teamId, side1.score, side1.overs, side1.isBatting),
+                cricketTeam(team2, side2.teamId, side2.score, side2.overs, side2.isBatting),
+            ),
+            venue = "",
+            date = startMs?.let { MatchStartTime.of(it).date } ?: "Today",
+            matchTime = "",
+            score = buildMatchScore(scoreFields),
+            currentStatus = summary.status,
+            info = summary.state.ifBlank { "Live" },
+            category = competitionType,
+            gender = matchGender(summary.seriesName, team1, team2),
+            competitionType = competitionType,
+            seriesName = summary.seriesName,
+            matchDesc = summary.matchDesc,
+            startDateMs = startMs,
+        )
+    }
 
     private fun parseMatchObject(obj: JsonObject): CricketMatch? {
         try {

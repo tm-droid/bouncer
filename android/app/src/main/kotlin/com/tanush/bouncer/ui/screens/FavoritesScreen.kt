@@ -65,7 +65,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -77,10 +76,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanush.bouncer.R
 import com.tanush.bouncer.managers.FavouriteTeamsManager
+import com.tanush.bouncer.managers.TeamAcronymManager
 import com.tanush.bouncer.ui.components.v2.BouncerCard
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.PreferencesHelper
+import com.tanush.bouncer.utils.HapticsPreference
 import kotlinx.coroutines.launch
 
 /** The side's place in the saved order, as a quiet tabular figure — it was a gold badge. */
@@ -108,7 +108,6 @@ fun FavoritesScreen(
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
     val spacing = BouncerThemeV2.spacing
-    val context = LocalContext.current
     val resources = LocalResources.current
 
     val favorites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
@@ -135,7 +134,7 @@ fun FavoritesScreen(
 
     var reorderableFavorites by remember(favorites) { mutableStateOf(favorites.toList()) }
     val haptic = LocalHapticFeedback.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
 
     Box(
         modifier = Modifier
@@ -337,7 +336,12 @@ fun FavoritesScreen(
         AddTeamBottomSheet(
             currentFavorites = favorites,
             onDismiss = { showAddTeamSheet = false },
-            onTeamSelected = { teamName -> FavouriteTeamsManager.add(teamName) },
+            onTeamSelected = { teamName ->
+                // add() refuses past the cap; say so rather than close on nothing.
+                if (!FavouriteTeamsManager.add(teamName)) {
+                    scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.teams_favourites_full)) }
+                }
+            },
         )
     }
 }
@@ -454,9 +458,8 @@ private fun FavoriteTeamListRow(
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
     val spacing = BouncerThemeV2.spacing
-    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
+    val hapticEnabled = HapticsPreference.enabled
 
     BouncerCard(
         modifier = Modifier.fillMaxWidth(),
@@ -527,19 +530,13 @@ private fun AddTeamBottomSheet(
     var searchQuery by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
 
-    val popularTeams = listOf(
-        "India", "Australia", "England", "South Africa", "Pakistan",
-        "New Zealand", "West Indies", "Sri Lanka", "Bangladesh", "Afghanistan",
-        "Mumbai Indians", "Chennai Super Kings", "Royal Challengers Bengaluru",
-        "Kolkata Knight Riders", "Delhi Capitals", "Rajasthan Royals",
-        "Punjab Kings", "Sunrisers Hyderabad", "Gujarat Titans", "Lucknow Super Giants",
-    )
-
-    val filteredTeams = if (searchQuery.isBlank()) {
-        popularTeams.filterNot { currentFavorites.contains(it) }
-    } else {
-        popularTeams.filter { it.contains(searchQuery, ignoreCase = true) && !currentFavorites.contains(it) }
+    // Every side the app knows (~1,000), not the twenty this sheet used to search.
+    val catalogue = remember { TeamAcronymManager.allTeams() }
+    val filteredTeams = remember(searchQuery, currentFavorites) {
+        favouriteTeamResults(searchQuery, catalogue, currentFavorites)
     }
+    // At the cap a tap used to close the sheet and add nothing, with no word why.
+    val isFull = currentFavorites.size >= FavouriteTeamsManager.MAX_FAVOURITES
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -554,45 +551,53 @@ private fun AddTeamBottomSheet(
             verticalArrangement = Arrangement.spacedBy(spacing.lg),
         ) {
             Text(text = stringResource(R.string.favorites_add_team), style = typography.headlineMedium, color = colors.onSurface)
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text(stringResource(R.string.favorites_search_teams)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                shape = BouncerThemeV2.shapes.small,
-            )
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                items(filteredTeams, key = { it }) { teamName ->
-                    TeamSelectionRow(
-                        teamName = teamName,
-                        onClick = {
-                            onTeamSelected(teamName)
-                            onDismiss()
-                        },
-                    )
-                }
-                if (filteredTeams.isEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(spacing.xxxl),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (searchQuery.isBlank()) "All teams are already in favorites" else "No teams found",
-                                color = colors.textSecondary,
-                                style = typography.bodyMedium,
-                            )
+            if (isFull) {
+                Text(
+                    text = stringResource(R.string.teams_favourites_full),
+                    style = typography.bodyMedium,
+                    color = colors.textSecondary,
+                )
+            } else {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text(stringResource(R.string.favorites_search_teams)) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    shape = BouncerThemeV2.shapes.small,
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    items(filteredTeams, key = { it }) { teamName ->
+                        TeamSelectionRow(
+                            teamName = teamName,
+                            onClick = {
+                                onTeamSelected(teamName)
+                                onDismiss()
+                            },
+                        )
+                    }
+                    if (filteredTeams.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(spacing.xxxl),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (searchQuery.isBlank()) "All teams are already in favorites" else "No teams found",
+                                    color = colors.textSecondary,
+                                    style = typography.bodyMedium,
+                                )
+                            }
                         }
                     }
                 }

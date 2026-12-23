@@ -1,5 +1,4 @@
-import { Client, TablesDB, Query } from "node-appwrite-26";
-import { Client as StorageClient, Storage } from "node-appwrite";
+import { Client, TablesDB, Query, Storage } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { parseJsonFile } from "../presence/storageJson.js";
 import { finalIdsOldestFirst, planRun } from "./budget.js";
@@ -52,8 +51,9 @@ export default async ({ res, log, error }) => {
   const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
   const project = process.env.APPWRITE_FUNCTION_PROJECT_ID;
   const key = process.env.APPWRITE_API_KEY;
-  const db = new TablesDB(new Client().setEndpoint(endpoint).setProject(project).setKey(key));
-  const storage = new Storage(new StorageClient().setEndpoint(endpoint).setProject(project).setKey(key));
+  const client = new Client().setEndpoint(endpoint).setProject(project).setKey(key);
+  const db = new TablesDB(client);
+  const storage = new Storage(client);
 
   const manifest = await fetchJson("manifest.json");
   let state = null;

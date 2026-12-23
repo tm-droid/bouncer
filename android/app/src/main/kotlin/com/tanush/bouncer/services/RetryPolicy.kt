@@ -1,11 +1,24 @@
 package com.tanush.bouncer.services
 
+import androidx.work.ListenableWorker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 /** Shared cap for runAttemptCount-based retry in WorkManager Workers. */
 const val WORKER_MAX_RETRIES = 3
+
+/**
+ * A failed run's result under the shared cap: retry while [runAttemptCount] is below
+ * [WORKER_MAX_RETRIES], then fail, calling [onExhausted] first. A failed periodic request still runs
+ * at its next period; a one-time request ends there. An uncapped `Result.retry()` on every exception
+ * retried a persistent failure for as long as it lasted.
+ */
+fun cappedRetry(runAttemptCount: Int, onExhausted: () -> Unit = {}): ListenableWorker.Result {
+    if (runAttemptCount < WORKER_MAX_RETRIES) return ListenableWorker.Result.retry()
+    onExhausted()
+    return ListenableWorker.Result.failure()
+}
 
 /** Ceiling for [backoffDelayMs] and [RetryPolicy.maxDelayMs] unless a caller overrides it. */
 const val DEFAULT_MAX_BACKOFF_MS = 30_000L

@@ -181,8 +181,10 @@ object AppwriteClient {
             // The device identifies itself so the server can rate-limit per device. This replaced
             // `x-bouncer-secret`, a shared secret compiled into BuildConfig and therefore readable
             // out of the APK — it gated nothing while implying it did. A device id is not a
-            // credential and is not treated as one: it is a bucket key, and a request without it
-            // simply falls into the server's IP bucket instead.
+            // credential and is not treated as one: `bouncer-api` counts every request against the
+            // caller's IP (`x-appwrite-client-ip`, set by Appwrite), and this id only adds a
+            // second, tighter bucket so one install behind a shared carrier IP cannot spend the
+            // whole IP's allowance. Leaving it out escapes nothing.
             val execution = functions.createExecution(
                 functionId = functionId.substringBefore('/'),
                 body = body,
@@ -194,6 +196,9 @@ object AppwriteClient {
             AppwriteUsageTracker.recordFunctionExecution(functionId)
             responseOrReport(functionId, execution)
         } catch (e: kotlinx.coroutines.CancellationException) {
+            // Not budget evidence, but a cancelled probe must free the probe slot or EXECUTIONS
+            // stays latched for the rest of the process.
+            AppwriteReadGuard.recordFailure("fn.$functionId", e, AppwriteReadGuard.Quota.EXECUTIONS)
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "executeFunction $functionId error: ${e.message}", e)
@@ -246,6 +251,8 @@ object AppwriteClient {
                 )
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
+            // As in executeFunctionDetailed: a cancelled probe must not wedge BANDWIDTH.
+            AppwriteReadGuard.recordFailure("storage.$fileId", e, AppwriteReadGuard.Quota.BANDWIDTH)
             throw e
         } catch (e: Exception) {
             Log.d(TAG, "downloadFile $bucketId/$fileId failed: ${e.message}")

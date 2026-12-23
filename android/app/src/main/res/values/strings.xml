@@ -285,12 +285,6 @@
     <string name="appearance_dark">Dark</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_system">System</string>
-    <string name="bowling_bowling">BOWLING</string>
-    <string name="bowling_dot_balls">Dot Balls</string>
-    <string name="bowling_dots">Dots</string>
-    <string name="bowling_economy">Economy</string>
-    <string name="bowling_extras">Extras</string>
-    <string name="bowling_team_bowling">TEAM BOWLING</string>
     <string name="commentary_maiden">MAIDEN</string>
     <string name="common_about">About</string>
     <string name="common_appearance">Appearance</string>
@@ -298,7 +292,7 @@
     <string name="common_cancel">Cancel</string>
     <string name="common_current_over">Current Over</string>
     <string name="common_favorite_teams">Favorite Teams</string>
-    <string name="common_head_to_head">HEAD TO HEAD</string>
+    <string name="common_head_to_head">Head to head</string>
     <string name="common_no_live_matches">No live matches</string>
     <string name="common_no_scorecard_available">No scorecard available</string>
     <string name="scorecard_wagon_covers">%1$s off %2$s</string>
@@ -317,9 +311,7 @@
     <string name="common_set_reminder">Set Reminder</string>
     <string name="common_share">Share</string>
     <string name="common_undo">Undo</string>
-    <string name="common_wickets">Wickets</string>
     <string name="common_win_probability">Win probability</string>
-    <string name="drs_review_in_progress">REVIEW IN PROGRESS</string>
     <string name="share_key_performer">KEY PERFORMER</string>
     <string name="share_match_momentum_stream">MATCH MOMENTUM STREAM</string>
     <string name="favorites_add">Add</string>
@@ -340,10 +332,6 @@
     <string name="historical_by_format">BY FORMAT</string>
     <string name="historical_historical_statistics">Historical Statistics</string>
     <string name="historical_recent_meetings">RECENT MEETINGS</string>
-    <string name="moments_impact">IMPACT</string>
-    <string name="moments_title">Key Moments</string>
-    <string name="moments_like">Like</string>
-    <string name="moments_moment_of_the_match">MOMENT OF THE MATCH</string>
     <string name="moments_overs">overs</string>
     <string name="live_current_score">Current Score</string>
     <string name="live_required_rr">Required RR</string>
@@ -352,7 +340,7 @@
     <string name="match_copy_match_id">Copy Match ID</string>
     <string name="match_following">Following</string>
     <string name="match_key_factors">Key factors</string>
-    <string name="match_momentum_summary">MOMENTUM SUMMARY</string>
+    <string name="match_momentum_summary">Momentum summary</string>
     <string name="prediction_factor_teams">Team strength and form</string>
     <string name="prediction_factor_ground">Ground</string>
     <string name="prediction_factor_elevens">Playing elevens</string>
@@ -439,17 +427,17 @@
     <string name="series_series_detail">Series Detail</string>
     <string name="settings_about_bouncer">About Bouncer</string>
     <string name="settings_boundary_alerts">Boundary Alerts</string>
-    <string name="settings_celebrate_every_four_and_six">Celebrate every four and six</string>
+    <string name="settings_celebrate_every_four_and_six">Fours and sixes, for matches whose bell has them on. Off here wins</string>
     <string name="settings_clear">Clear</string>
     <string name="settings_clear_app_cache">Clear App Cache</string>
     <string name="settings_clear_cache">Clear Cache?</string>
     <string name="settings_feel_the_game_with_vibrations">Feel the game with vibrations</string>
-    <string name="settings_get_notified_when_your_favorite_team">Alerts for the matches you follow</string>
+    <string name="settings_get_notified_when_your_favorite_team">Off here mutes every match, whatever its bell says</string>
     <string name="settings_haptic_feedback">Haptic Feedback</string>
     <string name="settings_share_diagnostics">Share diagnostics</string>
     <string name="settings_share_diagnostics_detail">Crash reports and usage data, sent to Sentry. Takes effect at once.</string>
     <string name="settings_live_match_alerts">Live Match Alerts</string>
-    <string name="settings_never_miss_a_crucial_wicket">Never miss a crucial wicket</string>
+    <string name="settings_never_miss_a_crucial_wicket">Wickets, for matches whose bell has them on. Off here wins</string>
     <string name="settings_re_run_the_onboarding_flow_to">Re-run the onboarding flow to update your teams and preferences</string>
     <string name="settings_redo_setup">Redo Setup</string>
     <string name="settings_reduced_motion">Reduced Motion</string>
@@ -465,16 +453,9 @@
     <string name="widget_check_the_app_for_schedule">Check the app for schedule</string>
     <string name="widget_choose_which_match_to_display_on">Choose which match to display on this widget</string>
     <string name="widget_confirm_selection">Confirm Selection</string>
-    <string name="widget_live">● LIVE</string>
-    <string name="widget_loading">Loading&#8230;</string>
     <string name="widget_no_matches_available">No Matches Available</string>
     <string name="widget_no_upcoming_matches">No upcoming matches</string>
-    <string name="widget_overs">Overs:</string>
-    <string name="widget_partnership">Partnership:</string>
-    <string name="widget_refresh">Refresh</string>
     <string name="widget_select_match">Select Match</string>
-    <string name="widget_tap_to_open_app">Tap to open app</string>
-    <string name="widget_until_match_starts">until match starts</string>
     <string name="widget_use_default">Use Default</string>
     <string name="notifications_off_notice">Notifications are off, so alerts and reminders won\'t arrive.</string>
     <string name="notifications_turn_on">Turn on</string>
@@ -483,7 +464,7 @@
     <string name="reminder_option_60">1 hour before</string>
     <string name="reminder_option_120">2 hours before</string>
     <string name="reminder_option_start">At match start</string>
-    <string name="reminder_saved_unconfirmed">Reminder saved. We\'ll notify you when times are confirmed</string>
+    <string name="reminder_saved_unconfirmed">Reminder saved. It\'s set once the start time is confirmed</string>
     <string name="reminder_time_passed">This time has already passed</string>
     <string name="reminder_set_at_start">Reminder set for the match start</string>
     <string name="reminder_set_before">Reminder set: %1$d min before</string>
@@ -638,7 +619,7 @@
     <string name="settings_redo_setup_confirm">Go through setup again to update your teams and preferences?</string>
     <string name="settings_redo_setup_action">Redo</string>
     <string name="settings_quiet_hours">Quiet hours</string>
-    <string name="settings_quiet_hours_subtitle">Mute match alerts during these hours</string>
+    <string name="settings_quiet_hours_subtitle">Alerts in these hours make no sound and wait in your inbox</string>
     <string name="settings_quiet_from">From</string>
     <string name="settings_quiet_until">Until</string>
     <string name="settings_quiet_live_card">Keep live score card pinned</string>
@@ -661,4 +642,71 @@
     <string name="about_share_message">Follow live cricket scores with Bouncer: %1$s</string>
     <string name="series_stats_sort_by">Sort by %1$s</string>
     <string name="search_suggestion_click_label">Search for %1$s</string>
+    <!-- Workstream D: alerts, reminders, follows and notification UX -->
+    <string name="settings_team_match_alerts">Your teams\' matches</string>
+    <string name="settings_team_match_alerts_subtitle">Follow every match your favourite teams play: wickets, milestones, start and result</string>
+    <string name="notifications_rationale_title">Turn on notifications?</string>
+    <string name="notifications_rationale_body">Bouncer only notifies you about the matches and teams you follow and the reminders you set. Android asks once more; after that, notifications can only be turned on in Settings.</string>
+    <string name="notifications_rationale_not_now">Not now</string>
+    <!-- End workstream D -->
+    <!-- Workstream F: navigation labels, onboarding pager, widget picker -->
+    <string name="nav_tab_home">Home</string>
+    <string name="nav_tab_series">Series</string>
+    <string name="nav_tab_news">News</string>
+    <string name="nav_tab_more">More</string>
+    <string name="onboarding_page_indicator">Page %1$d of %2$d</string>
+    <string name="widget_automatic_subtitle">A live match you follow, or else the first live match</string>
+
+    <!-- Workstream E: match detail cards -->
+    <!-- DRS review card: only facts the review record carries. -->
+    <string name="drs_latest_review">Latest review</string>
+    <string name="drs_reviewed_by">Reviewed by</string>
+    <string name="drs_team_batting">%1$s (batting)</string>
+    <string name="drs_team_bowling">%1$s (bowling)</string>
+    <string name="drs_over">Over</string>
+    <string name="drs_decision_challenged">Decision challenged</string>
+    <string name="drs_umpire">Umpire</string>
+    <string name="drs_outcome">Outcome</string>
+    <string name="drs_outcome_upheld">Upheld</string>
+    <string name="drs_outcome_struck_down">Struck down</string>
+    <!-- Key moments: the forecast after each moment and its move in percentage points. -->
+    <string name="key_moment_probability">%1$s %2$d%% to win</string>
+    <plurals name="key_moment_probability_swing">
+        <item quantity="one">%1$s %2$d%% to win, %3$+d point</item>
+        <item quantity="other">%1$s %2$d%% to win, %3$+d points</item>
+    </plurals>
+    <string name="key_moments_show_all">Show all %1$d</string>
+    <string name="key_moments_show_fewer">Show fewer</string>
+    <string name="match_phases_title">Match phases</string>
+    <string name="match_phase_overs">Overs %1$s</string>
+    <string name="match_phases_leader">%1$s won more phases</string>
+    <!-- Graphs tab cards. -->
+    <string name="graph_projected_score">Projected: %1$d</string>
+    <string name="graph_of_overs">of %1$d</string>
+    <plurals name="graph_required_from">
+        <item quantity="one">%1$d from %2$d over</item>
+        <item quantity="other">%1$d from %2$d overs</item>
+    </plurals>
+    <string name="run_rate_comparison_title">Run rate comparison</string>
+    <string name="run_rate_required_legend">Required (%1$s)</string>
+    <string name="run_rate_axis_overs">Overs</string>
+    <!-- Info tab head-to-head cards. -->
+    <string name="h2h_last_five">Last 5 matches</string>
+    <string name="h2h_highest_score">Highest score</string>
+    <string name="h2h_lowest_score">Lowest score</string>
+    <string name="h2h_wins_rate">wins (%1$d%%)</string>
+    <!-- NR is the scorecard abbreviation for no result. -->
+    <string name="h2h_no_result_short">NR %1$d</string>
+    <plurals name="h2h_team_wins">
+        <item quantity="one">%1$d win</item>
+        <item quantity="other">%1$d wins</item>
+    </plurals>
+    <plurals name="h2h_match_count">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
+    <!-- TalkBack: what a batter's "45 (32)" and a bowler's "4-0-30-2" mean, read when focused. -->
+    <string name="a11y_batter_runs_balls">%1$s runs off %2$s balls</string>
+    <string name="a11y_bowling_figures">%1$s for %2$s, overs %3$s, maidens %4$s</string>
+    <!-- End Workstream E -->
 </resources>

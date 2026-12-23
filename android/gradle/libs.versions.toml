@@ -2,7 +2,7 @@
 # ── Plugins ────────────────────────────────────────────────────────────────────
 agp = "9.3.0"
 kotlin = "2.4.20"
-sentry-gradle = "6.14.0"
+sentry-gradle = "6.29.0"
 # detekt 1.23.x embeds a Kotlin 1.9 frontend and cannot run on JDK 25 (see the jvmTarget pin and
 # the JBR-21 invocation in CLAUDE.md). Moving to the 2.x line is a separate change: 2.x reworks the
 # config schema, so it needs its own pass over app/config/detekt.yml.
@@ -23,7 +23,7 @@ navigation-compose = "2.9.8"
 okhttp = "5.4.0"
 coil = "2.7.0"
 jsoup = "1.23.2"
-appwrite = "27.1.0"
+appwrite = "32.0.0"
 play-app-update = "2.1.0"
 
 # ── Serialization & Logging ───────────────────────────────────────────────────
@@ -32,7 +32,6 @@ kotlinx-serialization = "1.11.0"
 kotlinx-coroutines = "1.11.0"
 
 # ── UI & Layout ────────────────────────────────────────────────────────────────
-palette = "1.0.0"
 work = "2.11.2"
 datastore = "1.2.1"
 
@@ -46,14 +45,18 @@ ksp = "2.3.12"
 # ── Paging ────────────────────────────────────────────────────────────────────
 
 # ── Firebase ──────────────────────────────────────────────────────────────────
-firebase-bom = "33.7.0"
+firebase-bom = "35.0.0"
 google-services = "4.5.0"
+
+# ── Sentry ────────────────────────────────────────────────────────────────────
+# The runtime SDK. The Gradle plugin's autoInstallation adds sentry-android and its integrations
+# (OkHttp, SQLite, ...) at this version (app/build.gradle.kts), and the sentry-bom library below
+# aligns them, so this one entry moves them all and Dependabot can see it. It used to be a string
+# inside the `sentry {}` block, which nothing bumped.
+sentry-android = "8.68.0"
 
 # ── Debug ─────────────────────────────────────────────────────────────────────
 leakcanary = "2.14"
-
-# ── Car App ───────────────────────────────────────────────────────────────────
-car-app = "1.7.0"
 
 # ── Security overrides (explicit patched versions for vulnerable transitive deps)
 
@@ -85,6 +88,7 @@ compose-ui = { module = "androidx.compose.ui:ui" }
 compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-material3-windowsizeclass = { module = "androidx.compose.material3:material3-window-size-class" }
 compose-material = { module = "androidx.compose.material:material" }
 compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation-compose" }
@@ -99,7 +103,6 @@ appwrite = { module = "io.appwrite:sdk-for-android", version.ref = "appwrite" }
 play-app-update-ktx = { module = "com.google.android.play:app-update-ktx", version.ref = "play-app-update" }
 
 # ── UI & Layout ────────────────────────────────────────────────────────────────
-palette = { module = "androidx.palette:palette", version.ref = "palette" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 datastore-preferences-core = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
@@ -123,13 +126,15 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
 # ── Firebase ──────────────────────────────────────────────────────────────────
 firebase-bom-lib = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
-firebase-messaging = { module = "com.google.firebase:firebase-messaging-ktx" }
+# The plain artifact: it has carried the Kotlin extensions since BoM 32.5.0, and the -ktx modules
+# were removed from the BoM in 34.0.0, which is why the 35.x bump could not resolve before.
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+
+# ── Sentry ────────────────────────────────────────────────────────────────────
+sentry-bom = { module = "io.sentry:sentry-bom", version.ref = "sentry-android" }
 
 # ── Debug ─────────────────────────────────────────────────────────────────────
 leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
-
-# ── Car App ───────────────────────────────────────────────────────────────────
-car-app = { module = "androidx.car.app:app", version.ref = "car-app" }
 
 # ── Security overrides ─────────────────────────────────────────────────────────
 

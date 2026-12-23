@@ -50,6 +50,7 @@
         <activity
             android:name=".BouncerActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:theme="@style/Theme.Bouncer.Splash">
             <intent-filter>
@@ -119,6 +120,27 @@
             android:name="androidx.glance.appwidget.action.InvisibleActionTrampolineActivity"
             tools:node="remove" />
 
+        <!-- sdk-for-android 29.0.0+ merges in the components of its MQTT Push service. Bouncer
+             never calls Push (its pushes are FCM), so they are removed: the exported boot
+             receiver would otherwise start this app's process on every boot and every update just
+             to run an empty Push tick, and the remoteMessaging foreground service would be an
+             entry point with nothing behind it. Drop a line only if Push is adopted. -->
+        <activity
+            android:name="io.appwrite.services.PushOpenActivity"
+            tools:node="remove" />
+        <service
+            android:name="io.appwrite.services.PushService"
+            tools:node="remove" />
+        <service
+            android:name="io.appwrite.services.PushJobService"
+            tools:node="remove" />
+        <receiver
+            android:name="io.appwrite.services.PushAlarmReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name="io.appwrite.services.PushBootReceiver"
+            tools:node="remove" />
+
         <!-- Widget Configuration Activity -->
         <activity
             android:name=".ui.widgets.WidgetConfigurationActivity"
@@ -170,26 +192,6 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
-
-        <!-- Android Auto car app service -->
-        <service
-            android:name=".auto.BouncerCarAppService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
-            </intent-filter>
-            <meta-data
-                android:name="com.google.android.gms.car.application"
-                android:resource="@xml/automotive_app_desc" />
-        </service>
-
-        <!-- Required by the Car App library: without it AppInfo throws when a host binds
-             BouncerCarAppService, so the Auto screen could not start. 6 is the level TabTemplate,
-             which TabbedScoreScreen is built on, was added at. -->
-        <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="6" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

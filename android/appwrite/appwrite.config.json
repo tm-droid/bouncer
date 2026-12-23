@@ -174,10 +174,7 @@
             "encryption": false,
             "antivirus": false,
             "$permissions": [
-                "read(\"any\")",
-                "create(\"any\")",
-                "update(\"any\")",
-                "delete(\"any\")"
+                "read(\"any\")"
             ]
         }
     ],
@@ -237,9 +234,7 @@
         {
             "$id": "user-favourites",
             "$permissions": [
-                "create(\"any\")",
-                "read(\"any\")",
-                "update(\"any\")"
+                "read(\"any\")"
             ],
             "databaseId": "bouncer-db",
             "name": "User Favourites",
@@ -500,9 +495,7 @@
         {
             "$id": "match-commentary",
             "$permissions": [
-                "create(\"any\")",
-                "read(\"any\")",
-                "update(\"any\")"
+                "read(\"any\")"
             ],
             "databaseId": "bouncer-db",
             "name": "Match Commentary",
@@ -607,9 +600,7 @@
         {
             "$id": "match-live-detail",
             "$permissions": [
-                "create(\"any\")",
-                "read(\"any\")",
-                "update(\"any\")"
+                "read(\"any\")"
             ],
             "databaseId": "bouncer-db",
             "name": "Match Live Detail",
@@ -661,9 +652,7 @@
         {
             "$id": "match-scorecard",
             "$permissions": [
-                "create(\"any\")",
-                "read(\"any\")",
-                "update(\"any\")"
+                "read(\"any\")"
             ],
             "databaseId": "bouncer-db",
             "name": "Match Scorecard",

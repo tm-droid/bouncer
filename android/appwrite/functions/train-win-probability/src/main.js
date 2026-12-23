@@ -26,6 +26,20 @@ export const MANIFEST_FILE_ID = "winprob-manifest";
 
 const mb = (bytes) => (bytes / 1024 / 1024).toFixed(2);
 
+/**
+ * [value] as `JSON.parse` would have built it. node-appwrite 33 parses a JSON download with
+ * json-bigint: every object has a null prototype and an integer past 2^53 is a BigInt. Same as
+ * `plain` in match-sync's storageJson.js.
+ */
+function plain(value) {
+  if (Array.isArray(value)) return value.map(plain);
+  if (typeof value === "bigint") return Number(value);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).map((key) => [key, plain(value[key])]));
+  }
+  return value;
+}
+
 /** Whatever the SDK handed back for a JSON download — bytes or an already-parsed object. */
 function parseDownload(raw) {
   if (raw == null) return null;
@@ -33,7 +47,7 @@ function parseDownload(raw) {
   if (Buffer.isBuffer(raw) || raw instanceof ArrayBuffer || ArrayBuffer.isView(raw)) {
     return JSON.parse(Buffer.from(raw).toString("utf8"));
   }
-  return raw;
+  return plain(raw);
 }
 
 async function putJson(storage, fileId, value) {

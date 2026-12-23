@@ -310,6 +310,17 @@ android {
         inputs.files(rootProject.file("appwrite/functions/match-sync/src/main.js"))
             .withPropertyName("matchSyncMainParitySource")
             .withPathSensitivity(PathSensitivity.RELATIVE)
+
+        // BouncerDatabaseMigrationPathTest replays every Room migration against the exported
+        // schemas. Same reasoning: undeclared, a new or edited schema JSON leaves the task
+        // UP-TO-DATE and the migration check never sees it.
+        inputs.dir(file("schemas"))
+            .withPropertyName("roomExportedSchemas")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+        // DataSafetyDocParityTest pins the Play Data safety answers to the manifest and code.
+        inputs.files(rootProject.file("docs/PLAYSTORELISTING.md"))
+            .withPropertyName("dataSafetyDoc")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     }
 
     // MigrationTestHelper loads the exported Room schemas from the instrumentation APK's assets.
@@ -319,7 +330,7 @@ android {
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 
     // The app ships English strings only; without this every library's translations (AndroidX,
-    // Material, Play services, Car App) are bundled for locales the UI never renders.
+    // Material, Play services) are bundled for locales the UI never renders.
     androidResources {
         localeFilters += "en"
     }
@@ -371,6 +382,7 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    implementation(libs.compose.material3.windowsizeclass)
     implementation(libs.compose.material.icons.extended)
 
     // Navigation
@@ -389,7 +401,6 @@ dependencies {
     implementation(libs.play.app.update.ktx)
 
     // UI & Layout
-    implementation(libs.palette)
     implementation(libs.work.runtime.ktx)
     implementation(libs.datastore.preferences)
 
@@ -420,8 +431,10 @@ dependencies {
     implementation(platform(libs.firebase.bom.lib))
     implementation(libs.firebase.messaging)
 
-    // Car App (Android Auto)
-    implementation(libs.car.app)
+    // Sentry: the runtime SDK and its integrations are added by the plugin's autoInstallation
+    // (the `sentry {}` block below), at the catalog's version. The BOM pins every io.sentry
+    // artifact to that same version, including any an integration pulls in transitively.
+    implementation(platform(libs.sentry.bom))
 
     // Security pins (#25 commons-lang3, #29 jdom2, #31 jose4j, #34/#35/#36 bouncycastle) live in
     // `configurations.all { resolutionStrategy.force }` below, which reaches every transitive use.
@@ -496,7 +509,14 @@ sentry {
             ?: System.getenv("SENTRY_AUTH_TOKEN")
             ?: ""
     )
-    includeSourceContext.set(true)
+    // CI's R8 check (`minifyReleaseWithR8` on pull requests and on pushes that do not bundle) passes
+    // -Pbouncer.sentryUpload=false: that release build is never shipped, so it must not upload a
+    // mapping or a source bundle, and on fork or Dependabot runs there is no auth token to do it
+    // with. Every other build, the Play bundle included, keeps uploading.
+    val sentryUploads = providers.gradleProperty("bouncer.sentryUpload").map { it.toBoolean() }.orElse(true)
+    autoUploadProguardMapping.set(sentryUploads)
+    autoUploadSourceContext.set(sentryUploads)
+    includeSourceContext.set(sentryUploads)
 
     // ── Performance & Tracing ────────────────────────────────────────────
     tracingInstrumentation {
@@ -518,7 +538,8 @@ sentry {
     // ── Auto-install Sentry SDK + integrations ──────────────────────────
     autoInstallation {
         enabled.set(true)
-        // Keep runtime SDK current for Session Replay / Logs / Metrics feature parity.
-        sentryVersion.set("8.43.2")
+        // From the version catalog (`sentry-android`), where Dependabot can bump it. A string
+        // here was invisible to it and fell 25 releases behind.
+        sentryVersion.set(libs.versions.sentry.android)
     }
 }

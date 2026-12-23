@@ -37,6 +37,10 @@ object MatchPresenceReporter {
      */
     internal const val RECENT_PING_MS = 60_000L
 
+    /** How the server keys a match id: `sanitizeMatchId` in `functions/api/src/presence/presencePlan.js`. */
+    private val SERVER_ID_DISALLOWED = Regex("[^a-zA-Z0-9._-]")
+    private const val SERVER_ID_MAX_LENGTH = 64
+
     private val lastAcceptedAt = ConcurrentHashMap<String, Long>()
 
     /** Replaced in tests. */
@@ -58,13 +62,17 @@ object MatchPresenceReporter {
         if (matchId.isBlank()) return false
         val nowMs = clock()
         if (pingedRecently(matchId, nowMs)) return true
-        return send(JSONObject().put("matchId", matchId).toString(), matchId)
-            .also { accepted -> if (accepted) markAccepted(listOf(matchId), nowMs) }
+        val accepted = send(JSONObject().put("matchId", matchId).toString(), listOf(matchId))
+        markAccepted(accepted, nowMs)
+        return matchId in accepted
     }
 
     /**
      * Every match in [matchIds] in one execution — the Live Update service follows several at once,
      * and one call per match per heartbeat would multiply executions by the number followed.
+     *
+     * True only when the backend accepted every match named; the ones it did accept are remembered
+     * either way, so a followed match that has ended does not cost the others their dedupe window.
      */
     suspend fun pingAll(matchIds: Collection<String>): Boolean {
         val nowMs = clock()
@@ -72,40 +80,66 @@ object MatchPresenceReporter {
         if (named.isEmpty()) return false
         val ids = named.filterNot { pingedRecently(it, nowMs) }
         if (ids.isEmpty()) return true
-        return send(JSONObject().put("matchIds", JSONArray(ids)).toString(), ids.joinToString(","))
-            .also { accepted -> if (accepted) markAccepted(ids, nowMs) }
+        val accepted = send(JSONObject().put("matchIds", JSONArray(ids)).toString(), ids)
+        markAccepted(accepted, nowMs)
+        return accepted.containsAll(ids)
     }
 
-    private suspend fun send(body: String, matchId: String): Boolean {
+    /**
+     * Which of [sent] the server says it stamped, from a 2xx body.
+     *
+     * A 2xx alone is not acceptance. The server answers `{ok: false}` with a 200 for a match that is
+     * on neither its live nor its upcoming list, and an older server answered a failed write the
+     * same way; counting those as accepted is how a real viewer's failed ping read as delivered.
+     * `accepted` names the stamped ids in the server's sanitised form; a body with `ok: true` and
+     * no list (a server older than that field) accepted all of them.
+     */
+    internal fun acceptedIds(body: String, sent: Collection<String>): Set<String> {
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return emptySet()
+        if (!json.optBoolean("ok", false)) return emptySet()
+        val list = json.optJSONArray("accepted") ?: return sent.toSet()
+        val stamped = (0 until list.length()).map { list.optString(it) }.filter { it.isNotEmpty() }.toSet()
+        return sent.filter { serverId(it) in stamped }.toSet()
+    }
+
+    /** The id as the server keys it. */
+    private fun serverId(matchId: String): String =
+        matchId.replace(SERVER_ID_DISALLOWED, "").take(SERVER_ID_MAX_LENGTH)
+
+    /** The ids of [sent] the backend accepted; empty for every failure. */
+    private suspend fun send(body: String, sent: List<String>): Set<String> {
+        val matchId = sent.joinToString(",")
         return try {
             // Detailed, not `executeFunction`: that flattens a latched EXECUTIONS guard, an
             // uninitialised SDK, a FAILED execution and a 4xx/5xx into one null, and the event this
             // path raises then could not say which. The server side is healthy far more often than
             // not, so the outcome class is the whole diagnosis.
             val outcome = AppwriteClient.executeFunctionDetailed(FUNCTION_ID, body)
-            if (outcome !is FunctionOutcome.Success) {
-                // A breadcrumb, not an event. Every way to get here is already reported, once, by
-                // `executeFunctionDetailed` under this function's id: an uninitialised SDK, a
-                // latched EXECUTIONS guard, a FAILED execution, and "returned HTTP <status>"
-                // (ANDROID-3H). The one case it deliberately does not report is the device being
-                // offline — and that case alone was most of what this capture raised (ANDROID-3M),
-                // because a `captureMessage` never reaches the exception filter that drops it.
+            val accepted = if (outcome is FunctionOutcome.Success) acceptedIds(outcome.body, sent) else emptySet()
+            if (accepted.isEmpty()) {
+                // A breadcrumb, not an event. Every non-2xx way to get here is already reported,
+                // once, by `executeFunctionDetailed` under this function's id: an uninitialised SDK,
+                // a latched EXECUTIONS guard, a FAILED execution, and "returned HTTP <status>"
+                // (ANDROID-3H) — a failed server-side write is a 503 now, so it is among them. The
+                // one case it deliberately does not report is the device being offline — and that
+                // case alone was most of what this capture raised (ANDROID-3M), because a
+                // `captureMessage` never reaches the exception filter that drops it. A 2xx with
+                // `ok: false` is the server declining a match it does not list as live or upcoming.
                 sentryBreadcrumb(
                     "service.presence",
                     "Presence ping not accepted — match-sync will treat this match as unwatched",
                     SentryLevel.WARNING,
                     mapOf("matchId" to matchId, "outcome" to outcomeLabel(outcome))
                 )
-                false
             } else {
                 sentryBreadcrumb(
                     "service.presence",
                     "Presence ping accepted",
                     SentryLevel.DEBUG,
-                    mapOf("matchId" to matchId)
+                    mapOf("matchId" to accepted.joinToString(","), "declined" to (sent - accepted).joinToString(","))
                 )
-                true
             }
+            accepted
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -114,7 +148,7 @@ object MatchPresenceReporter {
                 message = "Match presence ping failed: ${e.message}",
                 data = mapOf("matchId" to matchId)
             )
-            false
+            emptySet()
         }
     }
 
@@ -125,6 +159,6 @@ object MatchPresenceReporter {
     private fun outcomeLabel(outcome: FunctionOutcome): String = when (outcome) {
         is FunctionOutcome.HttpError -> "http_${outcome.statusCode}"
         FunctionOutcome.Unavailable -> "unavailable"
-        is FunctionOutcome.Success -> "success"
+        is FunctionOutcome.Success -> "declined"
     }
 }

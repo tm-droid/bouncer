@@ -284,6 +284,8 @@ class LiveMatchWidgetProvider : AppWidgetProvider() {
                     createTeamGradientProgressBitmap(winProbability, 200, 8, team1Color, widgetColors)
                 }
                 views.setImageViewBitmap(R.id.win_probability_bar, progressBitmap)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // The widget still renders without the win-probability bar; the failure is logged
                 // rather than discarded so a bitmap regression is visible.

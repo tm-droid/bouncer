@@ -46,8 +46,6 @@ class SharedPreferencesFileInventoryTest {
         "notification_inbox",
         "score_polling_cache",
         "widget_cache",
-        "widget_favorites",
-        "widget_muted",
         "widget_prefs",
     )
 

@@ -8,6 +8,7 @@ import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.data.remote.MatchLiveDetailPayload
 import com.tanush.bouncer.models.MatchStatus
 import com.tanush.bouncer.models.ScrapedBatsman
+import com.tanush.bouncer.network.models.SanwebMatchSummary
 import com.tanush.bouncer.services.MatchCacheService
 import com.tanush.bouncer.utils.sentryBreadcrumb
 import com.tanush.bouncer.viewmodels.alignedTo
@@ -33,6 +34,12 @@ object WidgetSnapshotSource {
      * only circumstance in which anything clears them.
      */
     suspend fun refresh(context: Context): WidgetSnapshot? {
+        val snapshot = refreshDefault(context)
+        refreshSelected(context, snapshot)
+        return snapshot
+    }
+
+    private suspend fun refreshDefault(context: Context): WidgetSnapshot? {
         val match = pickMatch(context)
         if (match == null) {
             val fallback = serverListSnapshot()
@@ -43,9 +50,58 @@ object WidgetSnapshotSource {
             WidgetSnapshotStore.write(context, fallback)
             return fallback
         }
-        val snapshot = withLiveDetail(snapshotOf(match), match)
+        val snapshot = withLiveDetail(snapshotOf(match), match.teams, over = match.isCompleted)
         WidgetSnapshotStore.write(context, snapshot)
         return snapshot
+    }
+
+    /**
+     * Rebuild the snapshot of every match a widget was pinned to in [WidgetConfigurationActivity].
+     *
+     * Read from the same caches as the automatic match. Only the open app fills those, so a pinned match they
+     * do not have is looked up in the server's lists: without that, a widget pinned to tomorrow's match showed
+     * the preview through the whole match. The live-detail merge runs only for a match that is in play.
+     */
+    private suspend fun refreshSelected(context: Context, automatic: WidgetSnapshot?) {
+        val ids = WidgetSelectionStore.selectedMatchIds(context)
+        val previous = WidgetSelectionStore.readSnapshots(context)
+        if (ids.isEmpty() && previous.isEmpty()) return
+        // First list wins: a match still in the live list is read from there, not from Recent.
+        val cached = cachedMatches().distinctBy { it.id }.associateBy { it.id }
+        val published = publishedMatches(idsToLookUp(ids, automatic?.matchId, freshIds(), previous))
+        val rebuilt = ids.mapNotNull { id ->
+            val snapshot = if (automatic?.matchId == id) automatic else pinnedSnapshot(published[id], cached[id], previous[id])
+            snapshot?.let { id to it }
+        }.toMap()
+        WidgetSelectionStore.writeSnapshots(context, resolveSelectedSnapshots(ids, rebuilt, previous))
+    }
+
+    /**
+     * The server's entry first: `idsToLookUp` asked for it because the cached one is missing or expired. The lists
+     * carry no short names, so those come from what is already known.
+     */
+    private suspend fun pinnedSnapshot(published: WidgetSnapshot?, cached: CricketMatch?, previous: WidgetSnapshot?): WidgetSnapshot? {
+        val local = cached?.let { snapshotOf(it) }
+        return when {
+            published != null -> withShortNames(published, previous ?: local)
+            cached != null && local != null && cached.isLive -> withLiveDetail(local, cached.teams)
+            else -> local
+        }
+    }
+
+    /** [ids] in the server's lists, live first. Reads the next list only while one is still missing. */
+    private suspend fun publishedMatches(ids: Set<String>): Map<String, WidgetSnapshot> {
+        val found = mutableMapOf<String, WidgetSnapshot>()
+        for (type in PUBLISHED_LISTS) {
+            if (found.keys.containsAll(ids)) break
+            CricketRepository.getMatches(type).getOrNull()?.matches.orEmpty()
+                .filter { it.id in ids && it.id !in found }
+                .forEach { summary ->
+                    val base = snapshotOf(summary)
+                    found[summary.id] = if (base.isLive) withLiveDetail(base, summary.cricketTeams()) else base
+                }
+        }
+        return found
     }
 
     /**
@@ -94,32 +150,6 @@ object WidgetSnapshotSource {
     }
 
     /**
-     * Merge the live-detail row over the list entry.
-     *
-     * Skipped for a finished match and for a row that has gone quiet: that row stops being written
-     * the instant its match leaves `live-matches.json`, so merging it over a list that has the
-     * result is the staleness `eb91dcd` fixed on the match-detail screen, on a different surface.
-     *
-     * Aligned by team id through [alignedTo] before anything is read out of it. The payload's
-     * `team1` slot is the side that batted FIRST, which is not `teams[0]`, and copying its score
-     * into slot one — which is what `ScorePollingWorker` did — attributes it to whichever side the
-     * list happened to list first.
-     */
-    private suspend fun withLiveDetail(base: WidgetSnapshot, match: CricketMatch): WidgetSnapshot {
-        if (match.isCompleted) return base
-        val snapshot = try {
-            AppwriteMatchDetailClient.getForMatch(match.id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            sentryBreadcrumb("widget", "Live detail fetch failed: ${e.message}", SentryLevel.WARNING)
-            null
-        } ?: return base
-        if (!snapshot.isFresh()) return base
-        return withDetail(base, snapshot.payload, match.teams)
-    }
-
-    /**
      * A snapshot from the server's `live-matches` file, which names the sides and nothing else.
      *
      * Reached only when the scraped cache has never been filled — a widget added before the app
@@ -127,8 +157,11 @@ object WidgetSnapshotSource {
      * writing blanks is the honest answer: the previous worker filled `team1_score` with the
      * innings being batted and left `team2_score` at whatever was there before.
      */
-    private suspend fun serverListSnapshot(): WidgetSnapshot? {
-        val summary = CricketRepository.getMatches("live").getOrNull()?.matches?.firstOrNull() ?: return null
+    private suspend fun serverListSnapshot(): WidgetSnapshot? =
+        CricketRepository.getMatches("live").getOrNull()?.matches?.firstOrNull()?.let { snapshotOf(it) }
+
+    /** A match as the server's lists carry it. */
+    internal fun snapshotOf(summary: SanwebMatchSummary): WidgetSnapshot {
         val team1 = summary.teams.getOrNull(0)
         val team2 = summary.teams.getOrNull(1)
         // The file used to carry `{id, title, status}` only, so the names had to be cut out of the
@@ -160,9 +193,6 @@ object WidgetSnapshotSource {
         )
     }
 
-    private fun abbr(team: CricketMatch.Team?): String =
-        team?.acronym?.takeIf { it.isNotBlank() } ?: team?.name.orEmpty()
-
     /** `"India vs Australia, 3rd ODI"` -> `"India"` / `"Australia"`. */
     internal fun splitTitle(title: String): Pair<String, String> {
         val separator = TITLE_SEPARATORS.firstOrNull { title.contains(it, ignoreCase = true) }
@@ -172,7 +202,41 @@ object WidgetSnapshotSource {
         return Pair(before, after.substringBefore(",").trim())
     }
 
+    private val PUBLISHED_LISTS = listOf("live", "recent", "upcoming")
     private val TITLE_SEPARATORS = listOf(" vs ", " v ")
+}
+
+private fun abbr(team: CricketMatch.Team?): String =
+    team?.acronym?.takeIf { it.isNotBlank() } ?: team?.name.orEmpty()
+
+/**
+ * Merge the live-detail row over the list entry.
+ *
+ * Skipped for a finished match and for a row that has gone quiet: that row stops being written
+ * the instant its match leaves `live-matches.json`, so merging it over a list that has the
+ * result is the staleness `eb91dcd` fixed on the match-detail screen, on a different surface.
+ *
+ * Aligned by team id through [alignedTo] before anything is read out of it. The payload's
+ * `team1` slot is the side that batted FIRST, which is not `teams[0]`, and copying its score
+ * into slot one — which is what `ScorePollingWorker` did — attributes it to whichever side the
+ * list happened to list first.
+ */
+private suspend fun withLiveDetail(
+    base: WidgetSnapshot,
+    teams: List<CricketMatch.Team>,
+    over: Boolean = false,
+): WidgetSnapshot {
+    if (over) return base
+    val snapshot = try {
+        AppwriteMatchDetailClient.getForMatch(base.matchId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        sentryBreadcrumb("widget", "Live detail fetch failed: ${e.message}", SentryLevel.WARNING)
+        null
+    } ?: return base
+    if (!snapshot.isFresh()) return base
+    return withDetail(base, snapshot.payload, teams)
 }
 
 /**

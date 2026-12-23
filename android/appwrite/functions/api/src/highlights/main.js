@@ -1,4 +1,4 @@
-import { Client, Databases } from "node-appwrite-26";
+import { Client, TablesDB } from "node-appwrite";
 import { initObservability, report, reportError, flushObservability } from "./observability.js";
 
 // Appwrite auto-injects APPWRITE_FUNCTION_API_ENDPOINT and APPWRITE_FUNCTION_PROJECT_ID.
@@ -72,7 +72,7 @@ const META_DOC_ID = "fetch-state";
 async function readDrySweeps(db, dbId, colId, error) {
   if (!colId) return 0;
   try {
-    const doc = await db.getDocument(dbId, colId, META_DOC_ID);
+    const doc = await db.getRow(dbId, colId, META_DOC_ID);
     return Number(doc?.[DRY_SWEEP_FIELD] ?? 0) || 0;
   } catch (e) {
     // A 404 is the ordinary first-run state and says nothing is wrong.
@@ -86,10 +86,10 @@ async function writeDrySweeps(db, dbId, colId, value, error) {
   if (!colId) return;
   const payload = { [DRY_SWEEP_FIELD]: value };
   try {
-    await db.updateDocument(dbId, colId, META_DOC_ID, payload);
+    await db.updateRow(dbId, colId, META_DOC_ID, payload);
   } catch (_) {
     try {
-      await db.createDocument(dbId, colId, META_DOC_ID, payload);
+      await db.createRow(dbId, colId, META_DOC_ID, payload);
     } catch (e) {
       error(`Failed to persist ${DRY_SWEEP_FIELD}: ${e?.message}`);
     }
@@ -190,7 +190,7 @@ export default async ({ req, res, log, error }) => {
     .setEndpoint(process.env.APPWRITE_FUNCTION_API_ENDPOINT)
     .setProject(process.env.APPWRITE_FUNCTION_PROJECT_ID)
     .setKey(process.env.APPWRITE_API_KEY ?? "");
-  const db = new Databases(client);
+  const db = new TablesDB(client);
 
   const nowMs = Date.now();
   const today = isoDate(nowMs);
@@ -333,7 +333,7 @@ export default async ({ req, res, log, error }) => {
     try {
       // Create first: most rows in a run are new, so this is one write instead of a guaranteed
       // failed update followed by a create.
-      await db.createDocument(HIGHLIGHTS_DB_ID, HIGHLIGHTS_COL_ID, docId, payload, ["read(\"any\")"]);
+      await db.createRow(HIGHLIGHTS_DB_ID, HIGHLIGHTS_COL_ID, docId, payload, ["read(\"any\")"]);
       upserted++;
       rememberSeen(h.id);
     } catch (e) {
