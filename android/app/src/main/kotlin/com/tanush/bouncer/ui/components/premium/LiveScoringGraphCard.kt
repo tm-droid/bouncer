@@ -1,393 +1,236 @@
 package com.tanush.bouncer.ui.components.premium
 
+import com.tanush.bouncer.ui.components.isLargeFont
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.FlowRow
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.analysis.CricketConstants
-import com.tanush.bouncer.analysis.MatchProjections
-import com.tanush.bouncer.ui.theme.*
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import java.util.Locale
 
 /**
- * Live scoring graph card
+ * The worm's two innings, cumulative score per completed over. Team 1 batted first, so once
+ * [team2Scores] has anything in it that is the innings being played.
  */
-
 data class LiveScoringData(
     val team1Name: String,
     val team2Name: String,
-    val team1Scores: List<Int>, // Cumulative scores per over
+    val team1Scores: List<Int>,
     val team2Scores: List<Int>,
+    /** Completed overs of the innings being played. */
     val currentOver: Int,
-    val projectedScore: Int,
+    /** Null when a projection would say nothing: a chase, a finished match, a Test. */
+    val projectedScore: Int?,
     val totalOvers: Int = 20,
     /** The match's shared chart pair — see `rememberMatchChartColors`. */
     val team1Color: Color,
     val team2Color: Color,
-)
+    val isLive: Boolean = false,
+    /** The server's figure for a live chase; null draws no requirement. */
+    val requiredRunRate: Double? = null,
+    val runsNeeded: Int? = null,
+    val ballsLeft: Int? = null,
+    /** The second side is batting, whether or not it has a completed over to draw. */
+    val chasing: Boolean = team2Scores.isNotEmpty(),
+    /** The live score, which runs ahead of the last completed over on the chart. */
+    val currentScore: Int = (if (chasing) team2Scores else team1Scores).lastOrNull() ?: 0,
+) {
+    val battingName: String get() = if (chasing) team2Name else team1Name
+    val battingScores: List<Int> get() = if (chasing) team2Scores else team1Scores
+    val maxOvers: Int get() = maxOf(team1Scores.size, team2Scores.size, totalOvers)
+}
 
+/** Run progression by over. The innings being played is the heavier line and carries the marker. */
 @Composable
 fun LiveScoringGraphCard(
     scoringData: LiveScoringData,
     modifier: Modifier = Modifier,
 ) {
-    val animatedProgress = remember { Animatable(0f) }
-
-    // No ambient loop. Motion in this app reports a state change (a score tick, a
-    // toggle); a permanent breathing glow reports nothing and is the kind of
-    // decoration this design system spends its budget away from.
-    val livePulse = 1f
-
+    val progress = remember { Animatable(0f) }
     LaunchedEffect(scoringData) {
-        animatedProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-        )
+        progress.animateTo(1f, tween(durationMillis = DRAW_MS, easing = FastOutSlowInEasing))
     }
-
-    val colors = BouncerThemeV2.colors
-    val statusInfoC = scoringData.team1Color
-    val goldDarkC = scoringData.team2Color
-    // A projection is not a result, so it is not drawn in the result green.
-    val projectionC = colors.textSecondary
-    val pointCoreC = colors.surface
-
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = BouncerThemeV2.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = BouncerThemeV2.colors.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-        ) {
-            // Header. A plain title: the gradient icon tile, the tracked caps and a blue "LIVE"
-            // (live is red, and the fixed header already says so) were decoration.
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
             Text(
                 text = stringResource(R.string.live_run_progression_by_over),
                 style = BouncerThemeV2.typography.titleMedium,
                 color = BouncerThemeV2.colors.onSurface,
             )
-
             Spacer(modifier = Modifier.height(12.dp))
-
-            // Legend
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                LegendItem(
-                    color = scoringData.team1Color,
-                    label = scoringData.team1Name,
-                    score = scoringData.team1Scores.lastOrNull() ?: 0,
-                )
-                LegendItem(
-                    color = scoringData.team2Color,
-                    label = scoringData.team2Name,
-                    score = if (scoringData.team2Scores.isNotEmpty()) scoringData.team2Scores.last() else null,
-                )
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                LegendItem(scoringData.team1Color, scoringData.team1Name, scoringData.team1Scores.lastOrNull())
+                LegendItem(scoringData.team2Color, scoringData.team2Name, scoringData.team2Scores.lastOrNull())
             }
-
             Spacer(modifier = Modifier.height(16.dp))
-
-            // Graph
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp)
-                    .clip(BouncerThemeV2.shapes.medium)
-                    .background(BouncerThemeV2.colors.surfaceVariant)
-                    .padding(16.dp),
-            ) {
-                val markerLift = BouncerThemeV2.colors.highlight.copy(alpha = 0.05f)
-                val gridLift = BouncerThemeV2.colors.highlight.copy(alpha = 0.08f)
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val width = size.width
-                    val height = size.height
-
-                    val maxScore = maxOf(
-                        scoringData.team1Scores.maxOrNull() ?: 0,
-                        scoringData.team2Scores.maxOrNull() ?: 0,
-                        scoringData.projectedScore,
-                    ).coerceAtLeast(1)
-
-                    val maxOvers = maxOf(
-                        scoringData.team1Scores.size,
-                        scoringData.team2Scores.size,
-                        20,
-                    )
-
-                    // Draw grid lines (dashed for subtlety)
-                    val gridLines = 4
-                    val gridDash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-                    for (i in 0..gridLines) {
-                        val y = height - (height * i / gridLines)
-                        drawLine(
-                            color = gridLift,
-                            start = Offset(0f, y),
-                            end = Offset(width, y),
-                            strokeWidth = 0.5.dp.toPx(),
-                            pathEffect = gridDash,
-                        )
-                    }
-
-                    // Draw vertical over markers
-                    val overMarkers = listOf(0, 6, 10, 15, 20).filter { it <= maxOvers }
-                    overMarkers.forEach { over ->
-                        val x = width * over / maxOvers
-                        drawLine(
-                            color = markerLift,
-                            start = Offset(x, 0f),
-                            end = Offset(x, height),
-                            strokeWidth = 1.dp.toPx(),
-                        )
-                    }
-
-                    // Draw team 2 scores (if available)
-                    if (scoringData.team2Scores.isNotEmpty()) {
-                        val path2 = Path().apply {
-                            scoringData.team2Scores.forEachIndexed { index, score ->
-                                val x = width * index / maxOvers
-                                val y = height - (height * score / maxScore)
-                                if (index == 0) {
-                                    moveTo(x, y)
-                                } else {
-                                    lineTo(x, y)
-                                }
-                            }
-                        }
-
-                        // Fill gradient
-                        val fill2 = Path().apply {
-                            addPath(path2)
-                            lineTo(width * (scoringData.team2Scores.size - 1) / maxOvers, height)
-                            lineTo(0f, height)
-                            close()
-                        }
-
-                        drawPath(
-                            path = fill2,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    goldDarkC.copy(alpha = 0.3f),
-                                    goldDarkC.copy(alpha = 0f),
-                                ),
-                            ),
-                        )
-
-                        drawPath(
-                            path = path2,
-                            color = goldDarkC,
-                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
-                        )
-                    }
-
-                    // Draw team 1 scores
-                    if (scoringData.team1Scores.isNotEmpty()) {
-                        val animatedScores = scoringData.team1Scores.take(
-                            (scoringData.team1Scores.size * animatedProgress.value).toInt().coerceAtLeast(1),
-                        )
-
-                        val path1 = Path().apply {
-                            animatedScores.forEachIndexed { index, score ->
-                                val x = width * index / maxOvers
-                                val y = height - (height * score / maxScore)
-                                if (index == 0) {
-                                    moveTo(x, y)
-                                } else {
-                                    lineTo(x, y)
-                                }
-                            }
-                        }
-
-                        // Fill gradient
-                        val fill1 = Path().apply {
-                            addPath(path1)
-                            lineTo(width * (animatedScores.size - 1) / maxOvers, height)
-                            lineTo(0f, height)
-                            close()
-                        }
-
-                        drawPath(
-                            path = fill1,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    statusInfoC.copy(alpha = 0.4f),
-                                    statusInfoC.copy(alpha = 0f),
-                                ),
-                            ),
-                        )
-
-                        drawPath(
-                            path = path1,
-                            color = statusInfoC,
-                            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                        )
-
-                        // Data-point markers at powerplay/milestone overs
-                        val milestoneOvers = setOf(0, 5, 9, 14, 19)
-                        animatedScores.forEachIndexed { index, score ->
-                            if (index in milestoneOvers && index < animatedScores.size - 1) {
-                                val mx = width * index / maxOvers
-                                val my = height - (height * score / maxScore)
-                                drawCircle(
-                                    color = statusInfoC,
-                                    radius = 2.5.dp.toPx(),
-                                    center = Offset(mx, my),
-                                )
-                            }
-                        }
-
-                        // Current point indicator
-                        if (animatedScores.isNotEmpty()) {
-                            val lastIndex = animatedScores.size - 1
-                            val lastX = width * lastIndex / maxOvers
-                            val lastY = height - (height * animatedScores.last() / maxScore)
-
-                            // Glow
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        statusInfoC.copy(alpha = 0.5f * livePulse),
-                                        statusInfoC.copy(alpha = 0f),
-                                    ),
-                                    center = Offset(lastX, lastY),
-                                    radius = 20.dp.toPx() * livePulse,
-                                ),
-                                center = Offset(lastX, lastY),
-                                radius = 20.dp.toPx() * livePulse,
-                            )
-
-                            drawCircle(
-                                color = statusInfoC,
-                                radius = 6.dp.toPx(),
-                                center = Offset(lastX, lastY),
-                            )
-                            drawCircle(
-                                color = pointCoreC,
-                                radius = 3.dp.toPx(),
-                                center = Offset(lastX, lastY),
-                            )
-                        }
-                    }
-
-                    // Projected score line
-                    if (scoringData.projectedScore > 0 && scoringData.team1Scores.isNotEmpty()) {
-                        val projectedY = height - (height * scoringData.projectedScore / maxScore)
-
-                        drawLine(
-                            color = projectionC.copy(alpha = 0.6f),
-                            start = Offset(0f, projectedY),
-                            end = Offset(width, projectedY),
-                            strokeWidth = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)),
-                        )
-                    }
-                }
-
-                // Projected score label
-                if (scoringData.projectedScore > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(colors.surface)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.graph_projected_score, scoringData.projectedScore),
-                            style = BouncerThemeV2.typography.labelMedium,
-                            color = colors.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Over markers
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                listOf("0", "6", "10", "15", "20").forEach { over ->
-                    Text(
-                        text = over,
-                        style = BouncerThemeV2.typography.numericSmall,
-                        color = BouncerThemeV2.colors.textSecondary,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Current stats
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                ScoringStatItem(
-                    label = stringResource(R.string.common_current_over),
-                    value = "${scoringData.currentOver}",
-                    subtext = stringResource(R.string.graph_of_overs, scoringData.totalOvers),
-                )
-
-                ScoringStatItem(
-                    label = stringResource(R.string.live_current_score),
-                    value = "${scoringData.team1Scores.lastOrNull() ?: 0}",
-                    subtext = scoringData.team1Name,
-                )
-
-                if (scoringData.team2Scores.isNotEmpty()) {
-                    val target = scoringData.team2Scores.last()
-                    val current = scoringData.team1Scores.lastOrNull() ?: 0
-                    val required = target - current + 1
-                    val oversRemaining = scoringData.totalOvers - scoringData.currentOver
-                    val totalBalls = scoringData.totalOvers * CricketConstants.BALLS_PER_OVER
-                    val ballsBowled = scoringData.currentOver * CricketConstants.BALLS_PER_OVER
-                    val rrr = MatchProjections.requiredRunRate(target + 1, current, ballsBowled, totalBalls) ?: 0.0
-
-                    ScoringStatItem(
-                        label = stringResource(R.string.live_required_rr),
-                        value = String.format(Locale.US, "%.2f", rrr),
-                        subtext = pluralStringResource(R.plurals.graph_required_from, oversRemaining, required, oversRemaining),
-                    )
-                }
+            WormChart(scoringData, progress = { progress.value })
+            Spacer(modifier = Modifier.height(8.dp))
+            OverAxisLabels(maxOvers = scoringData.maxOvers, modifier = Modifier.padding(horizontal = CHART_INSET))
+            if (scoringData.isLive) {
+                Spacer(modifier = Modifier.height(14.dp))
+                LiveFigures(scoringData)
             }
         }
     }
+}
+
+@Composable
+private fun WormChart(data: LiveScoringData, progress: () -> Float) {
+    val colors = BouncerThemeV2.colors
+    val grid = colors.divider
+    // A projection is not a result, so it is not drawn in the result green.
+    val projectionColor = colors.textSecondary
+    val core = colors.surface
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(200.dp)
+            .clip(BouncerThemeV2.shapes.medium)
+            .background(colors.surfaceVariant)
+            .padding(CHART_INSET),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val scale = WormScale(
+                maxOvers = data.maxOvers,
+                maxScore = (data.team1Scores + data.team2Scores + listOfNotNull(data.projectedScore)).maxOrNull() ?: 0,
+            )
+            drawGrid(scale, grid)
+            if (data.chasing) drawInnings(data.team1Scores, scale, data.team1Color, FINISHED_STROKE_DP)
+            val batting = if (data.chasing) data.team2Color else data.team1Color
+            val shown = data.battingScores.take((data.battingScores.size * progress()).toInt().coerceAtLeast(1))
+            drawInnings(shown, scale, batting, BATTING_STROKE_DP)
+            shown.lastOrNull()?.let { score ->
+                val end = with(scale) { point(shown.size, score) }
+                drawCircle(color = batting, radius = 6.dp.toPx(), center = end)
+                drawCircle(color = core, radius = 3.dp.toPx(), center = end)
+            }
+            data.projectedScore?.let { total ->
+                val y = with(scale) { point(0, total) }.y
+                drawLine(projectionColor, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = DASH)
+            }
+        }
+        data.projectedScore?.let { ProjectedLabel(it, Modifier.align(Alignment.TopEnd)) }
+    }
+}
+
+@Composable
+private fun ProjectedLabel(total: Int, modifier: Modifier = Modifier) {
+    val colors = BouncerThemeV2.colors
+    Text(
+        text = stringResource(R.string.graph_projected_score, total),
+        style = BouncerThemeV2.typography.labelMedium,
+        color = colors.onSurface,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(colors.surface)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+/** Over and score to a place on the canvas. Over 0 is the left edge: every innings starts at 0 for 0. */
+private class WormScale(val maxOvers: Int, maxScore: Int) {
+    private val top = maxScore.coerceAtLeast(1)
+
+    fun DrawScope.point(over: Int, score: Int) =
+        Offset(size.width * over / maxOvers.coerceAtLeast(1), size.height - size.height * score / top)
+}
+
+private fun DrawScope.drawGrid(scale: WormScale, color: Color) {
+    for (i in 0..GRID_LINES) {
+        val y = size.height * i / GRID_LINES
+        drawLine(color, Offset(0f, y), Offset(size.width, y), 0.5.dp.toPx(), pathEffect = DASH)
+    }
+    overTicks(scale.maxOvers).forEach { over ->
+        val x = with(scale) { point(over, 0) }.x
+        drawLine(color, Offset(x, 0f), Offset(x, size.height), 0.5.dp.toPx())
+    }
+}
+
+private fun DrawScope.drawInnings(scores: List<Int>, scale: WormScale, color: Color, strokeDp: Float) {
+    if (scores.isEmpty()) return
+    val line = Path().apply {
+        val start = with(scale) { point(0, 0) }
+        moveTo(start.x, start.y)
+        scores.forEachIndexed { index, score ->
+            val p = with(scale) { point(index + 1, score) }
+            lineTo(p.x, p.y)
+        }
+    }
+    drawPath(line, color, style = Stroke(width = strokeDp.dp.toPx(), cap = StrokeCap.Round))
+}
+
+/** The innings being played, in figures. A finished match has none: its totals are in the legend. */
+@Composable
+private fun LiveFigures(data: LiveScoringData) {
+    val figures = buildList {
+        add(LiveFigure(R.string.common_current_over, data.currentOver.toString(), stringResource(R.string.graph_of_overs, data.totalOvers)))
+        add(LiveFigure(R.string.live_current_score, data.currentScore.toString(), data.battingName))
+        data.requiredRunRate?.let { rate ->
+            val needed = requirementText(data.runsNeeded, data.ballsLeft)
+            add(LiveFigure(R.string.live_required_rr, String.format(Locale.US, "%.2f", rate), needed))
+        }
+    }
+    if (isLargeFont()) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            figures.forEach { ScoringStatItem(it, Alignment.Start) }
+        }
+    } else {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            figures.forEach { ScoringStatItem(it, Alignment.CenterHorizontally, Modifier.weight(1f)) }
+        }
+    }
+}
+
+private class LiveFigure(@param:StringRes val label: Int, val value: String, val subtext: String)
+
+@Composable
+private fun requirementText(runs: Int?, balls: Int?): String = when {
+    runs == null -> ""
+    balls == null -> pluralStringResource(R.plurals.graph_required_runs, runs, runs)
+    else -> pluralStringResource(R.plurals.graph_required_from, balls, runs, balls)
 }
 
 @Composable
@@ -426,16 +269,22 @@ private fun LegendItem(
 }
 
 @Composable
-private fun ScoringStatItem(
-    label: String,
-    value: String,
-    subtext: String,
-) {
+private fun ScoringStatItem(figure: LiveFigure, alignment: Alignment.Horizontal, modifier: Modifier = Modifier) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = label, style = typography.labelMedium, color = colors.textSecondary)
-        Text(text = value, style = typography.scoreMedium, color = colors.onSurface, fontWeight = FontWeight.Bold)
-        Text(text = subtext, style = typography.labelSmall, color = colors.textSecondary)
+    val textAlign = if (alignment == Alignment.Start) TextAlign.Start else TextAlign.Center
+    Column(modifier = modifier, horizontalAlignment = alignment) {
+        Text(stringResource(figure.label), style = typography.labelMedium, color = colors.textSecondary, textAlign = textAlign)
+        Text(figure.value, style = typography.scoreMedium, color = colors.onSurface, fontWeight = FontWeight.Bold)
+        if (figure.subtext.isNotEmpty()) {
+            Text(figure.subtext, style = typography.labelSmall, color = colors.textSecondary, textAlign = textAlign)
+        }
     }
 }
+
+private val CHART_INSET = 16.dp
+private val DASH = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+private const val DRAW_MS = 900
+private const val GRID_LINES = 4
+private const val FINISHED_STROKE_DP = 2f
+private const val BATTING_STROKE_DP = 3f

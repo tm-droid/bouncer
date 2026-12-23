@@ -58,6 +58,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     /** Everything that costs no Appwrite execution. Recomputed when the sources change. */
     private val _localResults = MutableStateFlow(SearchRepository.SearchResults())
 
+    /** The query [_localResults] answers. */
+    private var publishedQuery: String? = null
+
     /** The last online player answer and the normalised query it answers. */
     private val _networkPlayers = MutableStateFlow<Pair<String, List<PlayerSearchResult>>?>(null)
 
@@ -198,8 +201,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         newQuery: String,
         localResults: SearchRepository.SearchResults,
     ) {
-        // A confident local hit already answers the question; no need to spend an execution.
-        if (hasConfidentPlayer(localResults.players) ||
+        // The full name of a player already on the device needs no execution; a prefix of one does.
+        if (hasConfidentPlayer(newQuery, localResults.players) ||
             newQuery.trim().length < MIN_NETWORK_QUERY_LENGTH
         ) {
             _playerLookup.value = PlayerLookupState.IDLE
@@ -221,12 +224,16 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** In-memory matches, news and teams, plus the Room corpora, ranked together. */
+    /**
+     * In-memory matches, news and teams, plus the Room corpora, ranked together and published at once;
+     * then past players and head-to-head, which may wait on the network. Returns the full results, so
+     * [isLoading] holds back "no results" until every part has answered.
+     */
     private suspend fun performLocalSearch(newQuery: String): SearchRepository.SearchResults {
         val matches = _matches.value
         val corpus = corpora.corpusFor(matches)
         val favourites = FavouriteTeamsManager.favourites.value.toSet()
-        val results = coroutineScope {
+        val onDevice = coroutineScope {
             val live = async {
                 SearchRepository.search(
                     newQuery, matches, _news.value, corpus.teams, favourites, TeamLogoManager::getLogoUrl,
@@ -237,23 +244,26 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
             val past = async(Dispatchers.Default) {
                 PastMatchIndex.shared.value?.search(newQuery, matches, corpus.teams).orEmpty()
             }
-            val history = async { searchPastPlayers(newQuery) }
-            val h2h = async { searchHeadToHead(newQuery, corpus.teams) }
             live.await().let {
                 it.copy(
                     players = mergeLocalPlayers(it.players, players.await()),
                     series = series.await(),
                     pastMatches = past.await(),
-                    pastPlayers = history.await(),
-                    headToHead = h2h.await(),
                     coverageNotice = HistoryCoverage.afghanistanNotice(
                         newQuery, corpus.teams, getApplication<Application>().getString(R.string.history_missing_afghanistan),
                     ),
                 )
             }
         }
-        _localResults.value = results
-        return results
+        return publishInStages(
+            onDevice = onDevice,
+            previous = _localResults.value.takeIf { publishedQuery == newQuery },
+            pastPlayers = { searchPastPlayers(newQuery) },
+            headToHead = { searchHeadToHead(newQuery, corpus.teams) },
+        ) {
+            _localResults.value = it
+            publishedQuery = newQuery
+        }
     }
 
     fun onTabSelected(tab: SearchTab) {

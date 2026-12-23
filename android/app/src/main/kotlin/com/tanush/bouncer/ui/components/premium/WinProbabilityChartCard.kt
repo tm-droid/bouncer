@@ -1,11 +1,12 @@
 package com.tanush.bouncer.ui.components.premium
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,13 +32,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.models.WinProbabilityPoint
+import com.tanush.bouncer.ui.components.matchOverText
 import com.tanush.bouncer.ui.components.v2.BouncerCard
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.displayOvers
 
 /**
  * How the win probability moved over the match.
@@ -84,18 +81,21 @@ fun WinProbabilityChartCard(
             ) {
                 val midline = colors.textSecondary
                 val line = colors.onSurface
-                Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = spacing.sm, vertical = spacing.md)) {
-                    drawMidline(midline)
-                    if (probabilityHistory.size >= 2) {
-                        drawProbability(probabilityHistory, team1Color, team2Color, line, progress.value)
+                // The 50% label has its own strip: laid over the plot, it hid the latest reading.
+                Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    val plot = Modifier.weight(1f).fillMaxHeight()
+                    Canvas(modifier = plot.padding(start = spacing.sm, top = spacing.md, bottom = spacing.md)) {
+                        drawMidline(midline)
+                        if (probabilityHistory.size >= 2) {
+                            drawProbability(probabilityHistory, team1Color, team2Color, line, progress.value)
+                        }
                     }
+                    AxisLabel("50%", colors.textSecondary, Modifier)
                 }
                 AxisLabel(team1Name, team1Color, Modifier.align(Alignment.TopStart))
-                AxisLabel("50%", colors.textSecondary, Modifier.align(Alignment.CenterEnd))
                 AxisLabel(team2Name, team2Color, Modifier.align(Alignment.BottomStart))
             }
             OverAxis(probabilityHistory)
-            KeyMomentsList(probabilityHistory.filter { it.keyEvent != null }.takeLast(KEY_MOMENTS))
         }
     }
 }
@@ -118,15 +118,17 @@ private fun OverAxis(points: List<WinProbabilityPoint>) {
     val typography = BouncerThemeV2.typography
     Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Text(
-            text = stringResource(R.string.winprob_over_label, displayOvers(points.first().over.toString())),
+            text = matchOverText(points.first().over, points.first().innings, points.first().inningsOver),
             style = typography.numericSmall,
             color = colors.textSecondary,
+            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.weight(1f))
         Text(
-            text = stringResource(R.string.winprob_over_label, displayOvers(points.last().over.toString())),
+            text = matchOverText(points.last().over, points.last().innings, points.last().inningsOver),
             style = typography.numericSmall,
             color = colors.textSecondary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -179,40 +181,5 @@ private fun DrawScope.drawProbability(
  */
 internal fun probabilityY(probability: Float, height: Float): Float = height - probability.coerceIn(0f, 1f) * height
 
-@Composable
-private fun KeyMomentsList(keyEvents: List<WinProbabilityPoint>) {
-    if (keyEvents.isEmpty()) return
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-    Spacer(Modifier.height(spacing.md))
-    Text(text = stringResource(R.string.overview_key_moments), style = typography.titleSmall, color = colors.onSurface)
-    Spacer(Modifier.height(spacing.xs))
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        keyEvents.forEach { event ->
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(colors.onSurface))
-                Spacer(Modifier.width(spacing.sm))
-                Text(
-                    text = displayOvers(event.over.toString()),
-                    style = typography.numericSmall,
-                    color = colors.textSecondary,
-                    modifier = Modifier.width(OVER_COLUMN),
-                )
-                Text(
-                    text = event.keyEvent.orEmpty(),
-                    style = typography.bodyMedium,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
 private val CHART_HEIGHT = 180.dp
-private val OVER_COLUMN = 44.dp
 private const val FILL_ALPHA = 0.22f
-private const val KEY_MOMENTS = 3

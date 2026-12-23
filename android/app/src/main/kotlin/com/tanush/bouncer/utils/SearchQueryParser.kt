@@ -6,7 +6,8 @@ import com.tanush.bouncer.data.SearchRepository
  * A normalised query split into the words that name something and the facets that describe it.
  *
  * [text] is the query as typed (normalised, facet words kept). [words] drops the facet and "v"
- * tokens, so "ind v aus 2011 final" has words `[ind, aus]`. Facets only ever boost a ranking;
+ * tokens, so "ind v aus 2011 final" has words `[ind, aus]`, and so has a half-typed "ind v". A leading
+ * "v" is a name's initial and stays: "v kohli" is `[v, kohli]`. Facets only ever boost a ranking;
  * none of them filters, except a [pair], which needs both sides present in a match.
  */
 data class ParsedQuery(
@@ -28,6 +29,7 @@ data class ParsedQuery(
 }
 
 private val VERSUS_WORDS = setOf("vs", "v", "versus")
+private const val INITIAL_V = "v"
 private val FORMAT_WORDS = mapOf(
     "test" to "TEST", "tests" to "TEST", "odi" to "ODI", "odis" to "ODI",
     "t20i" to "T20I", "t20is" to "T20I", "t20" to "T20", "t20s" to "T20",
@@ -48,13 +50,14 @@ fun parseQuery(normalized: String): ParsedQuery {
     var i = 0
     while (i < tokens.size) i += scan.take(tokens, i)
     val content = scan.content
-    val split = content.indexOfFirst { it in VERSUS_WORDS }
-    val pair = if (split > 0 && split < content.lastIndex) {
+    // From the second word on: a query cannot open with "against", so a leading "v" is an initial.
+    val split = (1 until content.lastIndex).firstOrNull { content[it] in VERSUS_WORDS }
+    val pair = if (split != null) {
         content.subList(0, split).joinToString(" ") to content.subList(split + 1, content.size).joinToString(" ")
     } else null
     return ParsedQuery(
         text = normalized,
-        words = content.filter { it !in VERSUS_WORDS },
+        words = content.filterIndexed { index, word -> word !in VERSUS_WORDS || (index == 0 && word == INITIAL_V) },
         year = scan.year,
         season = scan.season,
         format = scan.format,

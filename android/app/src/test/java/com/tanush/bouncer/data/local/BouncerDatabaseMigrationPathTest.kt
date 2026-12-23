@@ -86,7 +86,8 @@ class BouncerDatabaseMigrationPathTest {
                 db.execSQL("DROP INDEX IF EXISTS idx_commentary_timestamp")
             }
         }
-        val problems = upgradeProblems(14, listOf(forgetsTheTable))
+        val path = listOf(forgetsTheTable) + BouncerDatabase.MIGRATIONS.filter { it.startVersion > 14 }
+        val problems = upgradeProblems(14, path)
         assertTrue(problems.toString(), problems.any { "commentary" in it && "left over" in it })
     }
 

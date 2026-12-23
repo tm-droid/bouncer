@@ -105,14 +105,30 @@ private fun countersOf(f: JsonObject?, swapped: Boolean): Map<String, Counters> 
         n?.let { format to Counters(it[0], it[if (swapped) 2 else 1], it[if (swapped) 1 else 2], it[3], it[4], it[5]) }
     }.filter { (_, c) -> c.played > 0 }.sortedByDescending { (_, c) -> c.played }.toMap()
 
+/**
+ * True when [sides] names the two teams of [others] in the opposite order.
+ *
+ * Both are known to be the same pair, so this only picks the better reading: more sides equal by name
+ * first, then more shared words. Asking whether one side looked alike read Melbourne Renegades' wins as
+ * Melbourne Stars'. A tie keeps the order as listed.
+ */
+internal fun isCrossed(sides: List<String>, others: List<String>): Boolean {
+    val exact = { pairs: List<Pair<String, String>> ->
+        pairs.count { (a, b) -> HistoryMatchLinker.canonical(a) == HistoryMatchLinker.canonical(b) }
+    }
+    val shared = { pairs: List<Pair<String, String>> ->
+        pairs.sumOf { (a, b) -> HistoryMatchLinker.sharedWords(a, b).size }
+    }
+    return compareBy(exact, shared).compare(sides.zip(others.reversed()), sides.zip(others)) > 0
+}
+
 /** Parses one pair file into the card models, in the caller's team order. Null when unreadable or empty. */
 internal fun cricsheetH2H(json: String, team1: String, team2: String, matchType: String?): H2HPair? {
     val root = runCatching { AppJson.parseToJsonElement(json) as JsonObject }.getOrNull() ?: return null
     val sides = (root["t"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
     if (sides.size != 2) return null
     // The file names its own sides in its own order; the caller's team1 may be either.
-    val swapped = !HistoryMatchLinker.sameOrRenamed(sides[0], archiveSideName(team1)) &&
-        HistoryMatchLinker.sameOrRenamed(sides[1], archiveSideName(team1))
+    val swapped = isCrossed(sides, listOf(archiveSideName(team1), archiveSideName(team2)))
     val counters = countersOf(root["f"] as? JsonObject, swapped)
     val format = if (matchType == null) counters.keys.firstOrNull() else h2hFormat(matchType, counters.keys)
     val chosen = counters[format ?: return null] ?: return null

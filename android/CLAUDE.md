@@ -6,7 +6,7 @@ Cricket live-scoring, match analytics and team management app. Kotlin/Compose, A
 
 ## Rules
 - Find the root cause before patching. Never suppress or filter errors (Sentry filters, swallowing try/catch) to hide a bug. When a bug spans many items, search for ALL occurrences before calling it fixed.
-- "Look at the app" or audit = read the code. Do not launch, screenshot or build mocked screens; never substitute mocks for real screens driven by the real ViewModels.
+- An audit = read the code. After a change you can see on screen, run the real app on the emulator and look at that screen (`verify` skill at the repo root: `../.claude/skills/verify/SKILL.md`). Never substitute mocks for real screens driven by the real ViewModels.
 - Audit-then-fix: trace transitive/build-classpath deps too, and verify each fix resolves the issue.
 - V2 naming: active screens carry the `V2` suffix; do not recreate deleted V1 files (see `docs/claude/code-style.md`).
 - Never delete manifest-registered classes or WorkManager workers on grep evidence alone. Do not reintroduce proguard keeps for models/DTOs or the blanket `-keep class com.tanush.bouncer.** { *; }`.

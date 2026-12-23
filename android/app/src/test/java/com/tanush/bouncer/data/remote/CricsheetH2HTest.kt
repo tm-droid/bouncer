@@ -1,8 +1,10 @@
 package com.tanush.bouncer.data.remote
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A trimmed `s/h2h/australia__india.json` as the history site publishes it. */
@@ -70,4 +72,33 @@ class CricsheetH2HTest {
         val stats = cricsheetH2H(json, "Australia", "India", "ODI")!!.stats
         assertEquals("", stats.team1HighestScore + stats.team2LowestScore)
     }
+
+    private val melbourne = """
+        {"t":["Melbourne Renegades","Melbourne Stars"],"g":"male","f":{"T20":[20,8,12,0,0,0]},
+         "m":[["1","2026-01-04","T20",1,null]]}
+    """.trimIndent()
+
+    @Test
+    fun `two sides of one city keep their own wins, in either caller order`() {
+        val stars = cricsheetH2H(melbourne, "Melbourne Stars", "Melbourne Renegades", "T20")!!
+        assertEquals(12, stats(stars).first)
+        assertEquals(8, stats(stars).second)
+        assertEquals("Melbourne Stars", stars.stats.lastWinner)
+        assertEquals(listOf("W1"), stars.stats.lastFiveResults)
+
+        val renegades = cricsheetH2H(melbourne, "Melbourne Renegades", "Melbourne Stars", "T20")!!
+        assertEquals(8 to 12, stats(renegades))
+        assertEquals("Melbourne Stars", renegades.stats.lastWinner)
+        assertEquals(listOf("W2"), renegades.stats.lastFiveResults)
+    }
+
+    @Test
+    fun `a renamed side is placed by the side that kept its name, then by shared words`() {
+        assertTrue(isCrossed(listOf("Kings XI Punjab", "Rajasthan Royals"), listOf("Rajasthan Royals", "Punjab Kings")))
+        assertFalse(isCrossed(listOf("Kings XI Punjab", "Rajasthan Royals"), listOf("Punjab Kings", "Rajasthan Royals")))
+        assertTrue(isCrossed(listOf("Kings XI Punjab", "Delhi Daredevils"), listOf("Delhi Capitals", "Punjab Kings")))
+        assertFalse(isCrossed(listOf("Kings XI Punjab", "Delhi Daredevils"), listOf("Punjab Kings", "Delhi Capitals")))
+    }
+
+    private fun stats(pair: H2HPair) = pair.stats.team1Wins to pair.stats.team2Wins
 }

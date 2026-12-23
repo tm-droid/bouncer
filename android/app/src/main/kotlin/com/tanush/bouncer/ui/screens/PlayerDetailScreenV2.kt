@@ -62,7 +62,6 @@ import com.tanush.bouncer.R
 import com.tanush.bouncer.models.FormatStats
 import com.tanush.bouncer.models.PlayerProfile
 import com.tanush.bouncer.network.PlayerImages
-import com.tanush.bouncer.network.PlayerProfileScraper
 import com.tanush.bouncer.services.PlayerCacheWorker
 import com.tanush.bouncer.ui.screens.player.playerBioItems
 import com.tanush.bouncer.ui.screens.player.playerRecentFormItems
@@ -108,13 +107,16 @@ fun PlayerDetailScreenV2(
     LaunchedEffect(playerName, cricbuzzId, retryCount) {
         // The profile on screen stays there while a refresh runs.
         loadState = LoadState.Loading
-        val refreshed = loadPlayerProfile(context, playerName, cricbuzzId) { loaded ->
+        val show = { loaded: PlayerProfile ->
             profile = loaded
             PlayerImages.register(loaded.id, loaded.name, loaded.imageUrl)
-            // Open on the first format that has stats; a refresh keeps the one being read.
-            if (selectedFormat !in loaded.stats) PROFILE_FORMATS.firstOrNull(loaded.stats::containsKey)?.let { selectedFormat = it }
+            selectedFormat = formatToOpen(selectedFormat, loaded)
         }
-        loadState = if (refreshed) LoadState.Success else LoadState.Error
+        loadPlayerProfile(context, playerName, cricbuzzId, onSaved = show) { loaded ->
+            show(loaded)
+            loadState = LoadState.Success
+        }
+        if (loadState != LoadState.Success) loadState = LoadState.Error
     }
 
     Scaffold(
@@ -128,13 +130,14 @@ fun PlayerDetailScreenV2(
         containerColor = colors.background,
     ) { padding ->
         val loaded = profile
+        val retry: () -> Unit = { retryCount++ }
         PullRefreshWrapperV2(
             isRefreshing = loadState == LoadState.Loading,
-            onRefresh = { retryCount++ },
+            onRefresh = retry,
         ) {
             when {
                 loaded == null && loadState == LoadState.Loading -> DelayedSkeleton(isLoading = true) { PlayerLoading(padding) }
-                loaded == null -> PlayerLoadError(padding, playerName) { retryCount++ }
+                loaded == null -> PlayerLoadError(padding, playerName, retry)
                 else -> PlayerProfileList(
                     padding = padding,
                     profile = loaded,
@@ -142,7 +145,7 @@ fun PlayerDetailScreenV2(
                     selectedFormat = selectedFormat,
                     onFormatSelected = { selectedFormat = it },
                     careerLink = careerLinkFor(careerRow, onHistoryCareerClick, loaded.name),
-                    onRetry = { retryCount++ }.takeIf { loadState == LoadState.Error },
+                    onRetry = retry.takeIf { loadState == LoadState.Error },
                 )
             }
         }
@@ -169,6 +172,14 @@ private fun PlayerTopBar(onBack: () -> Unit, onShare: () -> Unit, onCompareClick
     )
 }
 
+/**
+ * The format tab a loaded profile opens on: the one already chosen when the player has it, else the
+ * first they have. Loading runs again on the way back from Compare and on rotation.
+ */
+internal fun formatToOpen(selected: String, profile: PlayerProfile): String =
+    if (profile.stats.containsKey(selected)) selected
+    else PROFILE_FORMATS.firstOrNull(profile.stats::containsKey) ?: selected
+
 /** Shares the player's name and, when a numeric Cricbuzz id is known, the profile link. */
 private fun Context.sharePlayer(profile: PlayerProfile?, playerName: String, cricbuzzId: String?) {
     val name = profile?.name ?: playerName
@@ -190,25 +201,22 @@ private fun careerLinkFor(
  * (which answers from Room) about the same player and spent a page load on every open of a profile
  * some other device had already scraped.
  *
- * [onLoaded] runs as soon as a profile exists, and again when a newer one replaces it: Room's copy
- * first whatever its age, so a player seen before opens at once. A scrape then warms the global player-profiles cache
- * (Room + Appwrite) rather than leaving it to a worker that would search and scrape the same player
- * again. A cache failure must not fail the screen that already has its profile. False when nothing
- * current was found, so a saved copy on screen is an old one.
+ * [onSaved] runs at once with the device's own copy when that is past its week, so a player seen before
+ * opens without a wait. [onLoaded] runs as soon as a current profile exists, and again when a scrape
+ * fills in a copy that held only stats. A scrape is stored here rather than left to a worker that would
+ * search and scrape the same player again. A cache failure must not fail the screen that already has
+ * its profile.
  */
 private suspend fun loadPlayerProfile(
     context: Context,
     playerName: String,
     cricbuzzId: String?,
+    onSaved: (PlayerProfile) -> Unit,
     onLoaded: (PlayerProfile) -> Unit,
-): Boolean {
-    PlayerCacheWorker.savedProfile(context, playerName, cricbuzzId)?.let(onLoaded)
-    PlayerCacheWorker.cachedProfile(context, playerName, cricbuzzId)?.let {
-        onLoaded(it)
-        return true
-    }
-    val scraped = PlayerProfileScraper.scrapeProfile(playerName, cricbuzzId) ?: return false
-    onLoaded(scraped)
+) {
+    val scraped = PlayerCacheWorker.loadProfile(
+        context, playerName, cricbuzzId, onSaved = onSaved, onLoaded = onLoaded,
+    ) ?: return
     try {
         PlayerCacheWorker.storeProfile(
             context,
@@ -221,7 +229,6 @@ private suspend fun loadPlayerProfile(
     } catch (e: Exception) {
         Sentry.captureException(e)
     }
-    return true
 }
 
 /**

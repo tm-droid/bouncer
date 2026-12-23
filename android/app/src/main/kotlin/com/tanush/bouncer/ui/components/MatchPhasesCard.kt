@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.components.v2.BouncerCard
@@ -37,12 +39,13 @@ import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
  */
 data class MatchPhaseData(
     val phaseName: String,
-    val description: String,
     val overs: String,
-    val team1Runs: Int,
-    val team1Wickets: Int,
+    val team1Runs: Int?,
+    val team1Wickets: Int?,
     val team2Runs: Int? = null,
     val team2Wickets: Int? = null,
+    /** The second side has batted, if not in this phase: a missing figure is a gap, not "yet to bat". */
+    val team2Batted: Boolean = false,
     val keyEvent: String? = null,
     val momentumShift: MomentumShift? = null,
     val isActive: Boolean = false
@@ -73,10 +76,10 @@ fun MatchPhasesCard(
     val sides = PhaseSides(team1Name, team2Name, team1Color, team2Color)
     BouncerCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(spacing.lg)) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.match_phases_title),
@@ -92,8 +95,11 @@ fun MatchPhasesCard(
             phases.forEachIndexed { index, phase ->
                 PhaseRow(phase = phase, sides = sides, isLast = index == phases.lastIndex)
             }
-            Spacer(modifier = Modifier.height(spacing.lg))
-            MomentumSummary(tally = phaseTally(phases), sides = sides)
+            val tally = phaseTally(phases)
+            if (tally.total > 0) {
+                Spacer(modifier = Modifier.height(spacing.lg))
+                MomentumSummary(tally = tally, sides = sides)
+            }
         }
     }
 }
@@ -109,7 +115,9 @@ private fun TeamIndicator(name: String, color: Color) {
     ) {
         Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
         Text(
-            text = name.take(TEAM_LABEL_CHARS),
+            text = name,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = BouncerThemeV2.typography.labelMedium,
             color = BouncerThemeV2.colors.textSecondary,
         )
@@ -194,8 +202,8 @@ private fun PhaseHeader(phase: MatchPhaseData, sides: PhaseSides) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
+                itemVerticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(BouncerThemeV2.spacing.sm),
             ) {
                 Text(text = phase.phaseName, style = typography.titleSmall, color = colors.onSurface)
@@ -223,9 +231,8 @@ private fun PhaseScores(phase: MatchPhaseData, sides: PhaseSides) {
     ) {
         ScoreBox(teamName = sides.team1Name, runs = phase.team1Runs, wickets = phase.team1Wickets, color = sides.team1Color)
         Text(text = stringResource(R.string.hero_vs), style = typography.bodySmall, color = colors.textSecondary)
-        val team2Runs = phase.team2Runs
-        if (team2Runs != null) {
-            ScoreBox(teamName = sides.team2Name, runs = team2Runs, wickets = phase.team2Wickets ?: 0, color = sides.team2Color)
+        if (phase.team2Runs != null || phase.team2Batted) {
+            ScoreBox(teamName = sides.team2Name, runs = phase.team2Runs, wickets = phase.team2Wickets, color = sides.team2Color)
         } else {
             Text(
                 text = stringResource(R.string.match_yet_to_bat),
@@ -237,16 +244,18 @@ private fun PhaseScores(phase: MatchPhaseData, sides: PhaseSides) {
 }
 
 @Composable
-private fun ScoreBox(teamName: String, runs: Int, wickets: Int, color: Color) {
+private fun ScoreBox(teamName: String, runs: Int?, wickets: Int?, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = teamName.take(TEAM_LABEL_CHARS),
+            text = teamName,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             style = BouncerThemeV2.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             color = color,
         )
         Text(
-            text = "$runs/$wickets",
+            text = if (runs == null) "–" else "$runs/${wickets ?: 0}",
             style = BouncerThemeV2.typography.numeric,
             fontWeight = FontWeight.Bold,
             color = BouncerThemeV2.colors.onSurface,
@@ -266,7 +275,6 @@ private fun MomentumIndicator(shift: MomentumShift, sides: PhaseSides) {
     }
 }
 
-private const val TEAM_LABEL_CHARS = 6
 private const val ACTIVE_FILL_ALPHA = 0.1f
 private const val ACTIVE_BORDER_ALPHA = 0.5f
 private const val CONNECTOR_ALPHA = 0.5f

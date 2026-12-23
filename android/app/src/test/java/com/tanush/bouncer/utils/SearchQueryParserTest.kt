@@ -81,4 +81,19 @@ class SearchQueryParserTest {
         assertTrue("Indian Hawks" in resolveSide("indi", teams))
         assertTrue(resolveSide("zzz", teams).isEmpty())
     }
+
+    @Test
+    fun `a leading v is an initial and stays in the name`() {
+        val p = parseQuery("v kohli")
+        assertNull(p.pair)
+        assertEquals(listOf("v", "kohli"), p.words)
+        assertEquals("v kohli", p.entityText)
+        assertEquals("v kohli" to "j root", parseQuery("v kohli v j root").pair)
+    }
+
+    @Test
+    fun `a half-typed pair still searches for its first side`() {
+        assertEquals(listOf("india"), parseQuery("india v").words)
+        assertEquals(listOf("india"), parseQuery("india vs").words)
+    }
 }

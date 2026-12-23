@@ -103,7 +103,7 @@ class OverviewMatchPhasesTest {
 
     @Test
     fun `a format with no par rate reports balanced rather than inventing a comparison`() {
-        val phases = phasesFor(MatchFormat.TEST, throughOver = 20, runRate = 11.0)
+        val phases = phasesFor(MatchFormat.UNKNOWN, throughOver = 20, runRate = 11.0)
         assertTrue(phases.all { it.momentumShift == MomentumShift.BALANCED })
     }
 

@@ -10,10 +10,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -52,69 +55,98 @@ private const val PAGE_YOUR_CRICKET = 1
 private const val PAGE_NOTIFICATIONS = 2
 private const val PAGE_COMPLETE = 3
 
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * First-run setup, and "Redo setup" from More. It opens on what is already chosen, so a redo can
+ * drop a team as well as add one.
+ *
+ * [onComplete] gets the newly chosen competition key, or null when it is as it was. Home restores
+ * its filters once per ViewModel, so on a redo the caller has to hand it the new one.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreenV2(onComplete: () -> Unit) {
-    val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
+fun OnboardingScreenV2(onComplete: (newCategory: String?) -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     val goTo: (Int) -> Unit = { page -> scope.launch { pagerState.animateScrollToPage(page) } }
 
-    var selectedTeams by rememberSaveable { mutableStateOf<Set<String>>(emptySet()) }
-    var selectedCategory by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
-
-    val notifPermLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { /* granted or denied — proceed either way */ }
-    val allowNotifications = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            NotificationPermission.markRequested(context)
-            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        goTo(PAGE_COMPLETE)
+    val teamsBefore = rememberSaveable { FavouriteTeamsManager.favourites.value.toSet() }
+    val categoryBefore = rememberSaveable {
+        PreferencesHelper.getString(context, PreferencesHelper.KEY_PREFERRED_CATEGORY, CATEGORY_ALL)
     }
+    var selectedTeams by rememberSaveable { mutableStateOf(teamsBefore) }
+    var selectedCategory by rememberSaveable { mutableStateOf(categoryBefore) }
+    val allowNotifications = rememberAllowNotifications(onAsked = { goTo(PAGE_COMPLETE) })
 
     // System Back steps back through the pages; it used to leave the app from any of them.
     val previousPage = previousOnboardingPage(pagerState.currentPage)
     BackHandler(enabled = previousPage != null) { goTo(previousPage ?: PAGE_WELCOME) }
 
-    fun finishOnboarding() {
-        selectedTeams.forEach { FavouriteTeamsManager.add(it) }
-        PreferencesHelper.setString(context, PreferencesHelper.KEY_PREFERRED_CATEGORY, selectedCategory)
+    // Skipping changes no preference: it used to save the picks so far, and "All" over a category
+    // chosen earlier.
+    val leave: (String?) -> Unit = { newCategory ->
         PreferencesHelper.setBoolean(context, PreferencesHelper.KEY_ONBOARDING_COMPLETE, true)
-        onComplete()
+        onComplete(newCategory)
+    }
+    val finish = {
+        saveTeams(favouriteChanges(teamsBefore, selectedTeams))
+        val newCategory = selectedCategory.takeIf { it != categoryBefore }
+        newCategory?.let { PreferencesHelper.setString(context, PreferencesHelper.KEY_PREFERRED_CATEGORY, it) }
+        leave(newCategory)
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(BouncerThemeV2.colors.background)
             // Edge to edge, the screen drew under the system bars: Skip sat inside the status bar
             // (y 79-132 of a 128px bar on the test emulator), where the system takes the touch, so
-            // a tap on it did nothing.
+            // a tap on it did nothing. The keyboard is part of the safe area too.
             .safeDrawingPadding()
-            .padding(spacing.lg),
+            .padding(BouncerThemeV2.spacing.lg),
     ) {
-        SkipRow(visible = pagerState.currentPage != PAGE_COUNT - 1, onSkip = { finishOnboarding() })
+        SkipRow(visible = pagerState.currentPage != PAGE_COUNT - 1, onSkip = { leave(null) })
         OnboardingPager(
             pagerState = pagerState,
             selectedTeams = selectedTeams,
-            // Ten is what can be saved; an eleventh used to look chosen and then be dropped.
-            onTeamsChanged = { if (it.size <= FavouriteTeamsManager.MAX_FAVOURITES) selectedTeams = it },
+            onTeamsChanged = { selectedTeams = it },
             selectedCategory = selectedCategory,
             onCategoryChanged = { selectedCategory = it },
             onAllowNotifications = allowNotifications,
             onSkipNotifications = { goTo(PAGE_COMPLETE) },
             modifier = Modifier.weight(1f),
         )
-        OnboardingFooter(
-            currentPage = pagerState.currentPage,
-            onNext = { goTo(pagerState.currentPage + 1) },
-            onFinish = { finishOnboarding() },
-        )
+        // Out of the way while a team is typed, or the matches get a strip between it and the field.
+        if (!WindowInsets.isImeVisible) {
+            OnboardingFooter(
+                currentPage = pagerState.currentPage,
+                onNext = { goTo(pagerState.currentPage + 1) },
+                onFinish = finish,
+            )
+        }
+    }
+}
+
+/** Removals first, so a full list has room for what replaces them. */
+private fun saveTeams(changes: FavouriteChanges) {
+    changes.removed.forEach(FavouriteTeamsManager::remove)
+    changes.added.forEach { FavouriteTeamsManager.add(it) }
+}
+
+/** Asks for the notification permission where there is one, then [onAsked] whatever the answer. */
+@Composable
+private fun rememberAllowNotifications(onAsked: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* granted or denied — proceed either way */ }
+    return {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            NotificationPermission.markRequested(context)
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        onAsked()
     }
 }
 

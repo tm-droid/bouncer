@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tanush.bouncer.models.PlayerProfile
-import com.tanush.bouncer.network.PlayerProfileScraper
 import com.tanush.bouncer.services.PlayerCacheWorker
 import io.sentry.Sentry
 import kotlinx.coroutines.CancellationException
@@ -65,13 +64,15 @@ class PlayerComparisonViewModel(application: Application) : AndroidViewModel(app
 }
 
 /**
- * Room, then the shared Appwrite table, then Cricbuzz — the order `PlayerCacheWorker` already
- * uses. Two players compared meant two Cricbuzz page loads per open, for profiles the shared table
- * usually already holds. The Cricbuzz id (from search, or the player page Compare was opened on)
+ * Room, then the shared Appwrite table, then Cricbuzz, then a Room copy past its week — the order
+ * `PlayerCacheWorker` uses. Two players compared meant two Cricbuzz page loads per open, for
+ * profiles the shared table usually already holds. The Cricbuzz id (from search, or the player page Compare was opened on)
  * picks the right player: a lookup by name alone could load a namesake.
  */
 private suspend fun PlayerComparisonViewModel.fullProfile(stub: PlayerProfile): PlayerProfile? {
     val cricbuzzId = stub.id.takeIf { it.isNotBlank() }
-    return PlayerCacheWorker.cachedProfile(getApplication(), stub.name, cricbuzzId)
-        ?: PlayerProfileScraper.scrapeProfile(stub.name, cricbuzzId)
+    var loaded: PlayerProfile? = null
+    // The comparison draws stats alone, so a stats-only copy needs no scrape to fill it in.
+    PlayerCacheWorker.loadProfile(getApplication(), stub.name, cricbuzzId, fillDetails = false) { loaded = it }
+    return loaded
 }

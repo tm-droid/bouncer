@@ -1,5 +1,6 @@
 package com.tanush.bouncer.viewmodels
 
+import com.tanush.bouncer.data.AppException
 import com.tanush.bouncer.data.AppResult
 import com.tanush.bouncer.data.repository.Saved
 import com.tanush.bouncer.data.repository.SeriesStore
@@ -14,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -22,7 +24,6 @@ import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -60,7 +61,7 @@ class SeriesSavedCopyTest {
         val scraper = mockk<SeriesDetailScraper> { coEvery { fetchSchedule(any()) } coAnswers { answer.await() } }
         val store = Store()
         val vm = SeriesDetailViewModel(scraper, store)
-        vm.load("1")
+        vm.load("1", MutableStateFlow(emptyList()))
         assertEquals(SeriesTabState.Loaded(savedDays, SAVED_AT), vm.schedule.value)
 
         answer.complete(AppResult.Success(freshDays))
@@ -69,13 +70,24 @@ class SeriesSavedCopyTest {
     }
 
     @Test
+    fun `a failed refresh keeps the saved schedule, still marked as saved`() = runTest {
+        val scraper = mockk<SeriesDetailScraper> {
+            coEvery { fetchSchedule(any()) } returns AppResult.Error(AppException.NetworkException("down", UnknownHostException()))
+        }
+        val vm = SeriesDetailViewModel(scraper, Store())
+        vm.load("1", MutableStateFlow(emptyList()))
+        assertEquals(SeriesTabState.Loaded(savedDays, SAVED_AT), vm.schedule.value)
+        assertEquals(FailureKind.Offline, vm.refreshFailure.value)
+        assertFalse(vm.isRefreshing.value)
+    }
+
+    @Test
     fun `a failed refresh keeps the saved table and says why`() = runTest {
         val vm = PointsTableViewModel({ throw UnknownHostException() }, Store())
         vm.load("1")
         assertEquals(savedTable, vm.entries.value)
         assertEquals(SAVED_AT, vm.savedAtMs.value)
-        assertNotNull(vm.error.value)
-        assertEquals(FailureKind.Offline, vm.failureKind.value)
+        assertEquals(FailureKind.Offline, vm.failure.value)
         assertFalse(vm.isLoading.value)
     }
 

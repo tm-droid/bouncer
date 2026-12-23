@@ -26,6 +26,7 @@ import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /** How many phases each side won, and who won more; null leader when level. */
 internal data class PhaseTally(val team1: Int, val team2: Int, val balanced: Int) {
+    val total: Int = team1 + team2 + balanced
     val leader: MomentumShift? = when {
         team1 > team2 -> MomentumShift.TEAM1_STRONG
         team2 > team1 -> MomentumShift.TEAM2_STRONG
@@ -33,11 +34,15 @@ internal data class PhaseTally(val team1: Int, val team2: Int, val balanced: Int
     }
 }
 
-internal fun phaseTally(phases: List<MatchPhaseData>): PhaseTally = PhaseTally(
-    team1 = phases.count { it.momentumShift == MomentumShift.TEAM1_STRONG },
-    team2 = phases.count { it.momentumShift == MomentumShift.TEAM2_STRONG },
-    balanced = phases.count { it.momentumShift == MomentumShift.BALANCED },
-)
+/** Finished phases only: nobody has won the one still being played. */
+internal fun phaseTally(phases: List<MatchPhaseData>): PhaseTally {
+    val shifts = phases.filterNot { it.isActive }.map { it.momentumShift }
+    return PhaseTally(
+        team1 = shifts.count { it == MomentumShift.TEAM1_STRONG },
+        team2 = shifts.count { it == MomentumShift.TEAM2_STRONG },
+        balanced = shifts.count { it == MomentumShift.BALANCED },
+    )
+}
 
 @Composable
 internal fun MomentumSummary(tally: PhaseTally, sides: PhaseSides) {

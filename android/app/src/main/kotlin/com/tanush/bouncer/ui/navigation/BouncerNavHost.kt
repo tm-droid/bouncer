@@ -76,7 +76,11 @@ fun BouncerNavHost(
             popExitTransition = { fadeOut(BouncerMotion.Specs.FadeOut) },
         ) {
             OnboardingScreenV2(
-                onComplete = { navController.navigateAndClearStack(BouncerScreen.Home.route) }
+                onComplete = { newCategory ->
+                    // Home restores its saved filters only once; after "Redo setup" it already has.
+                    newCategory?.let(liveActivityViewModel::setCompetitionType)
+                    navController.navigateAndClearStack(BouncerScreen.Home.route)
+                }
             )
         }
 
@@ -390,6 +394,7 @@ private fun NavGraphBuilder.entityDestinations(
 
         SeriesDetailScreen(
             seriesId = seriesId,
+            liveActivityViewModel = liveActivityViewModel,
             onMatchClick = onMatchClick,
             onPlayerClick = { name, cricbuzzId ->
                 navController.navigateForward(BouncerScreen.PlayerDetail.createRoute(name, cricbuzzId))

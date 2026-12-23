@@ -109,6 +109,7 @@ private fun LazyListScope.topPerformerItems(index: Int, innings: Innings) {
                 name = bowler.name,
                 figures = "${bowler.overs}-${bowler.maidens}-${bowler.runs}-${bowler.wickets}",
                 econ = computeEconomy(bowler.overs, bowler.runs, bowler.economy),
+                profileUrl = bowler.profileUrl,
             )
         }
     }

@@ -59,10 +59,11 @@ object FavouriteTeamsManager {
     }
 
     /**
-     * Add a team to favourites. Returns false if at max capacity.
+     * Add a team to favourites, last unless [at] names a place. The order decides whose match leads
+     * Home, so an undone removal has to go back where it was. Returns false if at max capacity.
      */
     @Synchronized
-    fun add(team: String): Boolean {
+    fun add(team: String, at: Int = Int.MAX_VALUE): Boolean {
         try {
             val current = _favourites.value.toMutableList()
             if (current.contains(team)) return true // Already a favourite
@@ -70,7 +71,7 @@ object FavouriteTeamsManager {
                 Log.w(TAG, "Cannot add $team: at max capacity ($MAX_FAVOURITES)")
                 return false
             }
-            current.add(team)
+            current.add(at.coerceIn(0, current.size), team)
             save(current)
             Log.d(TAG, "Added $team (total: ${current.size})")
             return true
@@ -131,11 +132,17 @@ object FavouriteTeamsManager {
     }
 
     /**
-     * Replace entire order (iOS Parity: used after drag-reorder completion)
+     * Replace entire order (iOS Parity: used after drag-reorder completion). An order that names
+     * other teams than the saved ones is out of date and is ignored: it would undo the change that
+     * made it so.
      */
     @Synchronized
     fun reorder(newOrder: List<String>) {
         try {
+            if (newOrder.sorted() != _favourites.value.sorted()) {
+                Log.w(TAG, "Ignoring an order of ${newOrder.size} teams that are not the saved ones")
+                return
+            }
             save(newOrder)
             Log.d(TAG, "Reordered: ${newOrder.size} teams")
         } catch (e: Exception) {

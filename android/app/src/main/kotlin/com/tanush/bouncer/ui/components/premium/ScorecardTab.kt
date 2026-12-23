@@ -20,12 +20,13 @@ import com.tanush.bouncer.models.Scorecard
 // it finishes, a null/empty scorecard shows "No scorecard available" instead of spinning forever
 // (a failed fetch leaves scorecard null with isLoading=false).
 @Composable
-fun ScorecardTab(
+internal fun ScorecardTab(
     scorecard: Scorecard?,
     isLoading: Boolean,
     modifier: Modifier = Modifier,
     isLive: Boolean = false,
     squads: MatchSquads? = null,
+    chase: ChaseBasis = ChaseBasis(),
     onRetry: (() -> Unit)? = null,
 ) {
     when {
@@ -40,7 +41,11 @@ fun ScorecardTab(
             onRetry = onRetry,
             actionLabel = onRetry?.let { stringResource(R.string.action_retry) },
         )
-        else -> CompositionLocalProvider(LocalScorecardIsLive provides isLive, LocalScorecardSquads provides squads) {
+        else -> CompositionLocalProvider(
+            LocalScorecardIsLive provides isLive,
+            LocalScorecardSquads provides squads,
+            LocalScorecardChase provides chase,
+        ) {
             PremiumScorecardTab(scorecard = scorecard, modifier = modifier)
         }
     }
@@ -54,3 +59,6 @@ internal val LocalScorecardIsLive = staticCompositionLocalOf { false }
 
 /** The match's team sheets, for "Yet to bat". A local for the same reason as [LocalScorecardIsLive]. */
 internal val LocalScorecardSquads = staticCompositionLocalOf<MatchSquads?> { null }
+
+/** What a live chase's required rate is read from. A local for the same reason as [LocalScorecardIsLive]. */
+internal val LocalScorecardChase = staticCompositionLocalOf { ChaseBasis() }

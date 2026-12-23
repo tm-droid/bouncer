@@ -49,6 +49,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,7 +66,9 @@ import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
  * Alerts that have arrived, newest first, on the Alerts screen's Inbox tab. Opening it marks them
- * read. A row about a match opens it; the rows used to be dead ends although each carried its id.
+ * read, which clears the badge; the rows that were new keep their unread styling until the reader
+ * leaves, or marking them would hide which ones they came to see. A row about a match opens it; the
+ * rows used to be dead ends although each carried its id.
  */
 @Composable
 internal fun NotificationInbox(onOpenMatch: (String) -> Unit, onRemoved: (NotificationItem) -> Unit) {
@@ -71,7 +76,15 @@ internal fun NotificationInbox(onOpenMatch: (String) -> Unit, onRemoved: (Notifi
     val spacing = BouncerThemeV2.spacing
     val items by NotificationInboxManager.items.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { NotificationInboxManager.markAllRead() }
+    // Saved, so a rotation does not turn the new rows into read ones.
+    var newHere by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    // Keyed on the list: an alert that arrives while the inbox is open is seen, and new, too.
+    LaunchedEffect(items) {
+        val unread = unreadIds(items)
+        if (unread.isEmpty()) return@LaunchedEffect
+        newHere = newHere + unread
+        NotificationInboxManager.markAllRead()
+    }
 
     if (items.isEmpty()) {
         EmptyStateV2(
@@ -86,7 +99,7 @@ internal fun NotificationInbox(onOpenMatch: (String) -> Unit, onRemoved: (Notifi
             val matchId = item.matchId
             SwipeAwayRow(onDismissed = { onRemoved(item) }) {
                 Box(if (matchId.isNullOrBlank()) Modifier else Modifier.clickable { onOpenMatch(matchId) }) {
-                    NotificationRow(item = item)
+                    NotificationRow(item = item.copy(isRead = item.isRead && item.id !in newHere))
                 }
             }
             HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = spacing.lg + CHIP + spacing.md))
@@ -94,6 +107,9 @@ internal fun NotificationInbox(onOpenMatch: (String) -> Unit, onRemoved: (Notifi
         item { Spacer(Modifier.height(80.dp)) }
     }
 }
+
+internal fun unreadIds(items: List<NotificationItem>): Set<String> =
+    items.filterNot { it.isRead }.mapTo(linkedSetOf()) { it.id }
 
 /** A row that leaves the list when swiped either way; the caller removes it and offers Undo. */
 @OptIn(ExperimentalMaterial3Api::class)

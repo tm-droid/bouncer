@@ -3,7 +3,9 @@ package com.tanush.bouncer.ui.screens.matchdetail.v2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.tanush.bouncer.analysis.CricketConstants
+import com.tanush.bouncer.analysis.CricketConstants.MatchFormat
 import com.tanush.bouncer.models.BatsmanStats
+import com.tanush.bouncer.data.remote.CommentaryEntry
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.MatchFlowData
 import com.tanush.bouncer.models.Scorecard
@@ -13,7 +15,6 @@ import com.tanush.bouncer.ui.components.KeyMomentType
 import com.tanush.bouncer.ui.components.MatchPhaseData
 import com.tanush.bouncer.ui.components.OverRunRate
 import com.tanush.bouncer.ui.components.swingPointsBetween
-import com.tanush.bouncer.utils.TimelineEventExtractor
 
 /** Derived collections for the Live, Summary and Graphs tabs, memoized so per-ball recompositions don't re-derive them. */
 internal class OverviewDerivedData(
@@ -35,37 +36,50 @@ internal fun rememberOverviewDerivedData(
     matchFlow: MatchFlowData?,
     isMatchActive: Boolean,
     probabilityHistory: List<WinProbabilityPoint>,
-    commentary: List<String>,
+    commentary: List<CommentaryEntry>,
 ): OverviewDerivedData = remember(match, scorecard, matchFlow, isMatchActive, probabilityHistory, commentary) {
-    val overMilestones = matchFlow?.overMilestones.orEmpty()
+    val format = CricketConstants.formatFromMatchType(match.matchType, match.matchTitle)
+    // The worm, run rates and phases all compare one innings a side, which a Test does not have.
+    val limitedOvers = format != MatchFormat.TEST
+    val overMilestones = matchFlow?.overMilestones.orEmpty().takeIf { limitedOvers }.orEmpty()
+    val worm = scorecard?.overs?.takeIf { limitedOvers }?.let(::overWormOf)
     val latestInnings = scorecard?.innings?.lastOrNull()
-    val notOutBatsmen = latestInnings?.batsmen?.filter {
-        val d = it.dismissal.lowercase()
-        d.contains("not out") || d.contains("batting")
-    }?.take(2).orEmpty()
+    val notOutBatsmen = latestInnings?.batsmen?.filter { it.isNotOut }?.take(2).orEmpty()
     val (cumulativeScores, perOverRuns) = buildOverAggregates(overMilestones)
 
     OverviewDerivedData(
         cumulativeScores = cumulativeScores,
         fallbackBatsmen = notOutBatsmen.ifEmpty { latestInnings?.batsmen?.takeLast(2).orEmpty() },
         fallbackHasNotOut = notOutBatsmen.isNotEmpty(),
-        matchPhases = buildMatchPhases(
-            overMilestones = overMilestones,
-            powerplays = matchFlow?.powerplays ?: emptyList(),
-            scorecard = scorecard,
-            isLive = isMatchActive,
-            format = CricketConstants.formatFromMatchType(match.matchType, match.matchTitle),
-        ),
+        matchPhases = when {
+            !limitedOvers -> emptyList()
+            worm != null -> inningsPhases(scorecard.overs.orEmpty(), format, isMatchActive)
+            else -> buildMatchPhases(
+                overMilestones = overMilestones,
+                powerplays = matchFlow?.powerplays ?: emptyList(),
+                scorecard = scorecard,
+                isLive = isMatchActive,
+                format = format,
+            )
+        },
         perOverRuns = perOverRuns,
         keyMoments = buildKeyMoments(probabilityHistory),
-        worm = scorecard?.overs?.let(::overWormOf),
-        meaningfulCommentary = TimelineEventExtractor.deduplicateByBall(
-            commentary
-                .map { it.trimEnd('/').trim() }
-                .filter { it.isNotBlank() && it.length > 2 && it != "Loading commentary..." }
-        ),
+        worm = worm,
+        meaningfulCommentary = meaningfulLines(commentary),
     )
 }
+
+/**
+ * The lines worth printing on the Live and Summary tabs, one per delivery.
+ *
+ * Told apart by the commentary tab's own rule, over the rows and not their text: by text alone a
+ * wide and the ball after it share a label, and so do the same balls of two innings, and only the
+ * longer line of each survived.
+ */
+internal fun meaningfulLines(commentary: List<CommentaryEntry>): List<String> =
+    filterCommentary(commentary, CommentaryFilter.ALL)
+        .map { it.text }
+        .filter { it.length > 2 && it != "Loading commentary..." }
 
 /** Per-over cumulative scores and run deltas derived from milestone points in one pass. */
 private fun buildOverAggregates(
@@ -84,7 +98,7 @@ private fun buildOverAggregates(
     val perOver = buildList {
         var prev = 0
         overMilestones.sortedBy { it.first }.forEach { (over, cum) ->
-            add(OverRunRate(over = over, team1Runs = cum - prev, team2Runs = null))
+            add(OverRunRate(over = over, team1Runs = cum - prev, team2Runs = null, team1Total = cum))
             prev = cum
         }
     }
@@ -100,6 +114,8 @@ internal fun buildKeyMoments(probabilityHistory: List<WinProbabilityPoint>): Lis
         val event = point.keyEvent ?: return@mapIndexedNotNull null
         HighlightMoment(
             overNumber = point.over,
+            innings = point.innings,
+            inningsOver = point.inningsOver,
             title = event,
             type = momentTypeFor(event),
             team1Probability = point.team1Probability,

@@ -17,7 +17,7 @@ interface PlayerCacheDao {
      * were ranked, a typo matched nothing, and a country hit listed every player from it. Before
      * that it went through a `player_fts MATCH` subquery whose table, declared `@Fts4` with no
      * `contentEntity`, was never populated on any install created after schema v1.
-     * `statsJson` is left out; it is the one large column and search never reads it.
+     * `statsJson` and `profileJson` are left out; they are the large columns and search never reads them.
      */
     @Query("SELECT name, teamName, role FROM player_cache")
     suspend fun searchCorpus(): List<PlayerSearchRow>

@@ -14,8 +14,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.ui.theme.rememberSegmentColors
 import com.tanush.bouncer.ui.theme.rememberTeamInk
@@ -40,21 +45,27 @@ fun WinProbabilityBarV2(match: CricketMatch, modifier: Modifier = Modifier) {
     val homeLabel = homeTeam.acronym.ifBlank { homeTeam.name }
     val awayLabel = awayTeam.acronym.ifBlank { awayTeam.name }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    val homePercent = (home * WIN_PROB_PERCENT).roundToInt()
+    val drawPercent = (draw * WIN_PROB_PERCENT).roundToInt()
+    // The remainder, so three rounded figures still add up to 100.
+    val awayPercent = (WIN_PROB_PERCENT.toInt() - homePercent - drawPercent).coerceAtLeast(0)
+    val drawText = if (drawPercent > 0) stringResource(R.string.winprob_draw_percent, drawPercent) else null
+    val prematchText = if (match.winProbabilityIsPrematch) stringResource(R.string.winprob_prematch) else null
+    val spoken = listOfNotNull(
+        stringResource(R.string.common_win_probability),
+        "${homeTeam.name} $homePercent%",
+        drawText,
+        "${awayTeam.name} $awayPercent%",
+        prematchText,
+    ).joinToString(", ")
+
+    Column(modifier = modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "$homeLabel ${(home * WIN_PROB_PERCENT).roundToInt()}%",
-                style = typography.numeric,
-                fontWeight = FontWeight.SemiBold,
-                color = rememberTeamInk(homeTeam.name),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                "${(away * WIN_PROB_PERCENT).roundToInt()}% $awayLabel",
-                style = typography.numeric,
-                fontWeight = FontWeight.SemiBold,
-                color = rememberTeamInk(awayTeam.name),
-            )
+            SideShare("$homeLabel $homePercent%", homeTeam.name, TextAlign.Start, Modifier.weight(1f))
+            if (drawText != null) {
+                Text(drawText, style = typography.numericSmall, color = BouncerThemeV2.colors.textSecondary)
+            }
+            SideShare("$awayPercent% $awayLabel", awayTeam.name, TextAlign.End, Modifier.weight(1f))
         }
         Spacer(Modifier.height(4.dp))
         val (homeColor, awayColor) = rememberSegmentColors(
@@ -70,7 +81,23 @@ fun WinProbabilityBarV2(match: CricketMatch, modifier: Modifier = Modifier) {
                 away to awayColor,
             ),
         )
+        if (prematchText != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(prematchText, style = typography.labelSmall, color = BouncerThemeV2.colors.textSecondary)
+        }
     }
+}
+
+@Composable
+private fun SideShare(text: String, team: String, align: TextAlign, modifier: Modifier) {
+    Text(
+        text,
+        style = BouncerThemeV2.typography.numeric,
+        fontWeight = FontWeight.SemiBold,
+        color = rememberTeamInk(team),
+        textAlign = align,
+        modifier = modifier,
+    )
 }
 
 /** Hard-edged segments sized by weight; a zero share is skipped because a weight must be positive. */

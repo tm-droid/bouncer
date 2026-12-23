@@ -27,52 +27,54 @@ class PointsTableViewModel(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
-    private val _failureKind = MutableStateFlow(FailureKind.Server)
-    /** What the last failed load was: offline or a server problem; read only while [error] is set. */
-    val failureKind: StateFlow<FailureKind> = _failureKind.asStateFlow()
+    /** Why the last load failed, or null. A failed refresh leaves [entries] as they were. */
+    private val _failure = MutableStateFlow<FailureKind?>(null)
+    val failure: StateFlow<FailureKind?> = _failure.asStateFlow()
 
     /** When the table on screen was saved, while it is a copy from disk; null for a fetched one. */
     private val _savedAtMs = MutableStateFlow<Long?>(null)
     val savedAtMs: StateFlow<Long?> = _savedAtMs.asStateFlow()
 
-    private var lastSeriesId: String? = null
+    private var seriesId: String? = null
     private var loadJob: Job? = null
 
     fun load(seriesId: String) {
-        if (seriesId == lastSeriesId && _entries.value.isNotEmpty()) return
-        if (seriesId != lastSeriesId) {
+        if (seriesId == this.seriesId && _entries.value.isNotEmpty()) return
+        if (seriesId != this.seriesId) {
             _entries.value = emptyList()
+            _savedAtMs.value = null
+            _failure.value = null
             loadJob?.cancel()
         }
-        lastSeriesId = seriesId
+        this.seriesId = seriesId
         fetch(seriesId)
+    }
+
+    fun retry() {
+        seriesId?.let(::fetch)
     }
 
     private fun fetch(seriesId: String) {
         if (loadJob?.isActive == true) return
         _isLoading.value = true
-        _error.value = null
         loadJob = viewModelScope.launch {
             try {
-                // The table from the last visit, while Cricbuzz's page is fetched.
-                if (_entries.value.isEmpty()) {
-                    store.readTable(seriesId)?.let {
-                        _savedAtMs.value = it.savedAtMs
-                        _entries.value = it.data
-                    }
+                if (_entries.value.isEmpty()) showSaved(seriesId)
+                val table = fetchTable(seriesId)
+                // The page sometimes answers 200 with no table on it. Standings that were there a
+                // moment ago have not gone, so over a loaded table that is a failed refresh.
+                val lost = table.isEmpty() && _entries.value.isNotEmpty()
+                _failure.value = if (lost) FailureKind.Server else null
+                if (!lost) {
+                    _savedAtMs.value = null
+                    _entries.value = table
+                    store.writeTable(seriesId, table)
                 }
-                val result = fetchTable(seriesId)
-                _savedAtMs.value = null
-                _entries.value = result
-                store.writeTable(seriesId, result)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
                 if (isReportableScrapeFailure(e)) Sentry.captureException(e)
-                _failureKind.value = failureKindOf(e)
-                _error.value = "Rain delay — couldn't reach the scorers. Check your connection and retry."
+                _failure.value = failureKindOf(e)
             }
             // Not in a finally: a cancelled load ends after its replacement has begun, and would
             // clear the loading state that one had just set.
@@ -80,8 +82,11 @@ class PointsTableViewModel(
         }
     }
 
-    fun retry() {
-        val seriesId = lastSeriesId ?: return
-        fetch(seriesId)
+    /** The table from the last visit, while Cricbuzz's page is fetched. */
+    private suspend fun showSaved(seriesId: String) {
+        store.readTable(seriesId)?.let {
+            _savedAtMs.value = it.savedAtMs
+            _entries.value = it.data
+        }
     }
 }

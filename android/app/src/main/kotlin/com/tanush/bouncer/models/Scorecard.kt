@@ -88,7 +88,12 @@ data class BatsmanStats(
     val sixes: String,
     val strikeRate: String,
     val profileUrl: String = ""
-)
+) {
+    /** Still in, or never out. A live card says "batting", a finished one "not out", and some say nothing. */
+    val isNotOut: Boolean
+        get() = dismissal.isBlank() || dismissal.trim().equals("batting", ignoreCase = true) ||
+            dismissal.contains("not out", ignoreCase = true)
+}
 
 @Serializable
 @Immutable

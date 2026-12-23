@@ -89,7 +89,7 @@ class LiveActivityColdStartTest {
     }
 
     @Test
-    fun `a list saved hours ago opens the app and says when it was saved, until a fetch replaces it`() = runBlocking {
+    fun `a list saved hours ago opens the app and says when it was saved, until a fetch replaces it`() = runBlocking<Unit> {
         val now = System.currentTimeMillis()
         saveToDisk(savedAtMs = now - 5 * HOUR_MS)
         val answer = CompletableDeferred<List<CricketMatch>>()
@@ -121,7 +121,7 @@ class LiveActivityColdStartTest {
     }
 
     @Test
-    fun `callers asking for one status together share one fetch`() = runBlocking {
+    fun `callers asking for one status together share one fetch`() = runBlocking<Unit> {
         val calls = AtomicInteger()
         val answer = CompletableDeferred<List<CricketMatch>>()
         val vm = LiveActivityViewModel(

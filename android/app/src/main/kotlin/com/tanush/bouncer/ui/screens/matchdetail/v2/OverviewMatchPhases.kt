@@ -6,6 +6,7 @@ import com.tanush.bouncer.models.PowerplayEvent
 import com.tanush.bouncer.models.Scorecard
 import com.tanush.bouncer.ui.components.MatchPhaseData
 import com.tanush.bouncer.ui.components.MomentumShift
+import com.tanush.bouncer.utils.displayOvers
 
 // Phase breakdown (Powerplay / Middle / Death) derived from ESPNCricinfo over milestones.
 //
@@ -44,8 +45,13 @@ private fun cumRunsAt(overMilestones: List<Pair<Int, Int>>, over: Int): Int =
 
 private fun wicketsBetween(scorecard: Scorecard?, from: Int, to: Int): Int =
     scorecard?.innings?.lastOrNull()?.fallOfWickets?.count { fow ->
-        (fow.overs.split(".").firstOrNull()?.toIntOrNull() ?: 0) in from..to
+        // "6.1" is the first ball of the SEVENTH over, so over n runs from (n-1).1 to n.0.
+        val balls = CricketConstants.ballsFromOvers(displayOvers(fow.overs)) ?: return@count false
+        balls > (from - 1) * CricketConstants.BALLS_PER_OVER && balls <= to * CricketConstants.BALLS_PER_OVER
     } ?: 0
+
+/** The feed follows the latest innings, so in a second one the other side has already batted. */
+private fun laterInnings(scorecard: Scorecard?): Boolean = (scorecard?.innings?.size ?: 0) > 1
 
 private fun buildPowerplayPhases(
     powerplays: List<PowerplayEvent>,
@@ -65,10 +71,10 @@ private fun buildPowerplayPhases(
         return powerplays.mapIndexed { idx, pp ->
             MatchPhaseData(
                 phaseName = "Powerplay ${pp.phase}",
-                description = "${pp.runs} runs, ${pp.wickets} wkts",
                 overs = pp.overs,
                 team1Runs = pp.runs,
                 team1Wickets = pp.wickets,
+                team2Batted = laterInnings(scorecard),
                 momentumShift = momentumFor(pp.runs, thresholds),
                 isActive = isLive && idx == powerplays.size - 1,
             )
@@ -78,8 +84,11 @@ private fun buildPowerplayPhases(
     val ppRuns = cumRunsAt(overMilestones, ppEndOver)
     val ppWickets = wicketsBetween(scorecard, 1, ppEndOver)
     return listOf(MatchPhaseData(
-        phaseName = "Powerplay", description = "$ppRuns runs, $ppWickets wkts",
-        overs = "1-$ppEndOver", team1Runs = ppRuns, team1Wickets = ppWickets,
+        phaseName = "Powerplay",
+        overs = "1-$ppEndOver",
+        team1Runs = ppRuns,
+        team1Wickets = ppWickets,
+        team2Batted = laterInnings(scorecard),
         momentumShift = momentumFor(ppRuns, thresholds),
     ))
 }
@@ -94,9 +103,11 @@ private fun middleOversPhase(
     val middleRuns = cumRunsAt(overMilestones, middleEndOver) - cumRunsAt(overMilestones, ppEndOver)
     val middleWickets = wicketsBetween(scorecard, ppEndOver + 1, middleEndOver)
     return MatchPhaseData(
-        phaseName = "Middle Overs", description = "$middleRuns runs, $middleWickets wkts",
+        phaseName = "Middle Overs",
         overs = "${ppEndOver + 1}-$middleEndOver",
-        team1Runs = middleRuns, team1Wickets = middleWickets,
+        team1Runs = middleRuns,
+        team1Wickets = middleWickets,
+        team2Batted = laterInnings(scorecard),
         momentumShift = momentumFor(
             middleRuns,
             momentumThresholds(
@@ -120,8 +131,11 @@ private fun deathOversPhase(
     // Bounded by maxOver, not by a hardcoded 20: a rain-shortened or ODI innings ends elsewhere.
     val deathWickets = wicketsBetween(scorecard, deathStart, maxOver)
     return MatchPhaseData(
-        phaseName = "Death Overs", description = "$deathRuns runs, $deathWickets wkts",
-        overs = "$deathStart-$maxOver", team1Runs = deathRuns, team1Wickets = deathWickets,
+        phaseName = "Death Overs",
+        overs = "$deathStart-$maxOver",
+        team1Runs = deathRuns,
+        team1Wickets = deathWickets,
+        team2Batted = laterInnings(scorecard),
         momentumShift = momentumFor(
             deathRuns,
             momentumThresholds(

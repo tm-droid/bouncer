@@ -11,5 +11,11 @@ data class PlayerCacheEntity(
     val role: String,
     val teamName: String,
     val statsJson: String,
-    val lastUpdated: Long = System.currentTimeMillis()
+    val lastUpdated: Long = System.currentTimeMillis(),
+    /**
+     * The whole scraped `PlayerProfile` as JSON: recent form, birth date, styles, bio and teams, which
+     * no other column holds. Null for a row from the shared Appwrite table, which carries stats only,
+     * and for one written before schema v16.
+     */
+    val profileJson: String? = null,
 )

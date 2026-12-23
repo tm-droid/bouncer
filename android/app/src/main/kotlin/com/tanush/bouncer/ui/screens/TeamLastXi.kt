@@ -52,7 +52,9 @@ internal fun LazyListScope.teamLastXiItems(
         )
     }
     item(key = "last_xi") {
-        BouncerRowGroup(players) { player -> ElevenRow(player) { onPlayerClick(player.name, player.id.ifBlank { null }) } }
+        Column(Modifier.padding(horizontal = BouncerThemeV2.spacing.lg)) {
+            BouncerRowGroup(players) { player -> ElevenRow(player) { onPlayerClick(player.name, player.id.ifBlank { null }) } }
+        }
     }
 }
 

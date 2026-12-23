@@ -69,6 +69,8 @@ import com.tanush.bouncer.ui.components.v2.MatchFollowSheet
 import com.tanush.bouncer.ui.components.v2.FailureKind
 import com.tanush.bouncer.ui.components.v2.StaleDataBanner
 import com.tanush.bouncer.ui.components.v2.ReminderBottomSheet
+import com.tanush.bouncer.analysis.CricketConstants
+import com.tanush.bouncer.ui.components.premium.ChaseBasis
 import com.tanush.bouncer.ui.components.premium.ScorecardTab
 import com.tanush.bouncer.ui.screens.matchdetail.v2.CommentaryTabV2
 import com.tanush.bouncer.ui.screens.matchdetail.v2.HighlightsTabV2
@@ -223,9 +225,6 @@ fun MatchDetailViewV2(
     val probabilityHistory = remember(uiState.scorecard, uiState.probabilityHistory, match.teams) {
         mergedProbabilityHistory(probabilityHistoryFrom(uiState.scorecard, match.teams), uiState.probabilityHistory)
     }
-    // Live and Summary narrate the lines; the per-ball event verdict is the commentary tab's
-    // filter input, so it is not threaded through them.
-    val commentaryText = remember(uiState.commentary) { uiState.commentary.map { it.text } }
     val phase = matchPhaseOf(liveMatch)
     // Derived once for the three tabs that read it: Live, Summary and Graphs. This recomposes on
     // every ball of a live match, and every list transform in it is remembered against its inputs.
@@ -235,7 +234,7 @@ fun MatchDetailViewV2(
         matchFlow = uiState.matchFlow,
         isMatchActive = phase == MatchPhase.IN_PLAY,
         probabilityHistory = probabilityHistory,
-        commentary = commentaryText,
+        commentary = uiState.commentary,
     )
     val tabs = matchTabsFor(
         phase,
@@ -451,6 +450,10 @@ fun MatchDetailViewV2(
                         // reads "India opt to bowl" for the whole first innings.
                         isLive = phase == MatchPhase.IN_PLAY,
                         squads = uiState.squads,
+                        chase = ChaseBasis(
+                            serverRate = meaningfulRequiredRunRate(uiState.liveRequiredRunRate),
+                            format = CricketConstants.formatFromMatchType(liveMatch.matchType, liveMatch.matchTitle),
+                        ),
                         onRetry = vm::retryInitialLoad,
                     )
                     MatchTab.COMMENTARY -> CommentaryTabV2(
@@ -482,6 +485,7 @@ fun MatchDetailViewV2(
                         scorecard = uiState.scorecard,
                         derived = derived,
                         probabilityHistory = probabilityHistory,
+                        situation = uiState.situation,
                         requiredRunRate = meaningfulRequiredRunRate(uiState.liveRequiredRunRate),
                     )
                     MatchTab.SQUADS -> SquadsTabV2(
@@ -582,6 +586,8 @@ private fun MatchTabRow(
 }
 
 /** Renders the share card for [match] and opens the share sheet with the score text beside it. */
+private const val PERCENT = 100.0
+
 private suspend fun shareMatchCard(context: Context, match: CricketMatch) {
     val t1 = match.teams.getOrNull(0)
     val t2 = match.teams.getOrNull(1)
@@ -590,10 +596,11 @@ private suspend fun shareMatchCard(context: Context, match: CricketMatch) {
         team2Name = t2?.acronym?.ifEmpty { t2.name.take(3) } ?: "T2",
         team1Score = t1?.score ?: "-",
         team2Score = t2?.score,
-        matchStatus = match.status,
+        matchStatus = match.currentStatus.ifBlank { match.status },
         matchType = match.matchType,
         venue = match.venue,
         winProbability = match.winProbabilityFraction,
+        drawProbability = match.winProbabilityDraw?.let { (it / PERCENT).toFloat() } ?: 0f,
         isLive = match.isLive,
         team1FullName = t1?.name,
         team2FullName = t2?.name,

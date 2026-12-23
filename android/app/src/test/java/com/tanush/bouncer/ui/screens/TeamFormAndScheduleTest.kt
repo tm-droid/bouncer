@@ -50,6 +50,21 @@ class TeamFormAndScheduleTest {
     }
 
     @Test
+    fun `a tie settled by a tie-break is a win and a loss`() {
+        val teams = listOf("Durban's Super Giants", "Joburg Super Kings")
+        // Cricbuzz's own line (SA20, 2026), and the one resultText writes for a Cricsheet match.
+        listOf("Match tied (Joburg Super Kings won the Super Over)", "Match tied (Joburg Super Kings won the bowl-out)").forEach {
+            val match = match("1", "Complete", it, teams = teams)
+            assertEquals(FormResult.WON, formResult(match, "Joburg Super Kings"))
+            assertEquals(FormResult.LOST, formResult(match, "Durban's Super Giants"))
+        }
+        val southAfrica = match("2", "Complete", "Match tied (South Africa won the Super Over)", teams = listOf("India", "South Africa"))
+        assertEquals(FormResult.WON, formResult(southAfrica, "South Africa"))
+        assertEquals(FormResult.LOST, formResult(southAfrica, "India"))
+        assertNull(formResult(match("3", "Complete", "Match tied (JSK won the Super Over)", teams = teams), "Joburg Super Kings"))
+    }
+
+    @Test
     fun `a winner that is neither side as spelled here is no letter, not a loss`() {
         assertNull(formResult(match("1", "Complete", "IND won by 5 wkts"), "India"))
     }
@@ -99,6 +114,14 @@ class TeamFormAndScheduleTest {
         assertEquals("Tomorrow", dayLabel(today.plusDays(1), today))
         assertEquals("Yesterday", dayLabel(today.minusDays(1), today))
         assertEquals("Fri 2 Oct", dayLabel(today.plusDays(2), today, java.util.Locale.UK))
+    }
+
+    @Test
+    fun `a day in another year says which, unless it is tomorrow`() {
+        val newYearsEve = LocalDate.of(2026, 12, 31)
+        assertEquals("Thu 15 Feb 2024", dayLabel(LocalDate.of(2024, 2, 15), newYearsEve, java.util.Locale.UK))
+        assertEquals("Sat 2 Jan 2027", dayLabel(LocalDate.of(2027, 1, 2), newYearsEve, java.util.Locale.UK))
+        assertEquals("Tomorrow", dayLabel(LocalDate.of(2027, 1, 1), newYearsEve))
     }
 
     @Test

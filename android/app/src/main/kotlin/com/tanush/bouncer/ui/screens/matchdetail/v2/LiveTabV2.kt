@@ -120,7 +120,11 @@ private fun LazyListScope.liveRecentCommentary(
 ) {
     if (meaningfulCommentary.isEmpty() && !hasStreaming) {
         item(key = "no_commentary") {
-            CommentaryLineCard(text = commentaryPausedMessage(match, isCompleted = false), highlighted = false, muted = true)
+            CommentaryLineCard(
+                text = stringResource(commentaryPausedMessage(match.currentStatus)),
+                highlighted = false,
+                muted = true,
+            )
         }
         return
     }
