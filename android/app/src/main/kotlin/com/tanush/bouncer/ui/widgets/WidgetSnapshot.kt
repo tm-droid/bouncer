@@ -125,6 +125,7 @@ object WidgetSnapshotStore {
             putLong("last_update", snapshot.updatedAtMs)
             apply()
         }
+        BouncerGlanceWidget.storesChanged()
     }
 
     /**
@@ -171,6 +172,7 @@ object WidgetSnapshotStore {
         glance.edit { glance.all.keys.filterNot(::isWidgetSelectionKey).forEach { remove(it) } }
         context.getSharedPreferences(BouncerLockScreenWidget.PREF_NAME, Context.MODE_PRIVATE)
             .edit { clear() }
+        BouncerGlanceWidget.storesChanged()
     }
 }
 

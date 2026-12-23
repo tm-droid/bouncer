@@ -3,6 +3,7 @@ package com.tanush.bouncer.ui.widgets
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +47,17 @@ class BouncerGlanceWidget : GlanceAppWidget() {
 
     companion object {
         internal const val PREF_NAME = "bouncer_glance_widget"
+
+        private val storesVersion = mutableStateOf(Any())
+
+        /**
+         * Call after writing anything the widget draws. The content reads preferences, which Compose cannot observe,
+         * and `update()` on a widget whose session is still running recomposes only what observed a change: a newly
+         * picked match could keep the old one on screen until the next refresh.
+         */
+        internal fun storesChanged() {
+            storesVersion.value = Any()
+        }
 
         fun updateWidgetData(
             context: Context,
@@ -137,6 +149,7 @@ class BouncerGlanceWidget : GlanceAppWidget() {
 
     @Composable
     private fun WidgetContent(context: Context, appWidgetId: Int) {
+        storesVersion.value // read so that a widget still on screen redraws; see `storesChanged`
         // The match chosen for this widget when it has one; the automatic match otherwise.
         val view = WidgetSelectionStore.selectedSnapshot(context, appWidgetId)?.let { glanceViewOf(it) }
             ?: glanceViewOf(context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE))

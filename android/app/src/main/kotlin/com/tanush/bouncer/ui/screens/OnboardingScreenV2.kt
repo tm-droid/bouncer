@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.managers.FavouriteTeamsManager
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
+import com.tanush.bouncer.utils.NotificationPermission
 import com.tanush.bouncer.utils.PreferencesHelper
 import kotlinx.coroutines.launch
 
@@ -70,6 +71,7 @@ fun OnboardingScreenV2(onComplete: () -> Unit) {
     ) { /* granted or denied — proceed either way */ }
     val allowNotifications = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            NotificationPermission.markRequested(context)
             notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         goTo(PAGE_COMPLETE)
@@ -100,7 +102,8 @@ fun OnboardingScreenV2(onComplete: () -> Unit) {
         OnboardingPager(
             pagerState = pagerState,
             selectedTeams = selectedTeams,
-            onTeamsChanged = { selectedTeams = it },
+            // Ten is what can be saved; an eleventh used to look chosen and then be dropped.
+            onTeamsChanged = { if (it.size <= FavouriteTeamsManager.MAX_FAVOURITES) selectedTeams = it },
             selectedCategory = selectedCategory,
             onCategoryChanged = { selectedCategory = it },
             onAllowNotifications = allowNotifications,

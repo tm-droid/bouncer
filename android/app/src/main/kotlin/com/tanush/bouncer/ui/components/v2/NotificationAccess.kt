@@ -67,8 +67,11 @@ fun rememberNotificationAccess(): NotificationAccess {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(notificationsEnabled(context)) }
     var explaining by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         enabled = notificationsEnabled(context)
+        // Refused with no rationale to show: Android will not show its dialog, and may not have shown this one (builds
+        // before the "asked" flag never recorded a refusal). Settings is the only place left.
+        if (!granted && nextAsk(context) == NotificationAsk.OPEN_SETTINGS) context.openAppNotificationSettings()
     }
     // Settings is the only place to change it after a refusal, so it is re-read on every return.
     LifecycleResumeEffect(Unit) {

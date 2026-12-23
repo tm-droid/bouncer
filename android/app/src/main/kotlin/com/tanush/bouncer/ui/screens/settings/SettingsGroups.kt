@@ -80,8 +80,12 @@ internal fun NotificationSettingsGroup() {
         Icons.Default.Favorite, R.string.settings_team_match_alerts,
         R.string.settings_team_match_alerts_subtitle, FavouriteTeamFollows.KEY_TEAM_ALERTS,
         default = FavouriteTeamFollows.TEAM_ALERTS_DEFAULT,
-        // Applied now rather than at the next list load, so switching it off stops the alerts.
-        onChange = { scope.launch(Dispatchers.IO) { FixtureFollowUps.onFixtures(context, emptyList()) } },
+        // Applied now rather than at the next list load: off stops the alerts, on follows from the server's lists.
+        onChange = { on ->
+            scope.launch(Dispatchers.IO) {
+                if (on) FixtureFollowUps.refreshFromStorage(context) else FixtureFollowUps.onFixtures(context, emptyList())
+            }
+        },
     )
     PrefToggle(
         Icons.Default.SportsCricket, R.string.settings_boundary_alerts,
@@ -126,7 +130,7 @@ private fun PrefToggle(
     subtitle: Int,
     key: String,
     default: Boolean = true,
-    onChange: () -> Unit = {},
+    onChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     var on by remember { mutableStateOf(PreferencesHelper.getBoolean(context, key, default)) }
@@ -138,7 +142,7 @@ private fun PrefToggle(
         onClick = {
             on = !on
             PreferencesHelper.setBoolean(context, key, on)
-            onChange()
+            onChange(on)
         },
     )
 }

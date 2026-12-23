@@ -1,6 +1,8 @@
 package com.tanush.bouncer.ui.widgets
 
 import com.tanush.bouncer.models.CricketMatch
+import com.tanush.bouncer.network.models.SanwebMatchSummary
+import com.tanush.bouncer.network.models.SanwebMatchTeam
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -143,5 +145,35 @@ class WidgetSelectionTest {
             "Sharks v Hawks",
             pickerTitle(match("2", "Upcoming", teams = listOf(team("Sharks", acronym = ""), team("Hawks", acronym = "")))),
         )
+    }
+
+    @Test
+    fun `only pinned matches that may have moved on are read from the server`() {
+        val over = WidgetSnapshotSource.snapshotOf(match("3", "India won by 5 wkts")).copy(isComplete = true)
+        val stillLive = WidgetSnapshotSource.snapshotOf(match("4", "Live")).copy(isComplete = false)
+        assertEquals(
+            setOf("4", "5"),
+            idsToLookUp(
+                ids = setOf("1", "2", "3", "4", "5"),
+                automaticId = "1",
+                freshIds = setOf("2"),
+                previous = mapOf("3" to over, "4" to stillLive),
+            ),
+        )
+    }
+
+    @Test
+    fun `a match read from the server's list is scored and keeps its short names`() {
+        val summary = SanwebMatchSummary(
+            id = "9", title = "Australia vs India, 2nd T20I", status = "India won by 5 wkts", state = "Complete",
+            teams = listOf(SanwebMatchTeam("2", "Australia", "160/8", "20"), SanwebMatchTeam("5", "India", "161/5", "19.1")),
+        )
+        val known = WidgetSnapshotSource.snapshotOf(match("9", "Preview"))
+        val snapshot = withShortNames(WidgetSnapshotSource.snapshotOf(summary), known)
+        assertTrue(snapshot.isComplete)
+        assertFalse(snapshot.isLive)
+        assertEquals("160/8", snapshot.team1Score)
+        assertEquals("AUS", snapshot.team1Abbr)
+        assertEquals("IND", snapshot.team2Abbr)
     }
 }

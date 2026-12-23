@@ -33,11 +33,13 @@ object WidgetSelectionStore {
             putString(widgetSelectionKey(appWidgetId), snapshot.matchId)
             putString(KEY_SELECTED_SNAPSHOTS, AppJson.encodeToString(SNAPSHOTS, updated))
         }
+        BouncerGlanceWidget.storesChanged()
     }
 
     /** Back to the automatic match for these widgets: chosen in settings, or removed. */
     fun clear(context: Context, appWidgetIds: IntArray) {
         prefs(context).edit { appWidgetIds.forEach { remove(widgetSelectionKey(it)) } }
+        BouncerGlanceWidget.storesChanged()
     }
 
     /** Every match some widget is pinned to. */
@@ -58,6 +60,7 @@ object WidgetSelectionStore {
 
     fun writeSnapshots(context: Context, snapshots: Map<String, WidgetSnapshot>) {
         prefs(context).edit { putString(KEY_SELECTED_SNAPSHOTS, AppJson.encodeToString(SNAPSHOTS, snapshots)) }
+        BouncerGlanceWidget.storesChanged()
     }
 
     private fun prefs(context: Context): SharedPreferences =
