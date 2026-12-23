@@ -357,7 +357,7 @@ class MatchDetailViewModel(
                 // A fixture more than PRESENCE_LEAD_MS away is not synced by match-sync yet, so a
                 // ping and a win-probability download would buy nothing.
                 if (!shouldPingPresence(match, System.currentTimeMillis())) {
-                    delay(PRESENCE_HEARTBEAT_MS)
+                    delay(MatchPresenceReporter.HEARTBEAT_MS)
                     continue
                 }
                 MatchPresenceReporter.ping(match.id)
@@ -371,7 +371,7 @@ class MatchDetailViewModel(
                         )
                     }
                 }
-                delay(PRESENCE_HEARTBEAT_MS)
+                delay(MatchPresenceReporter.HEARTBEAT_MS)
             }
         }
         // The team sheet: one Cricbuzz page, no Appwrite. Asked again while only the squads are
@@ -701,8 +701,6 @@ class MatchDetailViewModel(
         private const val TYPEWRITER_WORD_DELAY_MS = 70L
         private const val TYPEWRITER_HOLD_MS = 1500L
         private const val MILESTONE_BANNER_MS = 15_000L
-        // Re-ping well within match-sync's 4-min VIEWER_TTL_MS so ~2 dropped pings still count.
-        private const val PRESENCE_HEARTBEAT_MS = 90_000L
         // As long as MatchSquadsSource keeps a pre-toss squad, so each ask can bring the elevens.
         private const val SQUADS_RECHECK_MS = 10 * 60_000L
 

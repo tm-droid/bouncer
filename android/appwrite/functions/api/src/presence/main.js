@@ -1,7 +1,7 @@
-import { Client, Storage } from "node-appwrite";
+import { Client, Functions, Storage } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { parseJsonFile } from "./storageJson.js";
-import { createMatchIdSource, planPresence, presenceIds } from "./presencePlan.js";
+import { createMatchIdSource, planPresence, presenceIds, SYNC_STAMP } from "./presencePlan.js";
 import { replaceFile } from "./stateFile.js";
 
 // Records a "viewer is watching match X" ping so bouncer-match-sync can gate LLM
@@ -9,6 +9,7 @@ import { replaceFile } from "./stateFile.js";
 // Presence is a small { [matchId]: epochMs } map in the cricket-stats bucket.
 const BUCKET_ID = process.env.MATCH_CACHE_BUCKET_ID ?? "cricket-stats";
 const PRESENCE_FILE = "active-viewers";
+const SYNC_FUNCTION = process.env.MATCH_SYNC_FUNCTION_ID ?? "bouncer-match-sync";
 
 export { presenceIds };
 
@@ -57,7 +58,7 @@ export default async ({ req, res, log, error }) => {
   }
 
   // Read-modify-write the presence map. Concurrent pings can race (last write wins,
-  // dropping another match's fresh timestamp) — accepted; the next ~90s heartbeat heals it.
+  // dropping another match's fresh timestamp) — accepted; the next heartbeat heals it.
   let map = {};
   try {
     map = parseJsonFile(await storage.getFileDownload(BUCKET_ID, PRESENCE_FILE));
@@ -73,10 +74,10 @@ export default async ({ req, res, log, error }) => {
     map = {}; // first ping ever, or an unparseable file a fresh map may replace
   }
 
-  // Already fresh: some viewer of this match pinged within the last minute. Writing again changes
-  // nothing match-sync can see (it runs once a minute) and cost a delete+create per ping — so N
-  // people watching one match were N writes every 90s. Capped at ~1 write/min/match now.
-  const plan = planPresence({ requested, allowed, map, now });
+  // Already fresh: some viewer of this match pinged moments ago. Writing again changes nothing
+  // match-sync can see and cost a delete+create per ping, so N people watching one match were N
+  // writes per heartbeat. Capped at one per match per FRESH_SKIP_MS now.
+  const plan = planPresence({ requested, allowed, live: allowedMatchIds.live(), map, now });
   const matchId = plan.accepted.join(",");
   if (plan.rejected.length > 0) log(`Presence: not live or upcoming, ignored: ${plan.rejected.join(",")}`);
   if (plan.accepted.length === 0) {
@@ -100,17 +101,31 @@ export default async ({ req, res, log, error }) => {
     });
   } catch (e) {
     // A 5xx, not a 200: the device counts any 2xx as accepted, and this ping stamped nothing. The
-    // next heartbeat (90 s) tries again.
+    // next heartbeat tries again.
     error(`Presence write failed (${matchId}): ${e?.message}`);
     return res.json({ ok: false, error: "presence_write_failed", matchId }, 503);
   }
 
-  log(`Presence ping: ${matchId} (${Object.keys(plan.next).length} active)`);
+  // After the write, so the run it starts already counts this viewer. Asynchronous: the ping does not
+  // wait for the run, and match-sync's own lease turns away one that would overlap another.
+  let started = false;
+  if (plan.startSync) {
+    try {
+      await new Functions(client).createExecution({ functionId: SYNC_FUNCTION, async: true });
+      started = true;
+    } catch (e) {
+      // The viewer is recorded either way; the next heartbeat tries again.
+      error(`Could not start ${SYNC_FUNCTION}: ${e?.code ?? ""} ${e?.message}`);
+    }
+  }
+
+  const active = Object.keys(plan.next).filter((id) => id !== SYNC_STAMP).length;
+  log(`Presence ping: ${matchId} (${active} active${started ? ", started a sync" : ""})`);
   return res.json({
     ok: true,
     matchId,
     accepted: plan.accepted,
     rejected: plan.rejected,
-    active: Object.keys(plan.next).length,
+    active,
   });
 };

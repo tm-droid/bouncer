@@ -25,17 +25,17 @@ object MatchPresenceReporter {
     private const val FUNCTION_ID = "bouncer-api/presence"
 
     /**
-     * How often a watcher re-pings. Must stay under the server's `PRESENCE_TTL_MS` (4 min) with room
-     * for one missed ping.
+     * How often a watcher re-pings. Each ping also starts the server's sync (`SYNC_GAP_LIVE_MS`, 35 s, in
+     * `functions/api/src/presence/presencePlan.js`), so this is how often a watched match updates.
      */
-    const val HEARTBEAT_MS = 90_000L
+    const val HEARTBEAT_MS = 40_000L
 
     /**
      * A match pinged this recently is not pinged again. An open match screen and the Live Update
-     * service both heartbeat, so a match that was open and followed cost two executions every 90 s
-     * for one viewer. The server's own skip window is the same length, so it sees no difference.
+     * service both heartbeat, so a match that was open and followed cost two executions per heartbeat
+     * for one viewer.
      */
-    internal const val RECENT_PING_MS = 60_000L
+    internal const val RECENT_PING_MS = 30_000L
 
     /** How the server keys a match id: `sanitizeMatchId` in `functions/api/src/presence/presencePlan.js`. */
     private val SERVER_ID_DISALLOWED = Regex("[^a-zA-Z0-9._-]")

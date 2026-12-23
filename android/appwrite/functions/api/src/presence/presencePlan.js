@@ -5,7 +5,20 @@
 // VIEWER_TTL_MS so we never drop a viewer match-sync still counts as active.
 export const PRESENCE_TTL_MS = 4 * 60 * 1000;
 // A ping finding its match stamped more recently than this skips the write.
-export const FRESH_SKIP_MS = 60 * 1000;
+export const FRESH_SKIP_MS = 35 * 1000;
+
+// ── Viewers start match-sync ────────────────────────────────────────────────
+//
+// The Free plan runs a function at most hourly by itself (since 2026-10-19), and a live match needs
+// updates inside a minute. So a ping also starts a run, which spends compute only while someone has a
+// match open or follows it. The device pings every 40 s; the gaps below are shared by all viewers of
+// all matches, so many viewers cost what one does. A run is ~15 s of a 512 MB container: 90 an hour
+// is ~0.19 GB-hours of the plan's 100 a month, about 500 watched hours.
+export const SYNC_GAP_LIVE_MS = 35 * 1000;
+/** Nothing named is live yet: often enough to notice the match has started. */
+export const SYNC_GAP_WAITING_MS = 5 * 60 * 1000;
+/** When a ping last started a run, kept in the viewers map. No match has this id, so it is never a viewer. */
+export const SYNC_STAMP = "sync-run";
 // Bounds one ping's reach: a device follows a handful of matches, never dozens.
 export const MAX_IDS_PER_PING = 10;
 
@@ -50,7 +63,8 @@ export function idsFromListFile(parsed) {
  */
 export function createMatchIdSource({ readList, ttlMs = LIST_MEMO_MS, files = MATCH_LIST_FILES }) {
   let memo = null; // { ids, at }
-  return async function matchIds(now = Date.now(), onError = () => {}) {
+  let live = new Set();
+  const matchIds = async function (now = Date.now(), onError = () => {}) {
     if (memo && now - memo.at < ttlMs) return memo.ids;
     const results = await Promise.allSettled(files.map((f) => readList(f)));
     const ids = new Set();
@@ -58,7 +72,9 @@ export function createMatchIdSource({ readList, ttlMs = LIST_MEMO_MS, files = MA
     results.forEach((r, i) => {
       if (r.status === "fulfilled") {
         answered++;
-        for (const id of idsFromListFile(r.value)) ids.add(id);
+        const listed = idsFromListFile(r.value);
+        if (files[i] === "live-matches") live = listed;
+        for (const id of listed) ids.add(id);
       } else {
         onError(`${files[i]} unreadable: ${r.reason?.message ?? r.reason}`);
       }
@@ -67,6 +83,9 @@ export function createMatchIdSource({ readList, ttlMs = LIST_MEMO_MS, files = MA
     memo = answered === files.length ? { ids, at: now } : null;
     return ids;
   };
+  /** The ids on the live list, as last read. */
+  matchIds.live = () => live;
+  return matchIds;
 }
 
 /**
@@ -76,19 +95,26 @@ export function createMatchIdSource({ readList, ttlMs = LIST_MEMO_MS, files = MA
  *  - `accepted`: named and on a list; `rejected`: named and on neither.
  *  - `write`: false when every accepted id was stamped under FRESH_SKIP_MS ago (nothing match-sync
  *    could see would change), or nothing was accepted.
+ *  - `startSync`: whether this ping should start a match-sync run; that also makes it a write, since
+ *    the start is stamped in the map.
  *  - `next`: the map to store when `write` is true, with every accepted id stamped and entries past
  *    PRESENCE_TTL_MS pruned.
  */
-export function planPresence({ requested, allowed, map, now }) {
+export function planPresence({ requested, allowed, live = new Set(), map, now }) {
   const accepted = requested.filter((id) => allowed.has(id));
   const rejected = requested.filter((id) => !allowed.has(id));
   const current = map && typeof map === "object" && !Array.isArray(map) ? map : {};
   const stale = accepted.filter((id) => !(typeof current[id] === "number" && now - current[id] < FRESH_SKIP_MS));
-  if (stale.length === 0) return { accepted, rejected, write: false, next: current };
+  const gap = accepted.some((id) => live.has(id)) ? SYNC_GAP_LIVE_MS : SYNC_GAP_WAITING_MS;
+  const lastStart = typeof current[SYNC_STAMP] === "number" ? current[SYNC_STAMP] : 0;
+  const startSync = accepted.length > 0 && now - lastStart >= gap;
+  if (stale.length === 0 && !startSync) return { accepted, rejected, startSync, write: false, next: current };
   const next = { ...current };
   for (const id of accepted) next[id] = now;
+  if (startSync) next[SYNC_STAMP] = now;
   for (const [id, ts] of Object.entries(next)) {
-    if (typeof ts !== "number" || now - ts > PRESENCE_TTL_MS) delete next[id];
+    const ttl = id === SYNC_STAMP ? SYNC_GAP_WAITING_MS : PRESENCE_TTL_MS;
+    if (typeof ts !== "number" || now - ts > ttl) delete next[id];
   }
-  return { accepted, rejected, write: true, next };
+  return { accepted, rejected, startSync, write: true, next };
 }
