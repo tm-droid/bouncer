@@ -2,8 +2,8 @@
 # repo `tm-droid/bouncer-history`, whose own workflow rebuilds the site every Monday and replaces
 # that repo's `gh-pages` (`.claude/rules/history-data.md`).
 #
-# The builder runs there because a public repo's Actions minutes are free; this repo's are spent
-# by CI. `main` there is replaced by one orphan commit of this directory each time, so this
+# The builder runs there because it moved while this repo was private and its Actions minutes were
+# billed. This repo is public now too, so its minutes are also free. `main` there is replaced by one orphan commit of this directory each time, so this
 # directory is its only source. The site branch is never touched from here.
 #
 # Required GitHub Secret:

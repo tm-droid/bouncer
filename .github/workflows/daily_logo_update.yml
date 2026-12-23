@@ -2,9 +2,8 @@ name: Monthly Logo Update
 
 on:
   schedule:
-    # 09:00 UTC on the 1st of each month. It was daily, then weekly, but the logos rarely change and
-    # this repo's Actions minutes are billed: a run spends 8-10 of them, mostly waiting out the
-    # sources' rate limits. MAX_LOOKUPS still drains any backlog, just over months instead of weeks.
+    # 09:00 UTC on the 1st of each month. It was daily, then weekly, but the logos rarely change
+    # and a run takes 8-10 minutes, mostly waiting out the sources' rate limits. MAX_LOOKUPS still drains any backlog, just over months instead of weeks.
     - cron: '0 9 1 * *'
   workflow_dispatch: # Allow manual triggering
 
