@@ -43,7 +43,7 @@ The app is Kotlin and Jetpack Compose. An [Appwrite](https://appwrite.io) backen
 | Folder | What is in it |
 |---|---|
 | [`android/`](android/README.md) | The app, its backend functions and its tools. Start with its README for setup and architecture. |
-| `ios/` | An earlier iOS version, not being worked on at the moment |
+| `ios/` | An iOS version, on hold |
 | `docs/` | Notes about the repository |
 
 ## Building it

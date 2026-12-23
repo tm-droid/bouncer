@@ -85,9 +85,9 @@ AI providers
 
 ### Prerequisites
 
-- JDK 17
+- JDK 21
 - Android Studio Iguana or newer
-- Android SDK with `compileSdk 36`
+- Android SDK with `compileSdk 37`
 
 ### 1. Clone
 
