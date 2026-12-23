@@ -217,13 +217,15 @@ Go to repo **Settings → Secrets and variables → Actions** and add:
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request:
+GitHub Actions (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests, and only does what the changed files call for:
 
-| Job | Trigger | What it does |
-|-----|---------|-------------|
-| `test` | all pushes / PRs | `./gradlew test` — unit tests; uploads results on failure |
-| `lint` | all pushes / PRs | `./gradlew lint` — always uploads HTML report |
-| `build` | all pushes / PRs (after `test` passes) | `./gradlew bundleRelease` — uploads signed AAB artifact |
-| `publish` | push to `main` only | Uploads AAB to Play Store internal track via service account |
+| Job | What it does |
+|-----|-------------|
+| `plan` | Works out which of the jobs below are needed |
+| `functions` | Every Appwrite function's `node --test` suite |
+| `checks` | Unit tests with coverage, and detekt |
+| `lint` | Android lint on the release variant; always uploads the HTML report |
+| `release` | The signed bundle, or R8 alone when nothing will ship |
+| `publish` | Uploads the bundle to Google Play, on pushes to `main` that change the app, once every other job has passed |
 
-> **First publish:** `versionCode` is `1`. Play Store requires it to increment on each upload. Bump it in `app/build.gradle.kts` before pushing again.
+The middle four run at the same time. `versionCode` comes from the run number, so it is never edited by hand.
