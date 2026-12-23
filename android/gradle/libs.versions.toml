@@ -47,7 +47,7 @@ ksp = "2.3.16"
 
 # ── Firebase ──────────────────────────────────────────────────────────────────
 firebase-bom = "35.0.0"
-google-services = "4.5.0"
+google-services = "4.6.0"
 
 # ── Sentry ────────────────────────────────────────────────────────────────────
 # The runtime SDK. The Gradle plugin's autoInstallation adds sentry-android and its integrations
