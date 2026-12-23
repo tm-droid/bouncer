@@ -17,7 +17,7 @@
 //
 // The `--with-node-modules` flag is not optional here: this function has repeatedly failed to build
 // from a source-only archive (an Appwrite sidecar bug), which the VCS path could not do anyway.
-import { Client, Storage, TablesDB, Query } from "node-appwrite";
+import { Client, Functions, Storage, TablesDB, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { createHash } from "crypto";
 import { parseJsonFile } from "./storageJson.js";
@@ -73,6 +73,7 @@ import {
 } from "./observability.js";
 import { deliveryAlert, milestoneAlerts, resultAlert } from "./alerts.js";
 import { runPoll } from "./poll.js";
+import { BETWEEN_PATH, betweenTimes, isHourlyRun } from "./between.js";
 import { STATE_FILE as HIGHLIGHTLY_STATE_FILE, createHighlightlyFallback } from "./highlightly.js";
 import { fcmConfigured, matchTopic, sendTopicMessage } from "./fcm.js";
 import { evaluate, evaluateLong, liveRates, evaluatePrematch, formatFromText, ballsRemainingFor } from "./winprob.js";
@@ -1547,15 +1548,34 @@ async function handleRun({ req, res, log, error }, run) {
     reportThrottled("run-lease", 60 * 60 * 1000, "match-sync ran without its run lease", { detail: lease.degraded });
   }
   try {
-    return await syncRun({ res, log, error, client, storage }, run);
+    return await syncRun({ req, res, log, error, client, storage }, run);
   } finally {
     const releaseProblem = await runLease.release(lease.lease);
     if (releaseProblem) error(`[RUN-LEASE] ${releaseProblem} — it expires on its own`);
   }
 }
 
+/** The hourly run books the runs until the next one (`between.js`). A failure costs only those. */
+async function bookBetweenRuns({ client, lists, log, error }) {
+  const times = betweenTimes({
+    liveCount: lists?.live?.matches?.length ?? 0,
+    startsMs: (lists?.upcoming?.matches ?? []).map((m) => Number(m?.startDate)),
+    now: Date.now(),
+  });
+  const functions = new Functions(client);
+  const booked = await Promise.allSettled(times.map((scheduledAt) => functions.createExecution({
+    functionId: process.env.APPWRITE_FUNCTION_ID, async: true, xpath: BETWEEN_PATH, scheduledAt,
+  })));
+  const failed = booked.filter((r) => r.status === "rejected");
+  log(`Booked ${booked.length - failed.length} run(s) before the next hourly one`);
+  if (failed.length > 0) {
+    error(`Could not book ${failed.length} run(s): ${failed[0].reason?.message}`);
+    reportError(failed[0].reason, { operation: "book_between_runs", failed: failed.length });
+  }
+}
+
 /** One sync, under the run lease. `run.status` is the monitor's verdict (see the default export). */
-async function syncRun({ res, log, error, client, storage }, run) {
+async function syncRun({ req, res, log, error, client, storage }, run) {
   // 0. The match lists. Polled here, in this run, rather than by a sibling function a few seconds
   // earlier: the live list then arrives in memory instead of as a download of the file that sibling
   // had just uploaded. First, and ahead of every early return below — the lists, the widgets and
@@ -1567,6 +1587,7 @@ async function syncRun({ res, log, error, client, storage }, run) {
     reportError(e, { operation: "poll_lists" });
     return null;
   });
+  if (isHourlyRun(req)) await bookBetweenRuns({ client, lists: polled?.lists, log, error });
 
   if (Date.now() < budget402UntilMs) {
     error(`[READ-BUDGET-402] skipping run — read budget exhausted, cooldown until ${new Date(budget402UntilMs).toISOString()}`);
