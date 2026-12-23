@@ -24,7 +24,7 @@
 export const ROUTE_LIMITS = {
   // A search box fires several queries per search; the device also debounces and caches.
   "/player-search": { windowMs: 60_000, perDevice: 20, perIp: 60 },
-  // A device heartbeats at most twice per 90 s (open match screen + Live Update service), deduped.
+  // A device heartbeats every 40 s from an open match screen and from the Live Update service, deduped.
   "/presence": { windowMs: 60_000, perDevice: 6, perIp: 40 },
   // The headline list plus one call per article opened.
   "/news": { windowMs: 60_000, perDevice: 30, perIp: 90 },
