@@ -354,6 +354,8 @@
     <string name="tip_jar_small">Small tip</string>
     <string name="tip_jar_medium">Medium tip</string>
     <string name="tip_jar_large">Large tip</string>
+    <!-- A tip button: its size, then Play's own formatted price. -->
+    <string name="tip_jar_tier" translatable="false">%1$s · %2$s</string>
     <string name="tip_jar_thanks">Thank you! Your tip helps keep Bouncer free.</string>
     <string name="tip_jar_again">Tip again</string>
     <string name="tip_jar_pending">Your tip is pending. Google Play will finish it once the payment clears.</string>

@@ -141,7 +141,7 @@ private fun TierButtons(tiers: List<TipTier>, enabled: Boolean, tipJar: TipJar) 
             colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
         ) {
             Text(
-                text = "${stringResource(tierLabel(tier.productId))} · ${tier.price}",
+                text = stringResource(R.string.tip_jar_tier, stringResource(tierLabel(tier.productId)), tier.price),
                 style = BouncerThemeV2.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
             )
