@@ -48,7 +48,7 @@ jobs:
         id: week
         run: echo "key=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/cricsheet
           key: cricsheet-all-json-v2-${{ steps.week.outputs.key }}
