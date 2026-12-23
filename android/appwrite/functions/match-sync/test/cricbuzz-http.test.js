@@ -10,6 +10,9 @@ import {
   resetThrottleState,
 } from "../src/cricbuzz-http.js";
 
+// A timer may fire a millisecond or so before the wall clock says its delay is over.
+const TIMER_SLACK_MS = 5;
+
 // The module-scope clocks are the production behaviour, so every test resets them first.
 const withStubbedFetch = async (impl, body) => {
   const original = globalThis.fetch;
@@ -53,7 +56,7 @@ test("spaces consecutive requests by MIN_REQUEST_GAP_MS", async () => {
     await fetchHtml("https://www.cricbuzz.com/b");
     const elapsed = Date.now() - started;
     assert.ok(
-      elapsed >= MIN_REQUEST_GAP_MS,
+      elapsed >= MIN_REQUEST_GAP_MS - TIMER_SLACK_MS,
       `two requests took ${elapsed}ms, expected at least ${MIN_REQUEST_GAP_MS}ms of spacing`
     );
   });
@@ -64,7 +67,7 @@ test("concurrent callers queue onto slots instead of bursting", async () => {
     const started = Date.now();
     // The real burst was 24 requests leaving at once from one datacenter IP.
     await Promise.all([1, 2, 3].map(() => fetchHtml("https://www.cricbuzz.com/x")));
-    assert.ok(Date.now() - started >= MIN_REQUEST_GAP_MS * 2);
+    assert.ok(Date.now() - started >= MIN_REQUEST_GAP_MS * 2 - TIMER_SLACK_MS);
   });
 });
 
