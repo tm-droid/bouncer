@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { AsOfState, sideContextOf } from "../src/asOfState.js";
-import { SERVED_CEILING, SERVED_FLOOR, buildShards, limitedOversRows, prematchContextRows, publishProblems, thinnedElevens, JOIN_FAILURE } from "../src/build.js";
+import { PREMATCH_SYMMETRY_TOLERANCE, prematchSymmetryError, SERVED_CEILING, SERVED_FLOOR, buildShards, limitedOversRows, prematchContextRows, publishProblems, thinnedElevens, JOIN_FAILURE } from "../src/build.js";
 import {
   NEUTRAL_CONTEXT, SHARDS, contextFeatureNames, contextFeatures, familiarityDiff, h2hAdvantage,
   pairKey, shardOf, sideContext, venueKey, xiStrength,
 } from "../src/contextmath.js";
 import { richSkeletonOf } from "../src/corpus.js";
-import { CHASE_FEATURE_NAMES, FIRST_INNINGS_FEATURE_NAMES, LONG_FEATURE_NAMES, PREMATCH_FEATURE_NAMES, chaseFeatures } from "../src/training.js";
+import { CHASE_FEATURE_NAMES, FIRST_INNINGS_FEATURE_NAMES, LONG_FEATURE_NAMES, PREMATCH_FEATURE_NAMES, RowSink, antisymmetricMask, chaseFeatures, fitSymmetricSinks } from "../src/training.js";
 
 const here = (p) => new URL(p, import.meta.url);
 
@@ -198,7 +198,7 @@ test("an old roster is not published", () => {
 
 function tierWith(names, weightsByName) {
   return {
-    weights: names.map((n) => weightsByName[n] ?? 0), bias: 0, temperature: 1,
+    featureNames: names, weights: names.map((n) => weightsByName[n] ?? 0), bias: 0, temperature: 1,
     featureMeans: names.map((n) => (n === "runsOverPar" || n === "projectedOverPar" ? 1 : 0)), featureStds: names.map(() => 1),
     holdout: { logLoss: 0.4, ece: 0.01 },
   };
@@ -349,4 +349,100 @@ test("the clamp the gate applies is the one match-sync serves", () => {
   const src = readFileSync(new URL("../../match-sync/src/winprob.js", import.meta.url), "utf8");
   assert.equal(Number(/PROB_FLOOR\s*=\s*([\d.]+)/.exec(src)[1]), SERVED_FLOOR);
   assert.equal(Number(/PROB_CEILING\s*=\s*([\d.]+)/.exec(src)[1]), SERVED_CEILING);
+});
+
+/** Rows the way a pre-match corpus has them: first-listed side wins more often, symmetric columns skewed. */
+function skewedSinks(names) {
+  const flips = antisymmetricMask(names);
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const fill = (n) => {
+    const sink = new RowSink(n, names.length);
+    for (let i = 0; i < n; i++) {
+      const x = flips.map((flip) => (flip ? rnd() * 2 - 1 : 3 + rnd()));
+      const z = 0.8 + flips.reduce((acc, flip, j) => acc + (flip ? 1.5 * x[j] : 0.4 * x[j]), 0);
+      sink.push(x, rnd() < 1 / (1 + Math.exp(-z)) ? 1 : 0);
+    }
+    return sink;
+  };
+  return { train: fill(1500), valid: fill(500), flips };
+}
+
+function symmetricTier() {
+  const names = contextFeatureNames("prematch", PREMATCH_FEATURE_NAMES, false);
+  const { train, valid, flips } = skewedSinks(names);
+  const fit = fitSymmetricSinks(train, valid, flips);
+  return { featureNames: names, flips, ...fit, temperature: 1.3 };
+}
+
+test("a pre-match head fitted symmetrically has no bias, no weight on shared columns, and p(A,B)+p(B,A)=1", () => {
+  const tier = symmetricTier();
+  assert.equal(tier.bias, 0);
+  tier.flips.forEach((flip, j) => {
+    if (!flip) assert.equal(tier.weights[j], 0);
+    assert.equal(tier.featureMeans[j], 0);
+  });
+  assert.ok(tier.weights.some((w) => w !== 0));
+  assert.ok(prematchSymmetryError(tier) <= PREMATCH_SYMMETRY_TOLERANCE);
+});
+
+test("the gate refuses a pre-match head whose bias or shared-column weight breaks p(A,B)+p(B,A)=1", () => {
+  assert.deepEqual(publishProblems(sensibleModel()), []);
+  const biased = sensibleModel();
+  biased.prematch.core.bias = 0.3;
+  assert.ok(publishProblems(biased).some((p) => /p\(A,B\)/.test(p)));
+  const shared = sensibleModel();
+  const venue = shared.prematch.core.featureNames.indexOf("venueScoring");
+  shared.prematch.core.weights[venue] = 0.4;
+  assert.ok(publishProblems(shared).some((p) => /p\(A,B\)/.test(p)));
+});
+
+// The lab's "mov120" rule (winprob-lab.mjs ELO_SPECS): K0 120, multiplier ln(1+margin)*2.2/(lead*0.001+2.2).
+const eloOf = (state, name) => state.teams.get([...state.teams.keys()].find((k) => k.startsWith(`${name}|`))).elo;
+const walk = (games) => {
+  const state = new AsOfState();
+  for (const g of games) state.update(richSkeletonOf(rawMatch(g)));
+  return state;
+};
+
+test("Elo moves with the margin of victory, numbers from the lab formula", () => {
+  const big = eloOf(walk([{ date: "2024-01-01", first: "A", second: "B", winner: "A", runs: [160, 100] }]), "A");
+  const narrow = eloOf(walk([{ date: "2024-01-01", first: "A", second: "B", winner: "A", runs: [160, 156] }]), "A");
+  // margin (160-100)/160 = 0.375; equal ratings: 120 * ln(1.375) * 0.5
+  assert.ok(Math.abs(big - 1500 - 19.1071) < 1e-3, `big win moved ${big - 1500}`);
+  // the 156-run side is the one the fixture chases with: margin 4/160 = 0.025: 120 * ln(1.025) * 0.5
+  assert.ok(Math.abs(narrow - 1500 - 1.4816) < 1e-3, `narrow win moved ${narrow - 1500}`);
+  assert.ok(big - 1500 > 5 * (narrow - 1500));
+});
+
+test("a chasing win is measured in wickets and balls in hand", () => {
+  // No wicket lost and the fixture bowls all 120 balls: 0.5 * 10/10 + 0.5 * 0/120 = 0.5 margin.
+  const a = eloOf(walk([{ date: "2024-01-01", first: "B", second: "A", winner: "A", runs: [160, 160] }]), "A");
+  assert.ok(Math.abs(a - 1500 - 60 * Math.log(1.5)) < 1e-3, `chase moved ${a - 1500}`);
+});
+
+test("a favourite winning moves Elo less than an underdog winning by the same margin", () => {
+  const history = [{ date: "2024-01-01", first: "A", second: "B", winner: "A", runs: [160, 100] }];
+  const same = { first: "A", second: "B", runs: [160, 100] };
+  const fav = walk([...history, { date: "2024-01-08", ...same, winner: "A" }]);
+  const dog = walk([...history, { date: "2024-01-08", ...same, winner: "B" }]);
+  // Before: A 1519.1071, B 1480.8929. Favourite A wins: lead 38.2142, mult 0.31845*2.2/2.23821.
+  const favMove = eloOf(fav, "A") - 1519.1071;
+  const dogMove = eloOf(dog, "B") - 1480.8929;
+  assert.ok(favMove > 0 && dogMove > 0);
+  assert.ok(favMove < dogMove, `favourite ${favMove} vs underdog ${dogMove}`);
+  // The same two matches, margin held equal (A won by 0.375, B "won" with the same margin as the chasing/first side differ):
+  // exact favourite figure: 120 * (ln 1.375 * 2.2 / (38.2142 * 0.001 + 2.2)) * (1 - expected)
+  const expected = 1 / (1 + 10 ** ((1480.8929 - 1519.1071) / 400));
+  const mult = (Math.log(1.375) * 2.2) / (38.2142 * 0.001 + 2.2);
+  assert.ok(Math.abs(favMove - 120 * mult * (1 - expected)) < 1e-3);
+});
+
+test("a match's own result does not reach its Elo context (read before update)", () => {
+  const state = walk([{ date: "2024-01-01", first: "A", second: "B", winner: "A", runs: [160, 100] }]);
+  const next = richSkeletonOf(rawMatch({ date: "2024-01-08", first: "A", second: "B", winner: "B", runs: [300, 10] }));
+  const before = state.contextFor(next).teams.A.elo;
+  state.update(next);
+  assert.ok(Math.abs(before - 1519.1071) < 1e-3, "context must show Elo before the match");
+  assert.ok(eloOf(state, "A") < before);
 });
