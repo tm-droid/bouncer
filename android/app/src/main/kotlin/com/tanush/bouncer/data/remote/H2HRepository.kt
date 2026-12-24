@@ -12,6 +12,8 @@ import com.tanush.bouncer.ui.components.HeadToHeadHistory
 import com.tanush.bouncer.ui.components.HeadToHeadStats
 import com.tanush.bouncer.ui.components.HistoricalMatch
 import com.tanush.bouncer.utils.BoundedLruCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -72,7 +74,8 @@ object H2HRepository {
         val path = h2hPath(key1, key2)
         val base = if (fromArchive) ArchiveClient.BASE_URL else HistoryClient.BASE_URL
         val json = files[base + path] ?: fetch(base, path).also { files[base + path] = it }
-        return json.takeIf { it.isNotEmpty() }?.let { cricsheetH2H(it, team1, team2, matchType) }?.copy(fromArchive = fromArchive)
+        if (json.isEmpty()) return null
+        return withContext(Dispatchers.Default) { cricsheetH2H(json, team1, team2, matchType) }?.copy(fromArchive = fromArchive)
     }
 
     private fun pairKeys(team1: String, team2: String, known: List<String?>): Pair<String, String> =

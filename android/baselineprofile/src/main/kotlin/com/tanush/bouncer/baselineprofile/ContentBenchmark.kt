@@ -11,6 +11,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -29,6 +30,13 @@ private const val AGE_SCRIPT = "/data/local/tmp/age-saved-lists.sh"
  */
 @RunWith(AndroidJUnit4::class)
 class ContentBenchmark {
+
+    /** `enabledRules` is how a baseline-profile run turns benchmarks off; it only reaches those with a rule. */
+    @Before
+    fun skipInProfileRuns() = assumeTrue(
+        "a profile run",
+        InstrumentationRegistry.getArguments().getString("androidx.benchmark.enabledRules") == null,
+    )
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val device = UiDevice.getInstance(instrumentation)

@@ -1,8 +1,10 @@
 package com.tanush.bouncer.data.history
 
 import com.tanush.bouncer.data.AppJson
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -34,21 +36,26 @@ object HistoryTeams {
         }
     }
 
-    suspend fun keyFor(name: String, women: Boolean): String? = load()?.let { keyFor(it, name, women) }
+    /** Off the caller's thread: it compares [name] with every side, and a match page asks from Main as it opens. */
+    suspend fun keyFor(name: String, women: Boolean): String? {
+        val teams = load() ?: return null
+        return withContext(Dispatchers.Default) { keyFor(teams, name, women) }
+    }
 
     /** How many matches Cricsheet has for [key], for ranking a team by how much cricket it plays. */
     suspend fun matchesFor(key: String): Int = load()?.firstOrNull { it.key == key }?.matches ?: 0
 
     internal fun keyFor(teams: List<HistoryTeam>, name: String, women: Boolean): String? {
         val sameGender = teams.filter { it.women == women }
-        val exact = sameGender.filter { HistoryMatchLinker.canonical(it.name) == HistoryMatchLinker.canonical(name) }
+        val wanted = HistoryMatchLinker.canonical(name)
+        val exact = sameGender.filter { HistoryMatchLinker.canonical(it.name) == wanted }
         if (exact.isNotEmpty()) return exact.singleOrNull()?.key
         return sameGender.filter { HistoryMatchLinker.sameOrRenamed(it.name, name) }.singleOrNull()?.key
     }
 
     private suspend fun fetch(): List<HistoryTeam>? {
         val bytes = StaticSite.fetch(HistoryClient.BASE_URL, PATH, MAX_AGE_SECONDS, MAX_STALE_SECONDS) ?: return null
-        return parse(bytes.decodeToString())
+        return withContext(Dispatchers.Default) { parse(bytes.decodeToString()) }
     }
 
     internal fun parse(json: String): List<HistoryTeam>? = runCatching {

@@ -34,18 +34,35 @@ class BaselineProfileGenerator {
     @get:Rule
     val rule = BaselineProfileRule()
 
+    /**
+     * Launch until Home has its rows, and nothing after. The startup profile decides which classes sit
+     * together at the front of the app's code, so a journey past Home in it dilutes what it is for.
+     */
     @Test
-    fun generate() = rule.collect(packageName = TARGET_PACKAGE, includeInStartupProfile = true) {
+    fun startup() = rule.collect(packageName = TARGET_PACKAGE, includeInStartupProfile = true) { launchToMatches() }
+
+    @Test
+    fun journeys() = rule.collect(packageName = TARGET_PACKAGE, includeInStartupProfile = false) {
+        launchToMatches()
+        scrollHome()
+        openFirstMatchAndSwipeTabs()
+        openFirstSeries()
+    }
+
+    /** Apart from [journeys], so that neither has to reach the end for the other to be recorded. */
+    @Test
+    fun search() = rule.collect(packageName = TARGET_PACKAGE, includeInStartupProfile = false) {
+        launchToMatches()
+        searchAndOpenPlayer()
+    }
+
+    private fun MacrobenchmarkScope.launchToMatches() {
         pressHome()
         grantNotificationPermission()
         startActivityAndWait()
         device.waitForIdle(SETTLE_MS)
         dismissFirstRun()
         showRecentMatches()
-        scrollHome()
-        openFirstMatchAndSwipeTabs()
-        searchAndOpenPlayer()
-        openFirstSeries()
     }
 }
 
@@ -139,9 +156,11 @@ internal fun MacrobenchmarkScope.searchAndOpenPlayer() {
     device.wait(Until.findObject(By.desc("Search")), SETTLE_MS)?.click() ?: return
     val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), SETTLE_MS) ?: return
     field.text = PLAYER
-    device.wait(Until.hasObject(By.text(PLAYER).clazz("android.widget.TextView")), HOME_LOAD_MS)
-    scrollPage()
-    device.findObjects(By.text(PLAYER)).lastOrNull()?.click()
+    // The first result, before any scroll: the last one can lie under the keyboard, which took the tap.
+    val result = By.text(PLAYER).clazz("android.widget.TextView")
+    device.wait(Until.hasObject(result), HOME_LOAD_MS)
+    Thread.sleep(TAP_SETTLE_MS)
+    device.findObject(result)?.click()
     device.waitForIdle(SETTLE_MS)
     Thread.sleep(TAP_SETTLE_MS)
     scrollPage()

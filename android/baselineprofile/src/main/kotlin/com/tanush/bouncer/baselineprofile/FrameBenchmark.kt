@@ -4,7 +4,6 @@ import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.MacrobenchmarkScope
-import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -65,9 +64,10 @@ class FrameBenchmark {
         packageName = TARGET_PACKAGE,
         metrics = listOf(FrameTimingMetric()),
         compilationMode = CompilationMode.Partial(BaselineProfileMode.Require),
-        startupMode = StartupMode.COLD,
         iterations = ITERATIONS,
+        // No startupMode: COLD closes the app after setupBlock, and the measured part would run on the launcher.
         setupBlock = {
+            killProcess()
             pressHome()
             grantNotificationPermission()
             startActivityAndWait()

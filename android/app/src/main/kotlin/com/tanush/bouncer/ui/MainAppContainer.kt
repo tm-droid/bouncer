@@ -327,8 +327,13 @@ private val OpenMatchSaver = Saver<CricketMatch?, String>(
     restore = { json -> runCatching { AppJson.decodeFromString(CricketMatch.serializer(), json) }.getOrNull() },
 )
 
-/** Tapping the tab you are in, from a page opened inside it, goes back to the tab. */
+/**
+ * Tapping the tab you are in, from a page opened inside it, goes back to the tab. So does tapping one that
+ * is under the current page: a series opened from a favourite's match lights Series with More still beneath
+ * it, and saving then restoring More's pages put the series straight back. Home is beneath every tab, so
+ * for Home being underneath says nothing and only the lit tab counts.
+ */
 private fun NavHostController.selectTab(route: String, litTab: String?, currentRoute: String?) {
-    val reselected = route == litTab && currentRoute != route
-    if (!reselected || !popBackStack(route, inclusive = false)) navigateToTab(route)
+    val mayBeUnderneath = currentRoute != route && (route == litTab || route != BouncerScreen.Home.route)
+    if (!mayBeUnderneath || !popBackStack(route, inclusive = false)) navigateToTab(route)
 }

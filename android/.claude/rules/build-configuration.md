@@ -57,10 +57,15 @@ All four ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`. It was 64-bit only u
 **Baseline profile:** `:baselineprofile` (Macrobenchmark) generates
 `app/src/release/generated/baselineProfiles/`, which ships in the release bundle and is installed by
 `profileinstaller`. Regenerate with a device or emulator attached (API 28+):
-`./gradlew :app:generateReleaseBaselineProfile`; `connectedBenchmarkReleaseAndroidTest` runs
-`StartupBenchmark` (no-compilation vs profile). The committed profile covers **cold start and
-onboarding only**: on the `bouncer_test` emulator every UiAutomator tap on onboarding's Skip is
-dropped (measured in the generator's logcat — clicked, never gone, three retries), so the Home and
-match-detail journeys never ran. A physical phone is the way to extend it. The generator must also
-keep the machine awake (`caffeinate -i`): a laptop sleeping mid-run leaves the test stuck at `0/3`
-indefinitely. `nonMinifiedRelease`/`benchmarkRelease` are in Sentry's `ignoredVariants`.
+`./gradlew :app:generateReleaseBaselineProfile`; `connectedBenchmarkReleaseAndroidTest` runs the
+benchmarks: `StartupBenchmark` (no compilation vs profile), `FrameBenchmark` (Home scroll, opening a
+match, tab swipes) and `ContentBenchmark` (time until there is something to read). Emulator numbers only
+compare two builds measured in the same boot, in the order before, after, after, before.
+
+The generator has three journeys. `startup` (launch until Home has rows) is the only one in
+`startup-prof.txt`: that file lays out the dex, so later screens in it dilute it. `journeys` (match tabs,
+series, points table) and `search` (Search, a player) go to `baseline-prof.txt`. Each step is best-effort,
+so a green run can still miss a screen: after regenerating, grep the file for `SearchScreen`,
+`PlayerDetailScreen`, `SeriesDetailScreen`, `PointsTableScreen` and `CommentaryTab`. It takes about 25
+minutes on the emulator. Keep the machine awake (`caffeinate -i`): a laptop sleeping mid-run leaves the
+test stuck indefinitely. `nonMinifiedRelease`/`benchmarkRelease` are in Sentry's `ignoredVariants`.

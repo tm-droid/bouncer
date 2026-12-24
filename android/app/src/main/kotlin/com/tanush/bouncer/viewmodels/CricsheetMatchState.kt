@@ -9,6 +9,7 @@ import com.tanush.bouncer.data.history.resultText
 import com.tanush.bouncer.data.history.scorecardOf
 import com.tanush.bouncer.data.history.sideScoreOf
 import com.tanush.bouncer.models.CricketMatch
+import com.tanush.bouncer.ui.components.v2.FailureKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -52,7 +53,10 @@ internal suspend fun MutableStateFlow<MatchDetailViewModel.UiState>.loadCricshee
     val history = source.cricsheetMatch(match.id.removePrefix(CRICSHEET_PREFIX))
     update { state ->
         val filled = history?.let { state.withCricsheet(match, it) }
-            ?: state.copy(loadError = "Couldn't load this match. Check your connection and retry.")
+            ?: state.copy(
+                loadError = "Couldn't load this match. Check your connection and retry.",
+                scorecardFailure = FailureKind.Unknown,
+            )
         filled.copy(commentaryLoading = false, scorecardLoading = false)
     }
 }

@@ -17,9 +17,9 @@ private val NOISE_WORDS = setOf(
 
 private val NON_ALPHANUMERIC = """[^\p{L}\p{N}]+""".toRegex()
 
-/** Lowercased, punctuation-stripped, single-spaced. */
+/** Lowercased, punctuation-stripped, single-spaced: [NON_ALPHANUMERIC] takes a run of spaces as one. */
 fun normalizeTeamName(name: String): String =
-    name.replace(NON_ALPHANUMERIC, " ").trim().lowercase().replace("""\s+""".toRegex(), " ")
+    name.replace(NON_ALPHANUMERIC, " ").trim().lowercase()
 
 private fun significantWords(name: String): List<String> =
     normalizeTeamName(name).split(" ").filter { it.isNotBlank() && it !in NOISE_WORDS }
