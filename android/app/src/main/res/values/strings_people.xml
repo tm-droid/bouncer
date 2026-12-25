@@ -144,14 +144,9 @@
 
     <!-- First-run setup -->
     <string name="people_onboarding_welcome">Cricket, live and ball by ball.</string>
-    <string name="people_onboarding_balls">Every ball as it happens</string>
-    <string name="people_onboarding_balls_detail">Live scores with commentary for each delivery.</string>
-    <string name="people_onboarding_chance">Who is likely to win</string>
-    <string name="people_onboarding_chance_detail">Each side\'s chance, as the match turns.</string>
-    <string name="people_onboarding_yours">Your teams first</string>
-    <string name="people_onboarding_yours_detail">Their matches lead Home, and you hear when they play.</string>
-    <string name="people_onboarding_teams_title">Your cricket</string>
-    <string name="people_onboarding_teams">Tap the teams you follow. You can change them at any time.</string>
+    <string name="people_onboarding_choose">Choose your teams</string>
+    <string name="people_onboarding_teams_title">Who do you follow?</string>
+    <string name="people_onboarding_teams">Their matches come first on Home.</string>
     <string name="people_onboarding_matches">Matches on Home</string>
     <string name="people_onboarding_alerts_title">Match alerts</string>
     <plurals name="people_onboarding_alerts">
@@ -159,18 +154,20 @@
         <item quantity="other">Only for the %1$d teams you follow, and any match you choose.</item>
     </plurals>
     <string name="people_onboarding_alerts_none">Only for the teams and matches you choose to follow.</string>
-    <string name="people_onboarding_starts">Starts and results</string>
-    <string name="people_onboarding_starts_detail">When a match goes live, and how it ends.</string>
-    <string name="people_onboarding_wickets">Wickets</string>
-    <string name="people_onboarding_wickets_detail">Who is out, and the score.</string>
-    <string name="people_onboarding_milestones">Milestones</string>
-    <string name="people_onboarding_milestones_detail">Fifties and hundreds.</string>
+    <!-- Sample alerts, from India v Pakistan in Melbourne, 23 October 2022 -->
+    <string name="people_onboarding_sample_start">India v Pakistan</string>
+    <string name="people_onboarding_sample_start_detail">The match is live in Melbourne</string>
+    <string name="people_onboarding_sample_fifty">Virat Kohli reaches 50</string>
+    <string name="people_onboarding_sample_fifty_detail">50 off 43 balls · IND 116/4</string>
+    <string name="people_onboarding_sample_wicket">Wicket · IND 144/5</string>
+    <string name="people_onboarding_sample_wicket_detail">Hardik Pandya c Babar Azam b Mohammad Nawaz 40</string>
+    <string name="people_onboarding_sample_result">India v Pakistan</string>
+    <string name="people_onboarding_sample_result_detail">India won by 4 wickets</string>
     <string name="people_onboarding_allow">Allow notifications</string>
     <string name="people_onboarding_ready_title">All set</string>
     <string name="people_onboarding_ready">Hold down a match on Home to follow it or set a reminder.</string>
     <!-- %1$s is a kind of cricket: International, League, Domestic -->
     <string name="people_onboarding_ready_category">Home will show %1$s matches. Change that there at any time.</string>
-    <string name="people_onboarding_teams_later">Add some from any team\'s page.</string>
     <string name="people_onboarding_start">Start</string>
     <string name="people_onboarding_widget">Add the home screen widget</string>
 </resources>

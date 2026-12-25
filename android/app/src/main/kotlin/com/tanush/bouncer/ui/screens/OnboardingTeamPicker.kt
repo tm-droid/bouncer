@@ -63,11 +63,12 @@ private const val MAX_FOUND = 24
 /** Teams to tap, over the kind of cricket Home opens on. */
 @Composable
 internal fun YourCricketPage(
-    selectedTeams: Set<String>,
+    picks: OnboardingPicks,
+    brief: Boolean,
     onTeamsChanged: (Set<String>) -> Unit,
-    selectedCategory: String,
     onCategoryChanged: (String) -> Unit,
 ) {
+    val selectedTeams = picks.teams
     var query by rememberSaveable { mutableStateOf("") }
     // Every side picked while this page is open keeps its place, so a mistaken tap can be undone.
     var picked by rememberSaveable { mutableStateOf(selectedTeams) }
@@ -75,7 +76,7 @@ internal fun YourCricketPage(
         picked = picked + team
         onTeamsChanged(toggleTeam(selectedTeams, team, FavouriteTeamsManager.MAX_FAVOURITES))
     }
-    OnboardingPage {
+    TaskPage(R.string.people_onboarding_teams_title, stringResource(R.string.people_onboarding_teams), brief) {
         // The same field the Favourites sheet has, over the same ~1,000 sides.
         NameSearchField(query, { query = it }, hint = stringResource(R.string.people_team_search))
         Spacer(Modifier.height(CARD_GAP))
@@ -85,7 +86,7 @@ internal fun YourCricketPage(
         } else {
             TeamGrid(pickerTeams(POPULAR_TEAMS, picked + selectedTeams), selectedTeams, onToggle)
             Spacer(Modifier.height(CARD_GAP))
-            PreferredMatches(selectedCategory, onCategoryChanged)
+            PreferredMatches(picks.category, onCategoryChanged)
         }
     }
 }

@@ -194,4 +194,10 @@ class OverStripTest {
         assertNull(strip?.runs)
         assertEquals(0, strip?.toCome)
     }
+
+    @Test
+    fun `the strip says which innings its over is in, whichever source it came from`() {
+        assertEquals(2, buildOverStrip(overInProgress(), emptyList(), null)?.innings)
+        assertEquals(3, buildOverStrip(emptyList(), listOf("1"), 1, summaryInnings = 3)?.innings)
+    }
 }

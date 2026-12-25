@@ -46,6 +46,7 @@
     </plurals>
     <string name="graphs_pace_in_front_always">%1$s were ahead of %2$s all the way</string>
     <string name="graphs_pace_in_front">%1$s were ahead of %2$s from over %3$d on</string>
+    <string name="graphs_pace_in_front_last">%1$s went ahead of %2$s only in over %3$d</string>
     <string name="graphs_pace_compared">How %1$s and %2$s compare</string>
     <plurals name="graphs_pace_lately">
         <item quantity="one">%1$d run in the last %2$d overs</item>

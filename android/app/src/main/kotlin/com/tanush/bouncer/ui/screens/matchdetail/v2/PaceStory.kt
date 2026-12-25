@@ -97,7 +97,10 @@ private fun finishedPace(sides: Sides, overs: Int, whole: Boolean): PaceChart {
         inFrontFrom(sides.leadScores, sides.otherScores)?.let { sides to it }
             ?: inFrontFrom(sides.otherScores, sides.leadScores)?.let { sides.swapped() to it }
     }
-    val title = leader?.let { (side, from) -> PaceTitle.InFront(side.lead.name, side.other.name, from) }
+    val title = leader?.let { (side, from) ->
+        val oversAhead = side.leadScores.zip(side.otherScores).count { (lead, other) -> lead > other }
+        PaceTitle.InFront(side.lead.name, side.other.name, from, onlyThen = oversAhead == 1)
+    }
         ?: PaceTitle.Compared(sides.lead.name, sides.other.name)
     return PaceChart(title, PaceFact.SameStage, sides.lead, sides.other, target = null, maxOvers = overs.coerceAtLeast(1))
 }

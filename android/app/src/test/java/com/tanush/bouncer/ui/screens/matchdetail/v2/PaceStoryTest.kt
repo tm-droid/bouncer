@@ -59,6 +59,20 @@ class PaceStoryTest {
     }
 
     @Test
+    fun `a chase that got in front with its last over says so`() {
+        val match = chartMatch("Renegades won by 4 wickets", second = "129/6", secondOvers = "16")
+        val chart = paceOf(match, hurricanes + oversOf(2, "MLR", List(15) { 7 } + 24))
+        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 16, onlyThen = true), chart.title)
+    }
+
+    @Test
+    fun `a chase that had led before does not say only in its last over`() {
+        val match = chartMatch("Renegades won by 4 wickets", second = "129/6", secondOvers = "16")
+        val chart = paceOf(match, hurricanes + oversOf(2, "MLR", listOf(12) + List(14) { 7 } + 19))
+        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 16, onlyThen = false), chart.title)
+    }
+
+    @Test
     fun `a line the history cuts short says nobody was in front`() {
         val match = chartMatch("Hurricanes won by 9 runs", second = "119/9", secondOvers = "15.6")
         val chart = paceOf(match, hurricanes + oversOf(2, "MLR", List(7) { 9 }))

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
+import com.tanush.bouncer.network.CricBuzzUrls
 import com.tanush.bouncer.ui.components.v2.BouncerCard
 import com.tanush.bouncer.ui.components.v2.BallChip
 import com.tanush.bouncer.ui.components.v2.CARD_GAP
@@ -110,7 +111,7 @@ private fun OutCard(out: Dismissal) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PersonAvatar(batter.name, size = 40.dp)
+        PersonAvatar(batter.name, size = 40.dp, id = CricBuzzUrls.profileIdOf(batter.profileUrl))
         Column(Modifier.weight(1f)) {
             Text(
                 text = fullNameOf(batter.name),

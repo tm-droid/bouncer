@@ -162,7 +162,9 @@ private fun Density.placeMoments(
         val beside = Rect(Offset(middle.x + gap / 2, middle.y + gap), above.size)
         // The line comes down to a fall from the left and leaves a rise to the right: the other side is clear.
         val clear = above.translate(if (moment.up) -width / 2 else width / 2, 0f)
-        val options = if (moment.up) listOf(above, clear, beside, below) else listOf(below, clear, above, beside)
+        // A jump in the last over leaves room for neither: its name goes level with the ring, before the line.
+        val level = Rect(Offset(ring.x - gap * 2 - width, (ring.y - height / 2).coerceAtLeast(bounds.top)), above.size)
+        val options = if (moment.up) listOf(above, clear, beside, below, level) else listOf(below, clear, above, beside)
         placeLabel(options, line, taken, bounds)?.let { box ->
             taken += box
             PlacedText(label, box.topLeft)

@@ -45,9 +45,20 @@ fun WhiteStatusBarIcons() {
     }
 }
 
+/** [WhiteStatusBarIcons] for a page that is black to its foot: the navigation bar's icons are white as well. */
+@Composable
+fun WhiteSystemBarIcons() {
+    WhiteStatusBarIcons()
+    DisposableEffect(Unit) {
+        BlackHeaders.wholePages++
+        onDispose { BlackHeaders.wholePages-- }
+    }
+}
+
 /** How many black headers are under the status bar: two while one match screen slides over another. */
 internal object BlackHeaders {
     var shown by mutableIntStateOf(0)
+    var wholePages by mutableIntStateOf(0)
 }
 
 private val CharcoalColors =

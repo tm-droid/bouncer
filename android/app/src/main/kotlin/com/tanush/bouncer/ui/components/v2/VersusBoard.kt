@@ -36,6 +36,9 @@ import kotlin.math.roundToInt
  * While a match is on that is the score being added to; before it starts, the time. The other side's
  * score waits under its own name. The match header and Home's leading match both draw this.
  *
+ * The number in the middle says nothing itself: whoever places the board speaks for it, with
+ * [boardScoreSentence] or a sentence of its own.
+ *
  * It is drawn inside [com.tanush.bouncer.ui.theme.v2.OnBlack], and draws no ground of its own.
  */
 @Composable
@@ -173,8 +176,8 @@ private fun BoardScore(match: CricketMatch, situation: LiveSituation?, side: Int
         style = BouncerThemeV2.typography.scoreHero,
         color = BouncerThemeV2.colors.gold,
         describedByParent = true,
-        // One live region per screen: only the side batting announces its score.
-        modifier = Modifier.scoreSemantics(teamScoreSentence(team, isTest).orEmpty(), live = true).shrinkToFit(),
+        // Said by the board's parent, see [boardScoreSentence].
+        modifier = Modifier.clearAndSetSemantics { }.shrinkToFit(),
     )
     val overs = heroOvers(team) ?: return
     val cut = remember(match, situation) { reducedOversOf(match, situation) }

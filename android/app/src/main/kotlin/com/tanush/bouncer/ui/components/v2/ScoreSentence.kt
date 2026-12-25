@@ -1,6 +1,7 @@
 package com.tanush.bouncer.ui.components.v2
 
 import androidx.compose.runtime.Composable
+import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.utils.displayOvers
 
@@ -13,6 +14,18 @@ import com.tanush.bouncer.utils.displayOvers
 internal fun teamScoreSentence(team: CricketMatch.Team, isTest: Boolean): String? {
     val current = splitInningsScore(team.score).lastOrNull() ?: return null
     return scoreSentence(team.name.ifBlank { team.acronym }, current.runs, spokenWickets(current, isTest), heroOvers(team))
+}
+
+/**
+ * What [VersusBoard]'s middle says: the featured side's score, or null while there is none. It goes on a
+ * node that stays opaque, because Compose hides a transparent one from TalkBack and the board fades out
+ * for a four, a six or a wicket just as this changes.
+ */
+@Composable
+internal fun boardScoreSentence(match: CricketMatch, situation: LiveSituation?): String? {
+    if (match.isCompleted || match.teams.size < 2) return null
+    val side = featuredSideOf(match, situation) ?: return null
+    return teamScoreSentence(match.teams[side], isTestMatch(match, situation))
 }
 
 internal fun heroOvers(team: CricketMatch.Team): String? =

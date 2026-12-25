@@ -269,15 +269,16 @@ fun MatchDetailViewV2(
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             Column(modifier = Modifier.fillMaxSize().nestedScroll(collapse.connection)) {
             // For the header to mark a four, six or wicket as it lands.
-            val overStrip = remember(uiState.commentary, uiState.recentBalls, uiState.recentBallsOver) {
-                buildOverStrip(uiState.commentary, uiState.recentBalls, uiState.recentBallsOver)
+            val overStrip = remember(uiState.commentary, uiState.recentBalls, uiState.recentBallsOver, uiState.situation?.inningsId) {
+                buildOverStrip(uiState.commentary, uiState.recentBalls, uiState.recentBallsOver, uiState.situation?.inningsId)
             }
 
             MatchDetailHeader(
                 match = liveMatch,
                 situation = uiState.situation,
                 lastUpdatedMs = uiState.lastUpdatedMs,
-                recentBalls = overStrip?.balls.orEmpty(),
+                overStrip = overStrip,
+                loaded = !uiState.commentaryLoading && !uiState.scorecardLoading,
                 collapse = collapse,
                 onBack = onBackClick,
                 actions = {

@@ -186,15 +186,16 @@ internal fun materialDark(colors: BouncerColorsV2) = darkColorScheme(
 private fun SystemBarIconContrast(darkPage: Boolean) {
     // Read here and not in the theme: there, opening a match in light mode redrew every screen.
     val darkTop = darkPage || BlackHeaders.shown > 0
+    val darkFoot = darkPage || BlackHeaders.wholePages > 0
     val view = LocalView.current
     if (view.isInEditMode) return
     // Edge to edge puts its own icon colours back on every rotation, so this has to run again after one.
     val configuration = LocalConfiguration.current
-    DisposableEffect(darkTop, darkPage, configuration, view) {
+    DisposableEffect(darkTop, darkFoot, configuration, view) {
         val window = (view.context as Activity).window
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !darkTop
-            isAppearanceLightNavigationBars = !darkPage
+            isAppearanceLightNavigationBars = !darkFoot
         }
         onDispose { }
     }

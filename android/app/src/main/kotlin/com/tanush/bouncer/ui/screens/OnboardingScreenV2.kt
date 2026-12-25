@@ -6,14 +6,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -23,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -30,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import com.tanush.bouncer.managers.FavouriteTeamsManager
-import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.NotificationPermission
 import com.tanush.bouncer.utils.PreferencesHelper
 import kotlinx.coroutines.launch
@@ -84,29 +81,27 @@ fun OnboardingScreenV2(onComplete: (newCategory: String?) -> Unit) {
     // Only the field and what it finds while a team is typed, or the matches get a strip between the two.
     val typing = WindowInsets.isImeVisible
     val picks = OnboardingPicks(selectedTeams, selectedCategory)
-    Column(Modifier.fillMaxSize().background(BouncerThemeV2.colors.background)) {
-        OnboardingHeader(step, picks, brief = typing, onSkip = { leave(null) })
-        Column(
-            Modifier
-                .weight(1f)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
-        ) {
+    val actions = OnboardingActions(
+        onNext = { goTo(pagerState.currentPage + 1) },
+        onSkip = { leave(null) },
+        onAllow = allowNotifications,
+        onNotNow = toLastPage,
+        onFinish = finish,
+    )
+    val room = remember { MarkRoom() }
+    OnboardingStage {
+        OnboardingEclipse(pagerState, room, visible = !typing)
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             OnboardingPager(
                 pagerState = pagerState,
                 picks = picks,
+                brief = typing,
+                room = room,
                 onTeamsChanged = { selectedTeams = it },
                 onCategoryChanged = { selectedCategory = it },
                 modifier = Modifier.weight(1f),
             )
-            if (!typing) {
-                OnboardingFooter(
-                    step = step,
-                    onNext = { goTo(pagerState.currentPage + 1) },
-                    onAllow = allowNotifications,
-                    onNotNow = toLastPage,
-                    onFinish = finish,
-                )
-            }
+            if (!typing) OnboardingFooter(step, actions)
         }
     }
 }
@@ -142,16 +137,18 @@ private fun rememberAllowNotifications(onAsked: () -> Unit): () -> Unit {
 private fun OnboardingPager(
     pagerState: PagerState,
     picks: OnboardingPicks,
+    brief: Boolean,
+    room: MarkRoom,
     onTeamsChanged: (Set<String>) -> Unit,
     onCategoryChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HorizontalPager(state = pagerState, modifier = modifier) { page ->
         when (OnboardingStep.entries[page]) {
-            OnboardingStep.WELCOME -> WelcomePage()
-            OnboardingStep.YOUR_CRICKET -> YourCricketPage(picks.teams, onTeamsChanged, picks.category, onCategoryChanged)
-            OnboardingStep.ALERTS -> NotificationsPage()
-            OnboardingStep.READY -> CompletePage(picks.teams)
+            OnboardingStep.WELCOME -> WelcomePage(room)
+            OnboardingStep.YOUR_CRICKET -> YourCricketPage(picks, brief, onTeamsChanged, onCategoryChanged)
+            OnboardingStep.ALERTS -> NotificationsPage(picks.teams.size)
+            OnboardingStep.READY -> CompletePage(picks, room)
         }
     }
 }

@@ -2,8 +2,8 @@ package com.tanush.bouncer.ui
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -39,16 +36,19 @@ import com.tanush.bouncer.ui.components.v2.BoardLines
 import com.tanush.bouncer.ui.components.v2.EventMoment
 import com.tanush.bouncer.ui.components.v2.EventMomentV2
 import com.tanush.bouncer.ui.components.v2.FreshnessLabel
+import com.tanush.bouncer.ui.components.v2.MOMENT_MILLIS
 import com.tanush.bouncer.ui.components.v2.MatchStatusType
 import com.tanush.bouncer.ui.components.v2.ResultBoard
 import com.tanush.bouncer.ui.components.v2.VersusBoard
-import com.tanush.bouncer.ui.components.v2.eventFill
+import com.tanush.bouncer.ui.components.v2.ballEventOf
+import com.tanush.bouncer.ui.components.v2.boardScoreSentence
 import com.tanush.bouncer.ui.components.v2.determineMatchStatus
-import com.tanush.bouncer.ui.components.v2.featuredSideOf
-import com.tanush.bouncer.ui.components.v2.newBallEvent
 import com.tanush.bouncer.ui.components.v2.rememberFreshness
+import com.tanush.bouncer.ui.components.v2.scoreSemantics
 import com.tanush.bouncer.ui.navigation.LocalOpenRoute
+import com.tanush.bouncer.ui.screens.matchdetail.v2.BallWatch
 import com.tanush.bouncer.ui.screens.matchdetail.v2.HeaderCollapseState
+import com.tanush.bouncer.ui.screens.matchdetail.v2.OverStrip
 import com.tanush.bouncer.ui.screens.matchdetail.v2.pullsHeader
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
@@ -58,26 +58,22 @@ import com.tanush.bouncer.utils.rememberHapticFeedback
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-private const val EVENT_FLASH_MILLIS = 1500L
-private const val EVENT_FLASH_ALPHA = 0.2f
-
 /** Past halfway the bar is what the reader sees, so it takes taps; before that the board keeps them. */
 private const val BAR_TOUCH_FRACTION = 0.5f
-
-/** Where a badge sits across the board, from the centre out: over it, the chip hides no figure. */
-private const val BADGE_BIAS = 0.78f
 
 /**
  * The black top of the match screen: the bar, the scoreboard, and [tabs] at its foot. As a tab scrolls
  * the board shrinks away by [collapse]'s offset and the score moves into the bar, so the tabs stay put
- * under it rather than being overlapped.
+ * under it rather than being overlapped. [overStrip] is the over being bowled, and [loaded] whether
+ * everything the screen opens with has arrived.
  */
 @Composable
 internal fun MatchDetailHeader(
     match: CricketMatch,
     situation: LiveSituation?,
     lastUpdatedMs: Long?,
-    recentBalls: List<String>,
+    overStrip: OverStrip?,
+    loaded: Boolean,
     collapse: HeaderCollapseState,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit,
@@ -85,16 +81,19 @@ internal fun MatchDetailHeader(
 ) {
     val barScore = remember(collapse) { derivedStateOf { collapse.fraction > 0f } }
     val barTouchable = remember(collapse) { derivedStateOf { collapse.fraction > BAR_TOUCH_FRACTION } }
+    val moment = rememberEventMoment(overStrip, loaded)
+    val spoken = boardScoreSentence(match, situation).takeUnless { barTouchable.value }
     BlackHeader(Modifier.pullsHeader()) {
         BlackHeaderBar(onBack = onBack, actions = actions) {
             BarContent(match, situation, collapse, showScore = barScore.value, touchable = barTouchable.value)
         }
-        BoardArea(match, situation, collapse, rememberEventMoment(recentBalls), barScore.value) {
+        BoardArea(collapse, moment, spoken) {
             ScoreBoard(
                 match = match,
                 situation = situation,
                 lastUpdatedMs = lastUpdatedMs,
                 collapse = collapse,
+                tappable = moment == null,
                 modifier = Modifier
                     .silentWhen(barTouchable.value)
                     .graphicsLayer { alpha = 1f - collapse.fraction }
@@ -132,28 +131,37 @@ private fun BarContent(
     }
 }
 
-/** The [board], shrinking as the page scrolls, with the last ball's tint and chip over it. */
+/**
+ * The [board], shrinking as the page scrolls, and stepping aside for a four, a six or a wicket. [spoken] is
+ * its score, the screen's live region while the board is open: here and not on the board, which TalkBack
+ * cannot see once it has faded out.
+ */
 @Composable
 private fun BoardArea(
-    match: CricketMatch,
-    situation: LiveSituation?,
     collapse: HeaderCollapseState,
     moment: EventMoment?,
-    shutting: Boolean,
+    spoken: String?,
     board: @Composable () -> Unit,
 ) {
-    val flash = eventTint(moment)
-    Box(
-        Modifier.fillMaxWidth().clipToBounds().collapsedBy(collapse).drawWithContent {
-            drawContent()
-            drawRect(flash)
-        },
-    ) {
-        board()
-        // Too small to read once the board is shutting; there the tint alone marks the ball.
-        if (!shutting) {
-            val bias = if (featuredSideOf(match, situation) == 1) BADGE_BIAS else -BADGE_BIAS
-            EventMomentV2(moment, Modifier.align(BiasAlignment(bias, -1f)))
+    // Kept while it fades. One is gone before the other comes, so the two are never read through each other.
+    var shown by remember { mutableStateOf(moment) }
+    if (moment != null) shown = moment
+    val score = animateFloatAsState(
+        targetValue = if (moment == null) 1f else 0f,
+        animationSpec = tween(BouncerMotion.Duration.Medium),
+        label = "scoreAside",
+    )
+    val aside by remember(score) { derivedStateOf { score.value < 1f } }
+    val live = if (spoken != null) Modifier.scoreSemantics(spoken, live = true) else Modifier
+    Box(Modifier.fillMaxWidth().clipToBounds().collapsedBy(collapse).then(live)) {
+        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = (score.value * 2f - 1f).coerceAtLeast(0f) }) { board() }
+        shown?.takeIf { aside || moment != null }?.let {
+            EventMomentV2(
+                moment = it,
+                modifier = Modifier.matchParentSize().graphicsLayer {
+                    alpha = (1f - score.value * 2f).coerceAtLeast(0f) * (1f - collapse.fraction)
+                },
+            )
         }
     }
 }
@@ -174,11 +182,12 @@ private fun ScoreBoard(
     situation: LiveSituation?,
     lastUpdatedMs: Long?,
     collapse: HeaderCollapseState,
+    tappable: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val openRoute = LocalOpenRoute.current
     val openTeam: ((CricketMatch.Team) -> Unit)? =
-        openRoute?.let { open -> { team -> teamRoute(team.name)?.let(open) } }
+        openRoute?.takeIf { tappable }?.let { open -> { team -> teamRoute(team.name)?.let(open) } }
     // Only an open header owns the crests: a closing one clips and fades the board.
     val expanded by remember(collapse) { derivedStateOf { collapse.fraction == 0f } }
     val crest = @Composable { index: Int -> Modifier.detailCrestShared(match.id, index, expanded) }
@@ -208,26 +217,26 @@ private fun ScoreAge(match: CricketMatch, lastUpdatedMs: Long?) {
 }
 
 /**
- * Peak moment: a wicket / four / six puts [EventMomentV2] over the header, tints it in that event's
- * colour and fires one haptic — the update should be felt, not just read. Under reduced motion the
- * chip still shows (it does not move) and the tint is skipped; haptics follow the haptic setting.
- * Any later ball ends the moment, so a cancelled one never leaves the tint or chip behind.
+ * Peak moment: a wicket / four / six puts [EventMomentV2] on the board and fires one haptic — the
+ * update should be felt, not just read. Haptics follow the haptic setting. Any later ball ends the
+ * moment, so none is left behind; [BallWatch] says which balls are later.
  */
 @Composable
-private fun rememberEventMoment(recentBalls: List<String>): EventMoment? {
+private fun rememberEventMoment(overStrip: OverStrip?, loaded: Boolean): EventMoment? {
     val context = LocalContext.current
     val haptics = rememberHapticFeedback()
     val hapticEnabled = remember { PreferencesHelper.getBoolean(context, PreferencesHelper.KEY_HAPTIC_FEEDBACK, true) }
     var moment by remember { mutableStateOf<EventMoment?>(null) }
-    var prevBalls by remember { mutableStateOf<List<String>?>(null) }
-    LaunchedEffect(recentBalls) {
-        val prev = prevBalls
-        prevBalls = recentBalls
-        moment = null
-        val event = newBallEvent(prev, recentBalls) ?: return@LaunchedEffect
+    val watch = remember { BallWatch() }
+    LaunchedEffect(overStrip, loaded) {
+        if (overStrip == null || !watch.isNewBall(overStrip, loaded)) return@LaunchedEffect
+        moment = ballEventOf(overStrip.balls.last())?.let { EventMoment(it, SystemClock.uptimeMillis()) }
+    }
+    // Apart from the strip, which can be respelled while the moment is up and must not cut it short.
+    LaunchedEffect(moment) {
+        val event = moment?.event ?: return@LaunchedEffect
         if (hapticEnabled) haptics.event(event.haptic)
-        moment = EventMoment(event, SystemClock.uptimeMillis())
-        delay(EVENT_FLASH_MILLIS)
+        delay(MOMENT_MILLIS)
         moment = null
     }
     return moment
@@ -239,18 +248,6 @@ private val BallEvent.haptic: HapticEvent
         BallEvent.Six -> HapticEvent.Six
         BallEvent.Wicket -> HapticEvent.Wicket
     }
-
-@Composable
-private fun eventTint(moment: EventMoment?): Color {
-    val colors = BouncerThemeV2.colors
-    val target = if (moment == null || BouncerMotion.reducedMotionEnabled) {
-        Color.Transparent
-    } else {
-        eventFill(moment.event, colors).copy(alpha = EVENT_FLASH_ALPHA)
-    }
-    val tint by animateColorAsState(target, tween(BouncerMotion.Duration.Measured), label = "eventFlash")
-    return tint
-}
 
 /**
  * True once a match this screen opened live has been decided, so the result arrives as an event

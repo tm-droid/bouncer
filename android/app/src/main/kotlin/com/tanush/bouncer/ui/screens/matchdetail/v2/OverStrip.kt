@@ -27,18 +27,20 @@ private const val OVER_STRIP_SCAN = 40
  * @param summary the payload's `recentBalls`.
  * @param summaryOver the payload's `recentBallsOver`; null on a row written before that field, and
  *   on a ball-count format with no over to number.
+ * @param summaryInnings the innings the payload says is being batted.
  */
 internal fun buildOverStrip(
     commentary: List<CommentaryEntry>,
     summary: List<String>,
     summaryOver: Int?,
+    summaryInnings: Int? = null,
 ): OverStrip? {
     val live = newestOver(commentary)
     val payloadCurrent = summaryOver != null && (live == null || summaryOver >= (live.overNumber ?: 0))
     return when {
-        summary.isNotEmpty() && payloadCurrent -> summaryStrip(summary, summaryOver)
+        summary.isNotEmpty() && payloadCurrent -> summaryStrip(summary, summaryOver, summaryInnings)
         live != null -> live
-        summary.isNotEmpty() -> summaryStrip(summary, summaryOver)
+        summary.isNotEmpty() -> summaryStrip(summary, summaryOver, summaryInnings)
         else -> null
     }
 }
@@ -56,11 +58,13 @@ data class OverStrip(
     val runs: Int? = null,
     /** Deliveries still to come; a wide or a no-ball does not use one up. 0 with no over to number. */
     val toCome: Int = 0,
+    /** Which innings the over is in, or null when its source does not say. */
+    val innings: Int? = null,
 )
 
-private fun summaryStrip(balls: List<String>, over: Int?): OverStrip {
+private fun summaryStrip(balls: List<String>, over: Int?, innings: Int?): OverStrip {
     val runs = balls.map(::glyphRuns)
-    return OverStrip(over, balls, runs.sumOrNull(), if (over == null) 0 else toComeAfter(balls.count(::countsInOver)))
+    return OverStrip(over, balls, runs.sumOrNull(), if (over == null) 0 else toComeAfter(balls.count(::countsInOver)), innings)
 }
 
 private fun List<Int?>.sumOrNull(): Int? = if (any { it == null }) null else sumOf { it ?: 0 }
@@ -87,5 +91,6 @@ private fun newestOver(commentary: List<CommentaryEntry>): OverStrip? {
         balls = run.asReversed().map { it.toBallString() ?: UNKNOWN_BALL_GLYPH },
         runs = run.map { it.runs }.sumOrNull(),
         toCome = toComeAfter(run.count { !it.isWide && !it.isNoBall }),
+        innings = head.innings,
     )
 }
