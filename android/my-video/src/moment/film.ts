@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 /// <reference lib="es2019" />
 import * as THREE from "three";
+import { GRADE } from "../film/look";
 
 /**
  * A film camera for a three.js scene. Every frame is many exposures averaged: the shutter stays open while
@@ -21,6 +22,7 @@ export const HAZE = "#ffd09a";
 const QUAD = `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const DEVELOP = `
 precision highp float; varying vec2 v; uniform sampler2D film; uniform sampler2D glow; uniform float exposure, bloom, seed, black; uniform vec2 size; uniform vec3 lampA, lampB, tint; uniform float beams;
+${GRADE}
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031 + seed * .1); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // Beams in the haze: what each lamp sends past whatever stands in front of it.
@@ -42,7 +44,7 @@ void main(){
   vec2 q = v - .5; c *= 1. - dot(q, q) * .7;
   // The darks lose their colour before they lose their light, as they do on film.
   float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l) * vec3(1.03, 1., .96), c, smoothstep(-.02, .06, l));
-  c = pow(aces(c), vec3(1. / 2.2));
+  c = grade(pow(aces(c), vec3(1. / 2.2)), 1., .06); // an app screen is often in this picture, and its black is neutral
   c += (hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 91.) - 1.) * .022 * (1. - .6 * c);
   gl_FragColor = vec4(max(c, vec3(0.)) * (1. - black) + black * vec3(0.), 1.);
 }`;

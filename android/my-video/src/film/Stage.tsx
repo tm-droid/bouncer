@@ -4,6 +4,7 @@ import { AbsoluteFill, continueRender, delayRender, Freeze, OffthreadVideo, stat
 import * as THREE from "three";
 import { dice } from "../moment/film";
 import { makePhone, metalLight, PhoneSet } from "./handset";
+import { GRADE } from "./look";
 
 type P = [number, number, number];
 export type Lamp = { yaw: number; pitch: number; power: number };
@@ -39,6 +40,7 @@ const LIGHTS = {
 
 const DEVELOP = `precision highp float; varying vec2 v; uniform sampler2D ground, phone, bright; uniform vec2 size; uniform vec4 lamp[2]; uniform vec3 power; uniform float beams, seed, aspect;
   vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+  ${GRADE}
   float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031 + seed); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float open(vec2 p){ return clamp(1. - texture2D(phone, p).a, 0., 1.); }
   // Light in the air: how much of a lamp can be seen from here, past the phone.
@@ -54,7 +56,7 @@ const DEVELOP = `precision highp float; varying vec2 v; uniform sampler2D ground
     vec2 q = v - .5; c *= 1. - dot(q, q) * .55;
     // The darks lose their colour before they lose their light, as they do on film.
     float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l) * vec3(1.02, 1., .97), c, mix(smoothstep(-.012, .03, l), 1., p.a));
-    c = pow(aces(c), vec3(1. / 2.2)); c += (hash(gl_FragCoord.xy + 7.) + hash(gl_FragCoord.xy + 91.) - 1.) * .021 * (1. - .75 * p.a);
+    c = grade(pow(aces(c), vec3(1. / 2.2)), 1. - .25 * p.a, .35); c += (hash(gl_FragCoord.xy + 7.) + hash(gl_FragCoord.xy + 91.) - 1.) * .021 * (1. - .75 * p.a);
     gl_FragColor = vec4(max(c, 0.), 1.); }`;
 
 const aim = (yaw: number, pitch: number) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));

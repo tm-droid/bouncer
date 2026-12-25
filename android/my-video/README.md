@@ -16,7 +16,12 @@ replayed the last overs of India v Pakistan, Melbourne, 23 October 2022. Nothing
 | App recordings and screens | `public/film/*-app.mp4`, `public/shots/*` |
 | Screenshots and banner | `src/store/*` |
 
-The look is four things and no more: backlight, light beams, shallow focus, grain.
+The look: backlight, light beams, shallow focus, grain, cold darks (`GRADE` in `src/film/look.ts`) and a
+wide film frame. Titles are Barlow Condensed capitals ([OFL](https://github.com/jpt/barlow)): the app's round
+face looked machine-made at that size, so it stays inside the app and on the ball and rope.
+
+The YouTube thumbnail is the app's ring behind a real batter from the clip: `scripts/thumb-cutout.sh` cuts him out
+(macOS only). It must say Bouncer first, not the match.
 
 The batters and the fans are real, from ["India vs Pakistan | Hong Kong Sixes 2026 | 30th October"](https://www.youtube.com/watch?v=tpL1RJV0WgA)
 by Cricket Hong Kong, China, under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/)
@@ -36,7 +41,7 @@ node scripts/soundtrack.mjs                 # public/film/score.m4a
 sh scripts/real-shots.sh                    # the real shots into public/film, from sixes.mp4
 npm run shots                               # the 3D shots into public/film (about 5 min)
 npm run trailer                             # out/trailer.mp4 (about 6 min)
-npm run screenshots                         # out/store: 8 phone screenshots and the banner
+npm run screenshots                         # out/store: 8 phone screenshots, the banner and the YouTube thumbnail
 ```
 
 `.github/workflows/render-video.yml` does the 3D shots on GitHub's machines instead: push a branch

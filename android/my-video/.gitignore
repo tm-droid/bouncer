@@ -10,7 +10,7 @@ reference
 
 # Big: the clip, and what the commands in the README make.
 public/film/sixes.mp4
-public/film/real-*.mp4
+public/film/real-*
 public/film/four.mp4
 public/film/wicket.mp4
 public/film/score.m4a
