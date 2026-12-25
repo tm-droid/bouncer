@@ -56,10 +56,10 @@ on:
         type: boolean
         default: false
       alpha_user_fraction:
-        description: Share of closed testers who get it (1 = everyone; a push always uses 0.2)
+        description: Share of closed testers who get it (1 = everyone, which is what a push uses)
         type: choice
         options: ['0.2', '0.5', '1']
-        default: '0.2'
+        default: '1'
 
 # A newer push cancels an older run on a pull request, never on main. On main a run can end in an
 # upload to Play, and cancelling one part-way through that upload leaves a release half made.
@@ -575,23 +575,23 @@ jobs:
           # distribution/whatsnew/README.md says who edits it and when.
           whatsNewDirectory: android/distribution/whatsnew
 
-      # Closed testing (`alpha`, the Play API id of the default closed track): a staged rollout to
-      # 20% of testers, not 100% the moment review clears. The other 80% keep the release that is
-      # already complete there. Widen it in Play Console (Closed testing > Releases > Update
-      # rollout), or by a dispatch with alpha_user_fraction; the next push's release replaces an
-      # unfinished one.
+      # Closed testing (`alpha`, the Play API id of the default closed track): every
+      # tester, because they are the same people as the internal ones (the owner's choice, December
+      # 2026), so a staged rollout held nothing back. A dispatch with alpha_user_fraction under 1
+      # still stages one: the rest keep the release already complete there, and the next push's
+      # release replaces it.
       #
       # Not a second run of the upload action: its status and userFraction apply to every track
       # it is given, internal testing rejects a staged rollout, and a second upload of the same
       # bundle fails with "version code has already been used". So this step assigns the version
       # code the internal upload just stored to `alpha`, through the Publishing API's edits
       # (insert, tracks.update, commit), signed in with the same service account.
-      - name: Staged rollout to closed testing
+      - name: Release to closed testing
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
           PRIORITY: ${{ steps.priority.outputs.value }}
-          FRACTION: ${{ inputs.alpha_user_fraction || '0.2' }}
+          FRACTION: ${{ inputs.alpha_user_fraction || '1' }}
         run: |
           set -euo pipefail
           [[ "${FRACTION}" =~ ^(0\.[0-9]*[1-9][0-9]*|1)$ ]] || { echo "::error::alpha_user_fraction ${FRACTION} is not in (0, 1]"; exit 1; }
