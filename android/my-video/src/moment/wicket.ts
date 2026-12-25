@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { dice, FilmCamera, HAZE, paint, Shot } from "./film";
 import { makeBail, makeBall, makeStadium, makeStump, studio } from "./props";
-import track from "./wicket.json";
+import stumping from "./stumping.json";
+import bowled from "./wicket.json";
 
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
-const place = (o: THREE.Object3D, body: number, t: number) => {
+const place = (track: typeof bowled, o: THREE.Object3D, body: number, t: number) => {
   const x = Math.min(Math.max((t - track.from) * track.rate, 0), track.frames.length - 1.001), i = Math.floor(x), k = x - i;
   const a = track.frames[i][body], b = track.frames[i + 1][body];
   o.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
@@ -73,14 +74,16 @@ export const wicketClock = (s: number): number => {
   return 0.043 * s + 0.0075 * s * s * s;
 };
 
-export type Framing = { x: number; y: number; dist: number; fov: number };
+/** `stumping`: the bails go and the stumps stay. */
+export type Framing = { x: number; y: number; dist: number; fov: number; stumping?: boolean };
 
 export const wicketShot = (film: FilmCamera, aspect: number, frame: Framing): Shot => {
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(), track = frame.stumping ? stumping : bowled;
   scene.environment = studio(film.renderer); scene.environmentIntensity = 0.4;
   scene.fog = new THREE.FogExp2("#050506", 0.012);
   const stumps = [makeStump(11, -0.3), makeStump(23, -0.5), makeStump(37, -0.42)], bails = [makeBail(5), makeBail(6)], ball = makeBall(), crumbs = dirt();
-  scene.add(...stumps, ...bails.map((b) => b.shell), ball, crumbs.mesh, pitch(), outfield(), makeStadium(-0.36, 0.55));
+  if (!frame.stumping) scene.add(crumbs.mesh);
+  scene.add(...stumps, ...bails.map((b) => b.shell), ball, pitch(), outfield(), makeStadium(-0.36, 0.55));
   const lamp = (x: number, y: number, z: number, c: string, k: number) => {
     const l = new THREE.SpotLight(c, k / 62, 0, 0.95, 0.9, 0); l.position.set(x, y, z); l.target.position.set(0, 0.36, 0); l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.camera.near = 3; l.shadow.camera.far = 16; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.004; scene.add(l, l.target);
     return { l, home: l.position.clone() };
@@ -92,7 +95,7 @@ export const wicketShot = (film: FilmCamera, aspect: number, frame: Framing): Sh
   return {
     scene, camera,
     pose: (t, [a, b]) => {
-      stumps.forEach((s, i) => place(s, i, t)); bails.forEach((s, i) => place(s.shell, i + 3, t)); place(ball, 5, t); crumbs.pose(t);
+      stumps.forEach((s, i) => place(track, s, i, t)); bails.forEach((s, i) => place(track, s.shell, i + 3, t)); place(track, ball, 5, t); crumbs.pose(t);
       // The bails light the moment they leave their grooves, and flicker as the real ones do.
       const on = t <= 0.0012 ? 0 : 1; bails.forEach((s) => { s.lamp.emissiveIntensity = on * 2.7; s.light.intensity = on * 0.16; });
       lamps.forEach(({ l, home }) => l.position.set(home.x + a * 0.28, home.y + b * 0.28, home.z - a * 0.2));

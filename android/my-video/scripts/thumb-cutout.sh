@@ -1,16 +1,16 @@
 #!/bin/sh
-# Cuts the batter out of real-batter.png for the YouTube thumbnail (macOS only: it uses the system's own subject detection).
-# Writes real-batter-cut.png, and real-batter-rim.png: the edge that faces the ring behind him.
+# Takes the batter, and the dust off his bat, out of public/film/epic.jpg for the YouTube thumbnail
+# (macOS only: it uses the system's own subject detection). Writes epic-cut.png and epic-dust.png.
 set -e
-cd "$(dirname "$0")"; here=$PWD; tmp=$(mktemp -d); film=../public/film
+cd "$(dirname "$0")"; tmp=$(mktemp -d); film=../public/film
 swiftc -O cutout.swift -o "$tmp/cutout"
-cp "$film/real-batter.png" "$tmp/b.png"; "$tmp/cutout" "$tmp/b.png"
-# The system's mask is coarse: it is smoothed everywhere but at the helmet's grille, which is thin.
-ffmpeg -nostdin -v error -y -i "$tmp/b.png" -i "$tmp/b-cut.png" -filter_complex "
-  [1]format=rgba,alphaextract,format=gray,split[m0][m1];
-  [m0]gblur=sigma=9,lutyuv=y='clip((val-138)*6,0,255)',gblur=sigma=1[soft];[m1]erosion,gblur=sigma=2,lutyuv=y='clip((val-90)*2.2,0,255)',crop=410:330:890:390[grille];
-  [soft][grille]overlay=890:390,format=gray,split=3[a][a1][a2];
-  [0]format=rgb24[p];[p][a]alphamerge[cut];
-  [a1]split[s0][s1];[s1]crop=iw-14:ih:14:0,pad=iw+14:ih:0:0:black[s2];[s0][s2]blend=all_mode=subtract,gblur=sigma=5[r];
-  [r][a2]blend=all_mode=multiply,format=gray[rm];color=white:s=2560x1440,format=rgb24[w];[w][rm]alphamerge=shortest=1[rim]" \
-  -map "[cut]" -frames:v 1 "$film/real-batter-cut.png" -map "[rim]" -frames:v 1 "$film/real-batter-rim.png"
+sips -Z 3000 -s format png "$film/epic.jpg" --out "$tmp/p.png" >/dev/null; "$tmp/cutout" "$tmp/p.png"
+# The batter: a smooth edge, lit warm, with the lime on his gloves turned to gold (red is never less than green).
+ffmpeg -nostdin -v error -y -i "$tmp/p.png" -i "$tmp/p-cut.png" -filter_complex "
+  [1]alphaextract,format=gray,erosion,erosion,erosion,erosion,gblur=sigma=6,lutyuv=y='clip((val-140)*4,0,255)',gblur=sigma=1.2[m];
+  [0]format=gbrp,geq=r='max(r(X,Y),min(255,g(X,Y)*1.22))':g='g(X,Y)':b='b(X,Y)',format=rgb24,huesaturation=colors=y:saturation=-0.4:strength=2,huesaturation=colors=r:saturation=-0.3,curves=r='0/0.01 0.25/0.25 0.5/0.56 0.75/0.85 1/1':g='0/0.01 0.25/0.205 0.5/0.475 0.75/0.75 1/0.96':b='0/0.015 0.25/0.16 0.5/0.37 0.75/0.62 1/0.86',unsharp=7:7:0.6[p];
+  [p][m]alphamerge" -frames:v 1 "$film/epic-cut.png"
+# The dust: whatever is darker than the sky just around it, lit gold.
+ffmpeg -nostdin -v error -y -i "$tmp/p.png" -filter_complex "
+  [0]format=gray,split[a][b];[b]gblur=sigma=26[s];[a][s]blend=all_expr='clip((B-A-9)*5,0,255)',format=gray[d];
+  color=0xFFC873:s=2000x3000,format=rgb24[g];[g][d]alphamerge=shortest=1" -frames:v 1 "$film/epic-dust.png"

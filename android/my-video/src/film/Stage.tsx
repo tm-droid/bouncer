@@ -22,7 +22,7 @@ export type Take = {
   lamps: Lamp[]; beams: number; crowd: number; metal: number;
   /** The two banks mirrored in the glass, as directions. */
   mirror: [[number, number], [number, number]]; sheen?: number;
-  screen?: number; wipe?: number; flashes?: number;
+  screen?: number; flashes?: number;
 };
 export type ShotOf = (t: number) => Take;
 
@@ -30,12 +30,14 @@ const QUAD = `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.x
 
 /** Lights out of focus: each is one round disc, drawn whole, so there is no pattern in it. */
 const LIGHTS = {
-  vertexShader: `attribute vec3 dir; attribute vec3 tint; attribute vec3 kind; uniform float disc, aspect, tiny, crowd, flashes, now, block; uniform vec3 lamps; varying vec2 q; varying vec3 c; varying vec2 cut; varying float soft;
-    void main(){ vec3 to = dir; if (kind.y < -.5) to.xz = mat2(cos(block), sin(block), -sin(block), cos(block)) * to.xz; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * to, 1.); if (p.w <= 0.) { gl_Position = vec4(2., 2., 2., 1.); return; } vec2 at = p.xy / p.w; float own = kind.x * projectionMatrix[1][1]; float open = kind.y < -.5 ? disc : disc * .56; float r = sqrt(open * open + own * own + tiny * tiny);
+  vertexShader: `attribute vec3 dir; attribute vec3 tint; attribute vec3 kind; uniform float disc, aspect, tiny, crowd, flashes, now, block; uniform vec3 lamps; varying vec2 q; varying vec3 c; varying vec2 cut; varying float soft, id;
+    void main(){ id = kind.y < -.5 ? kind.z : -1.; vec3 to = dir; if (kind.y < -.5) to.xz = mat2(cos(block), sin(block), -sin(block), cos(block)) * to.xz; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * to, 1.); if (p.w <= 0.) { gl_Position = vec4(2., 2., 2., 1.); return; } vec2 at = p.xy / p.w; float own = kind.x * projectionMatrix[1][1]; float open = kind.y < -.5 ? disc : disc * .56; float r = sqrt(open * open + own * own + tiny * tiny);
       float pop = kind.y < -.5 ? pow(max(0., 1. - abs(fract(now * .37 + kind.z) - .5) * 60.), 2.) * flashes * 26. : 0.;
       float k = kind.y < -.5 ? crowd * (.82 + .18 * sin(now * 1.7 + kind.z * 40.)) + pop : (kind.y < .5 ? lamps.x : kind.y < 1.5 ? lamps.y : lamps.z);
       c = tint * k * pow(own / r, 1.25); q = position.xy; soft = clamp(tiny * 1.6 / r, .02, .9); cut = at * vec2(aspect, 1.) * .20; gl_Position = vec4(at + position.xy * vec2(r / aspect, r) * 1.02, 0., 1.); }`,
-  fragmentShader: `varying vec2 q; varying vec3 c; varying vec2 cut; varying float soft; void main(){ float d = length(q * 1.02), a = smoothstep(1., 1. - soft, d); float e = length(q * 1.02 + cut); a *= smoothstep(1.06, 1.06 - soft - .03, e); a *= .86 + .24 * smoothstep(.6, 1., d); gl_FragColor = vec4(c * a, 1.); }`,
+  fragmentShader: `varying vec2 q; varying vec3 c; varying vec2 cut; varying float soft, id; void main(){ float d = length(q * 1.02), a = smoothstep(1., 1. - soft, d); float e = length(q * 1.02 + cut); a *= smoothstep(1.06, 1.06 - soft - .03, e); a *= .86 + .24 * smoothstep(.6, 1., d);
+    // Heads and shoulders in the row in front take a bite out of most of them.
+    if (id > .3) { float turn = id * 91.; a *= smoothstep(-.16, .16, dot(q, vec2(cos(turn), abs(sin(turn)))) + fract(id * 17.) * 1.5 - .25); } gl_FragColor = vec4(c * a, 1.); }`,
 };
 
 const DEVELOP = `precision highp float; varying vec2 v; uniform sampler2D ground, phone, bright; uniform vec2 size; uniform vec4 lamp[2]; uniform vec3 power; uniform float beams, seed, aspect;
@@ -67,7 +69,7 @@ class Set {
   private ground: THREE.WebGLRenderTarget; private one: THREE.WebGLRenderTarget; private sum: THREE.WebGLRenderTarget; private bright: THREE.WebGLRenderTarget;
   private sky = new THREE.Scene(); private lights: THREE.ShaderMaterial; private haze: THREE.ShaderMaterial; private lampDirs: THREE.InstancedBufferAttribute;
   private stage = new THREE.Scene(); private phone: PhoneSet; private camera: THREE.PerspectiveCamera; private add: THREE.ShaderMaterial; private pick: THREE.ShaderMaterial; private develop: THREE.ShaderMaterial;
-  constructor(canvas: HTMLCanvasElement, private w: number, private h: number, readonly page: THREE.Texture, second: THREE.Texture | null) {
+  constructor(canvas: HTMLCanvasElement, private w: number, private h: number, readonly page: THREE.Texture) {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance" })); r.setSize(w, h, false); r.toneMapping = THREE.NoToneMapping; r.autoClear = false;
     const half = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const, deep = { ...half, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter } as const;
     this.ground = new THREE.WebGLRenderTarget(w, h, { ...half, depthBuffer: false }); this.one = new THREE.WebGLRenderTarget(w, h, { ...half, depthBuffer: true, samples: 0 }); this.sum = new THREE.WebGLRenderTarget(w, h, { ...half, type: THREE.FloatType, depthBuffer: false }); this.bright = new THREE.WebGLRenderTarget(w >> 1, h >> 1, { ...deep, depthBuffer: false });
@@ -75,8 +77,8 @@ class Set {
     // Two tiers of phones and lamps in the crowd, gangways between the blocks, and a rail of light along the front of each tier.
     const roll = dice(77), dir: number[] = [], tint: number[] = [], kind: number[] = [];
     for (let b = 0; b < 3; b++) for (let i = 0; i < 24; i++) { dir.push(0, 0, -1); tint.push(1, 0.86, 0.62); kind.push(0.0046, b, 0); }
-    let n = 0; while (n < 1500) { const yaw = (roll() - 0.5) * 2.3, tier = roll() > 0.45 ? 1 : 0, u = roll(), pitch = tier ? 0.062 + u * 0.075 : -0.028 + u * 0.05, gang = Math.abs(((yaw * 9 + (tier ? 0.5 : 0)) % 1 + 1) % 1 - 0.5); if (gang < 0.045) continue; n++;
-      const d = aim(yaw, pitch), k = roll() ** 5 * 1.9 + 0.03, warm = roll() > 0.52; dir.push(d.x, d.y, d.z); tint.push(...(warm ? [k, k * 0.70, k * 0.36] : [k * 0.74, k * 0.86, k])); kind.push(0.0021, -1, roll()); }
+    let n = 0; while (n < 2600) { const yaw = (roll() - 0.5) * 2.3, tier = roll() > 0.45 ? 1 : 0, u = roll(), pitch = tier ? 0.062 + u * 0.075 : -0.028 + u * 0.05, gang = Math.abs(((yaw * 9 + (tier ? 0.5 : 0)) % 1 + 1) % 1 - 0.5); if (gang < 0.045) continue; n++;
+      const d = aim(yaw, pitch), k = roll() ** 9 * 2.6 + 0.02, warm = roll() > 0.52; dir.push(d.x, d.y, d.z); tint.push(...(warm ? [k, k * 0.70, k * 0.36] : [k * 0.74, k * 0.86, k])); kind.push(0.0021, -1, roll()); }
     const g = new THREE.InstancedBufferGeometry(); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); this.lampDirs = new THREE.InstancedBufferAttribute(new Float32Array(dir), 3); g.setAttribute("dir", this.lampDirs); g.setAttribute("tint", new THREE.InstancedBufferAttribute(new Float32Array(tint), 3)); g.setAttribute("kind", new THREE.InstancedBufferAttribute(new Float32Array(kind), 3)); g.instanceCount = dir.length / 3;
     const plain = { depthTest: false, depthWrite: false }, plus = { ...plain, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor } as const;
     this.lights = new THREE.ShaderMaterial({ ...LIGHTS, ...plus, uniforms: { disc: { value: 0 }, aspect: { value: w / h }, tiny: { value: 1.6 / h }, crowd: { value: 1 }, flashes: { value: 0 }, now: { value: 0 }, block: { value: 0 }, lamps: { value: new THREE.Vector3() } } });
@@ -87,7 +89,7 @@ class Set {
         c += vec3(.0012, .0019, .0009) * smoothstep(-.03, -.09, r.y) * exp((r.y + .06) * 7.) * crowd;
         for (int i = 0; i < 3; i++) { float a = acos(clamp(dot(r, lamp[i].xyz), -1., 1.)); c += vec3(1., .78, .52) * lamp[i].w * (.024 * exp(-a * 11.) + .0060 / (.03 + a * a * 14.)); } gl_FragColor = vec4(c, 1.); }` });
     const lights = new THREE.Mesh(g, this.lights); lights.frustumCulled = false; lights.renderOrder = 2; const haze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.haze); haze.frustumCulled = false; haze.renderOrder = 1; this.sky.add(haze, lights);
-    this.phone = makePhone(page, second, metalLight(r)); this.phone.glass.uniforms.size.value.set(w, h); this.stage.add(this.phone.root);
+    this.phone = makePhone(page, metalLight(r)); this.phone.glass.uniforms.size.value.set(w, h); this.stage.add(this.phone.root);
     this.add = new THREE.ShaderMaterial({ ...plus, vertexShader: QUAD, fragmentShader: `varying vec2 v; uniform sampler2D one; uniform float k; void main(){ vec4 c = texture2D(one, v); gl_FragColor = vec4(clamp(c.rgb, 0., 24.), c.a) * k; }`, uniforms: { one: { value: this.one.texture }, k: { value: 1 } } });
     this.pick = new THREE.ShaderMaterial({ ...plain, vertexShader: QUAD, fragmentShader: `varying vec2 v; uniform sampler2D a, b; void main(){ vec4 p = texture2D(b, v); vec3 c = texture2D(a, v).rgb * (1. - p.a) + p.rgb * .35; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(min(c, vec3(14.)) * smoothstep(.5, 2.2, l), 1.); }`, uniforms: { a: { value: this.ground.texture }, b: { value: this.sum.texture } } });
     this.develop = new THREE.ShaderMaterial({ ...plain, vertexShader: QUAD, fragmentShader: DEVELOP, uniforms: { ground: { value: this.ground.texture }, phone: { value: this.sum.texture }, bright: { value: this.bright.texture }, size: { value: new THREE.Vector2(w, h) }, lamp: { value: [new THREE.Vector4(), new THREE.Vector4()] }, power: { value: new THREE.Vector3() }, beams: { value: 0 }, seed: { value: 0 }, aspect: { value: w / h } } });
@@ -114,7 +116,7 @@ class Set {
     r.setRenderTarget(this.sum); r.setClearColor(0, 0); r.clear(); const u = this.phone.glass.uniforms;
     for (let i = 0; i < exposures; i++) {
       const q = shot(at + (((i * 0.7548776662 + 0.5) % 1) - 0.5) * 0.5 / fps); this.stand(q); const focus = depth(q), rad = Math.sqrt((i + 0.5) / exposures) * q.aperture, a = i * 2.399963, dx = Math.cos(a) * rad, dy = Math.sin(a) * rad, jx = (i * 0.5698402909) % 1, jy = (i * 0.3247179572 + 0.5) % 1;
-      u.soft.value = Math.max(0, Math.log2(Math.max(1e-4, (q.aperture * Math.abs(c.position.distanceTo(this.phone.root.position) - focus)) / focus / Math.sqrt(exposures)) * 1080 * 2.6)); u.wipe.value = q.wipe ?? -9; u.bright.value = q.screen ?? 1; u.sheen.value = q.sheen ?? 1; q.mirror.forEach(([y, p], n) => u.dirs.value[n].set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)));
+      u.soft.value = Math.max(0, Math.log2(Math.max(1e-4, (q.aperture * Math.abs(c.position.distanceTo(this.phone.root.position) - focus)) / focus / Math.sqrt(exposures)) * 1080 * 2.6)); u.bright.value = q.screen ?? 1; u.sheen.value = q.sheen ?? 1; q.mirror.forEach(([y, p], n) => u.dirs.value[n].set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)));
       this.phone.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial; if (m?.envMap) m.envMapIntensity = q.metal; });
       const right = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1); c.position.addScaledVector(right, dx).addScaledVector(up, dy); c.updateMatrixWorld();
       const half = Math.tan((c.fov * Math.PI) / 360) * focus; c.projectionMatrix.elements[8] += -dx / (half * c.aspect) + ((jx - 0.5) * 2) / this.w; c.projectionMatrix.elements[9] += -dy / half + ((jy - 0.5) * 2) / this.h; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
@@ -127,16 +129,16 @@ class Set {
 
 const asPage = (t: THREE.Texture) => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 16; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; };
 
-/** The page shown: a recording of the app from `start` (seconds in the file) and stopped at `until`, or one or two stills. */
-export type Page = { video: string; start: number; rate?: number; until?: number } | { still: string; then?: string };
+/** The page shown: a recording of the app from `start` (seconds in the file) and stopped at `until`, or a still. */
+export type Page = { video: string; start: number; rate?: number; until?: number } | { still: string };
 
 export const PhoneShot: React.FC<{ shot: ShotOf; page: Page; exposures?: number }> = ({ shot, page, exposures = 20 }) => {
   const frame = useCurrentFrame(), { fps, width, height } = useVideoConfig(), canvas = useRef<HTMLCanvasElement>(null), set = useRef<Set | null>(null), [ready, setReady] = useState(false);
   const waiting = useRef<{ frame: number; handle: number } | null>(null), film = "video" in page;
   useLayoutEffect(() => {
     const h = delayRender("phone"), load = new THREE.TextureLoader(), get = (n: string) => load.loadAsync(staticFile(`shots/${n}.png`)).then(asPage); let gone = false;
-    const start = (a: THREE.Texture, b: THREE.Texture | null) => { if (!gone && canvas.current) { set.current = new Set(canvas.current, width, height, a, b); setReady(true); } continueRender(h); };
-    if ("video" in page) { const c = document.createElement("canvas"); c.width = 1080; c.height = 2400; start(asPage(new THREE.CanvasTexture(c)), null); } else Promise.all([get(page.still), page.then ? get(page.then) : null]).then(([a, b]) => start(a, b));
+    const start = (a: THREE.Texture) => { if (!gone && canvas.current) { set.current = new Set(canvas.current, width, height, a); setReady(true); } continueRender(h); };
+    if ("video" in page) { const c = document.createElement("canvas"); c.width = 1080; c.height = 2400; start(asPage(new THREE.CanvasTexture(c))); } else get(page.still).then(start);
     return () => { gone = true; set.current?.dispose(); set.current = null; };
     // One stage for the life of a shot.
     // eslint-disable-next-line react-hooks/exhaustive-deps

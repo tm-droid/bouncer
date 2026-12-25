@@ -38,20 +38,18 @@ const Banner: React.FC<Props> = (p) => (
   </AbsoluteFill>
 );
 
-/** YouTube shows it as small as a stamp, and puts the length over the bottom right corner. The app's ring comes up like a sun behind a real batter, and lights his back. */
+/** YouTube shows it as small as a stamp, and puts the length over the bottom right corner. The app's ring comes up like a sun behind a real batter (photo: Yogendra Singh, Unsplash). */
 const Thumb: React.FC = () => {
-  const photo: React.CSSProperties = { position: "absolute", left: -214, top: 0, width: 1920, height: 1080 }, rim = `url(${staticFile("film/real-batter-rim.png")})`;
+  const photo: React.CSSProperties = { position: "absolute", left: 742, top: -262, width: 1178, height: 1767 };
   return (
     <AbsoluteFill style={{ background: "#050507", overflow: "hidden" }}>
-      <AbsoluteFill style={{ background: "radial-gradient(circle at 62% 40%, rgba(255,160,50,.20), transparent 60%)" }} />
-      <Img src={staticFile("icon.svg")} style={{ position: "absolute", left: 500, top: -330, width: 1500, height: 1500, maskImage: "radial-gradient(circle, #000 56%, transparent 69%)" }} />
-      {/* The cutout nibbles at the bat, so the bat is shown from the whole photo. */}
-      <Img src={staticFile("film/real-batter.png")} style={{ ...photo, clipPath: "polygon(15.4% 0, 24.4% 0, 27.2% 26%, 30.6% 62%, 30.6% 66%, 22% 67.5%, 18% 26%)" }} />
-      <Img src={staticFile("film/real-batter-cut.png")} style={photo} />
-      <div style={{ ...photo, maskImage: rim, maskSize: "100% 100%", background: "linear-gradient(200deg, #FFE2A8, #FF9E2C 70%)", clipPath: "inset(0 0 0 44%)", mixBlendMode: "screen", opacity: 0.9 }} />
-      <AbsoluteFill style={{ background: "linear-gradient(0deg, rgba(4,4,6,.94) 4%, rgba(4,4,6,.42) 30%, rgba(4,4,6,0) 50%)" }} />
-      <div style={{ position: "absolute", right: 92, bottom: 172, ...TITLE, lineHeight: 0.84, fontSize: 252 }}>Bouncer</div>
-      <div style={{ position: "absolute", right: 98, bottom: 92, width: 796, textAlign: "left", ...TITLE, fontSize: 58, letterSpacing: "0.115em", color: "#FFC24A" }}>Live cricket, ball by ball</div>
+      <AbsoluteFill style={{ background: "radial-gradient(circle at 70% 36%, rgba(255,160,50,.26), transparent 62%)" }} />
+      <Img src={staticFile("icon.svg")} style={{ position: "absolute", left: 560, top: -360, width: 1560, height: 1560, maskImage: "radial-gradient(circle, #000 56%, transparent 69%)" }} />
+      <Img src={staticFile("film/epic-dust.png")} style={{ ...photo, maskImage: "linear-gradient(#000 58%, transparent 70%)" }} />
+      <Img src={staticFile("film/epic-cut.png")} style={photo} />
+      <AbsoluteFill style={{ background: "linear-gradient(0deg, rgba(4,4,6,.85), rgba(4,4,6,0) 34%)" }} />
+      <div style={{ position: "absolute", left: 84, bottom: 176, ...TITLE, lineHeight: 0.84, fontSize: 272 }}>Bouncer</div>
+      <div style={{ position: "absolute", left: 90, bottom: 92, whiteSpace: "nowrap", ...TITLE, fontSize: 62, letterSpacing: "0.115em", color: "#FFC24A" }}>Live cricket, ball by ball</div>
     </AbsoluteFill>
   );
 };

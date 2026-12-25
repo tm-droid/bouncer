@@ -17,3 +17,6 @@ export const BLACK = "#000";
 /** An emulator frame: 1080 x 2400. */
 export const SCREEN_W = 1080;
 export const SCREEN_H = 2400;
+
+/** How long the last shot stays dark, in seconds, before the result comes up and every light in the ground with it. */
+export const LIT = 0.22;

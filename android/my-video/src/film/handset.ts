@@ -22,10 +22,10 @@ export const metalLight = (r: THREE.WebGLRenderer): THREE.Texture => {
  * The page under glass. The film's tone curve is undone for the page, so its colours and its text come out as the app
  * drew them; the glass over it mirrors the lamps on the far side of the ground, sharply, and bends at its rim.
  */
-const glass = (page: THREE.Texture, second: THREE.Texture | null) => new THREE.ShaderMaterial({
-  uniforms: { page: { value: page }, second: { value: second ?? page }, wipe: { value: -9 }, bright: { value: 1 }, sheen: { value: 1 }, soft: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, dirs: { value: [new THREE.Vector3(), new THREE.Vector3()] } },
+const glass = (page: THREE.Texture) => new THREE.ShaderMaterial({
+  uniforms: { page: { value: page }, bright: { value: 1 }, sheen: { value: 1 }, soft: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, dirs: { value: [new THREE.Vector3(), new THREE.Vector3()] } },
   vertexShader: `varying vec2 p; varying vec3 at; varying mat3 turn; void main(){ p = position.xy; vec4 w = modelMatrix * vec4(position, 1.); at = w.xyz; turn = mat3(modelMatrix); gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `precision highp float; varying vec2 p; varying vec3 at; varying mat3 turn; uniform sampler2D page, second; uniform float wipe, bright, sheen, soft; uniform vec2 size; uniform vec3 dirs[2];
+  fragmentShader: `precision highp float; varying vec2 p; varying vec3 at; varying mat3 turn; uniform sampler2D page; uniform float bright, sheen, soft; uniform vec2 size; uniform vec3 dirs[2];
     const vec2 H = vec2(${(0.5 - 0.0085).toFixed(5)}, ${(PHONE_H / 2 - 0.0085).toFixed(5)}), S = vec2(${(SCREEN.w / 2).toFixed(5)}, ${(SCREEN.h / 2).toFixed(5)});
     const float R = ${(PHONE.corner - 0.0085).toFixed(5)}, RS = ${(PHONE.corner - PHONE.bezel).toFixed(5)};
     float box(vec2 q, vec2 h, float r){ vec2 d = abs(q) - h + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
@@ -34,7 +34,7 @@ const glass = (page: THREE.Texture, second: THREE.Texture | null) => new THREE.S
       vec2 c = fract(q) - .5; float bulbs = smoothstep(.40, .22, length(c)) * in_; float glow = exp(-dot(q / vec2(4.6, 3.4), q / vec2(4.6, 3.4))); return bulbs * .8 + glow * .22; }
     void main(){
       float d = box(p, H, R), s = box(p, S, RS); vec2 uv = p / (S * 2.) + .5;
-      vec3 c = texture2D(page, uv, soft - .6).rgb; if (wipe > -5.) { float w = smoothstep(-.16, .16, (p.x * .55 + p.y) / 1.3 + wipe); c = mix(c, texture2D(second, uv, soft - .6).rgb, w); }
+      vec3 c = texture2D(page, uv, soft - .6).rgb;
       c *= smoothstep(.0008, -.0008, s); float hole = length(p - vec2(0., S.y - .040)) ; c *= smoothstep(.0155, .0170, hole);
       vec3 y = pow(min(c, vec3(.955)), vec3(2.2)) * bright, a = 2.51 - 2.43 * y, b = .03 - .59 * y, k = -.14 * y; vec3 x = (-b + sqrt(max(b * b - 4. * a * k, 0.))) / (2. * a);
       vec2 q = gl_FragCoord.xy / size - .5; x /= 1. - dot(q, q) * .55;
@@ -49,8 +49,8 @@ const glass = (page: THREE.Texture, second: THREE.Texture | null) => new THREE.S
 
 export type PhoneSet = { root: THREE.Group; glass: THREE.ShaderMaterial };
 
-/** A phone with a brushed metal band, buttons, and glass over a page. `second` is another state of the same page, for a wipe. */
-export const makePhone = (page: THREE.Texture, second: THREE.Texture | null, light: THREE.Texture): PhoneSet => {
+/** A phone with a brushed metal band, buttons, and glass over a page. */
+export const makePhone = (page: THREE.Texture, light: THREE.Texture): PhoneSet => {
   const root = new THREE.Group(), d = PHONE.depth, bevel = 0.021;
   const metal = new THREE.MeshPhysicalMaterial({ color: "#8f877b", metalness: 1, roughness: 0.27, envMap: light, envMapIntensity: 1, clearcoat: 0.25, clearcoatRoughness: 0.2 });
   const dull = new THREE.MeshPhysicalMaterial({ color: "#4b463f", metalness: 1, roughness: 0.5, envMap: light }), black = new THREE.MeshPhysicalMaterial({ color: "#050506", metalness: 0, roughness: 0.3, envMap: light });
@@ -59,6 +59,6 @@ export const makePhone = (page: THREE.Texture, second: THREE.Texture | null, lig
   // Antenna breaks in the band.
   for (const y of [0.33, -0.33]) for (const x of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.0085, d * 0.72), dull); m.position.set(x * 0.5, y * PHONE_H, -d / 2); root.add(m); }
   for (const [y, l] of [[0.62, 0.115], [0.36, 0.21]]) { const g = new THREE.ExtrudeGeometry(round(0.034, l, 0.017), { depth: 0.006, bevelSize: 0.003, bevelThickness: 0.004, bevelSegments: 4, curveSegments: 16 }), b = new THREE.Mesh(g, metal); b.rotation.y = Math.PI / 2; b.position.set(0.4985, y, -d / 2); root.add(b); }
-  const front = glass(page, second), face = new THREE.Mesh(new THREE.ShapeGeometry(round(1 - 0.017, PHONE_H - 0.017, PHONE.corner - 0.0085), 48), front); face.position.z = 0.0012; root.add(face);
+  const front = glass(page), face = new THREE.Mesh(new THREE.ShapeGeometry(round(1 - 0.017, PHONE_H - 0.017, PHONE.corner - 0.0085), 48), front); face.position.z = 0.0012; root.add(face);
   return { root, glass: front };
 };

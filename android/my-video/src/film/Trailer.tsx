@@ -33,7 +33,7 @@ const Film: React.FC<{ name: string; start?: number; rate?: number }> = ({ name,
 const BAR = 100;
 
 /** Words stand on the dark grass, under the lights and clear of the phone. */
-const Side: React.FC<React.PropsWithChildren<{ right?: boolean }>> = ({ right, children }) => <AbsoluteFill style={{ justifyContent: "flex-end", paddingLeft: right ? 1090 : 130, paddingBottom: BAR + 84 }}>{children}</AbsoluteFill>;
+const Side: React.FC<React.PropsWithChildren<{ x?: number }>> = ({ x = 130, children }) => <AbsoluteFill style={{ justifyContent: "flex-end", paddingLeft: x, paddingBottom: BAR + 84 }}>{children}</AbsoluteFill>;
 
 /** The phone in the ground, by name: how it is filmed is in shots.ts, what is on it is in pages.ts. */
 const Held: React.FC<{ name: keyof typeof shots }> = ({ name }) => <PhoneShot shot={shots[name]} page={PAGES[name]} />;
@@ -44,20 +44,14 @@ const Shot: React.FC<{ name: string; start?: number; rate?: number; fadeIn?: num
   return <AbsoluteFill style={{ background: "#000" }}><AbsoluteFill style={{ opacity: fadeIn ? ramp(t, 0, fadeIn, 0, 1, Easing.linear) : 1, transform: `scale(${1.07 - ramp(t, 0, 0.5) * 0.05})` }}><Film name={name} start={start} rate={rate} /></AbsoluteFill></AbsoluteFill>;
 };
 
-const TOUR = [
-  { name: "graphs", words: <>See where<br />it turned</> },
-  { name: "words", words: <>Every ball<br />in words</>, right: true },
-  { name: "teams", words: <>Your teams<br />first</> },
-  { name: "dark", words: "Light or dark" },
-] as const;
-
 const End: React.FC = () => {
   const t = useSeconds();
   return (
     <AbsoluteFill style={{ background: "#000", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ width: 430, height: 430, marginTop: -150, opacity: ramp(t, 0, 0.7, 0, 1, Easing.inOut(Easing.quad)), transform: `scale(${ramp(t, 0, 2.2, 1.08, 1)})` }}><Img src={staticFile("icon.svg")} style={{ width: "100%", height: "100%", maskImage: "radial-gradient(circle, #000 56%, transparent 69%)" }} /></div>
-      <Words at={0.45} size={176} style={{ marginTop: 6, transformOrigin: "center" }}>Bouncer</Words>
-      <Words at={0.8} size={44} style={{ marginTop: 22, letterSpacing: "0.14em", transformOrigin: "center", color: "#B9BCC4" }}>Cricket, live and ball by ball</Words>
+      <div style={{ width: 400, height: 400, marginTop: -120, opacity: ramp(t, 0, 0.7, 0, 1, Easing.inOut(Easing.quad)), transform: `scale(${ramp(t, 0, 2.2, 1.08, 1)})` }}><Img src={staticFile("icon.svg")} style={{ width: "100%", height: "100%", maskImage: "radial-gradient(circle, #000 56%, transparent 69%)" }} /></div>
+      <Words at={0.4} size={176} style={{ marginTop: -4, transformOrigin: "center" }}>Bouncer</Words>
+      <Words at={0.7} size={66} style={{ marginTop: 20, letterSpacing: "0.09em", transformOrigin: "center", color: "#FFC24A" }}>Live cricket, ball by ball</Words>
+      <Words at={1.0} size={48} style={{ marginTop: 26, letterSpacing: "0.16em", transformOrigin: "center", color: "#B9BCC4" }}>For Android</Words>
       <AbsoluteFill style={{ background: "#000", opacity: ramp(t, cue.length - cue.end - 0.7, cue.length - cue.end - 0.05, 0, 1, Easing.linear) }} />
     </AbsoluteFill>
   );
@@ -67,26 +61,26 @@ export const Trailer: React.FC = () => (
   <AbsoluteFill style={{ background: BLACK }}>
     <Audio src={staticFile("film/score.m4a")} />
     <Beat from={cue.wait} to={cue.swing}><Shot name="real-wait" fadeIn={0.45} /></Beat>
-    <Beat from={cue.swing} to={cue.black}><Shot name="real-drive" /></Beat>
-    <Beat from={cue.black + 0.25} to={cue.phone}><AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}><Words size={176} style={{ transformOrigin: "center" }}>India v Pakistan</Words></AbsoluteFill></Beat>
-    <Beat from={cue.phone} to={cue.four}><Held name="arrive" /><Side><Words at={0.7}>Two overs<br />left</Words></Side></Beat>
+    <Beat from={cue.swing} to={cue.phone}><Shot name="real-drive" /></Beat>
+    <Beat from={cue.wait} to={cue.swing}><Side x={1290}><Words at={0.1}>India v<br />Pakistan</Words></Side></Beat>
+    <Beat from={cue.phone} to={cue.four}><Held name="arrive" /><Side><Words at={0.4}>35 to win,<br />13 balls left</Words></Side></Beat>
     <Beat from={cue.four} to={cue.fourOut}><Shot name="four" /></Beat>
-    <Beat from={cue.fourOut} to={cue.chance}><Held name="four" /><Side right><Words at={0.15}>Every ball<br />as it lands</Words></Side></Beat>
+    <Beat from={cue.fourOut} to={cue.chance}><Held name="four" /><Side x={1090}><Words at={0.15}>Every ball<br />as it lands</Words></Side></Beat>
     <Beat from={cue.chance} to={cue.bat - 0.62}><Held name="chance" /></Beat>
     <Beat from={cue.bat - 0.62} to={cue.gasp}><Shot name="real-strike" /></Beat>
     <Beat from={cue.gasp} to={cue.cheer}><Shot name="real-gasp" /></Beat>
     <Beat from={cue.cheer} to={cue.sixOut}><Shot name="real-cheer" /></Beat>
-    <Beat from={cue.sixOut} to={cue.wicket}><Held name="six" /><Side><Words at={1.75}>3% to 64%<br />in one ball</Words></Side></Beat>
+    <Beat from={cue.sixOut} to={cue.wicket}><Held name="six" /><Side><Words at={1.55}>Win chance<br />3% to 64%<br />in one ball</Words></Side></Beat>
     <Beat from={cue.wicket} to={cue.roar}><Shot name="wicket" /></Beat>
-    <Beat from={cue.roar} to={cue.wicketOut}><Shot name="real-roar" /></Beat>
-    <Beat from={cue.wicketOut} to={cue.level}><Held name="wicket" /></Beat>
-    <Beat from={cue.level} to={cue.arms}><Held name="won" /></Beat>
-    <Beat from={cue.arms} to={cue.tour}><Shot name="real-arms" /></Beat>
-    {TOUR.map((stop, i) => (
-      <Beat key={stop.name} from={cue.tour + i * cue.tourBeat} to={i === TOUR.length - 1 ? cue.end : cue.tour + (i + 1) * cue.tourBeat}>
-        <Held name={stop.name} /><Side right={"right" in stop}><Words>{stop.words}</Words></Side>
-      </Beat>
-    ))}
+    <Beat from={cue.roar} to={cue.wicketOut}><Shot name="real-stand" /></Beat>
+    <Beat from={cue.wicketOut} to={cue.level}><Held name="wicket" /><Side><Words at={1.6}>2 to win,<br />1 ball left</Words></Side></Beat>
+    <Beat from={cue.level} to={cue.last}><Held name="level" /><Side x={1030}><Words at={0.05}>Wide.<br />Scores level</Words></Side></Beat>
+    <Beat from={cue.last} to={cue.won}><Shot name="real-last" /></Beat>
+    <Beat from={cue.won} to={cue.fans}><Held name="won" /></Beat>
+    <Beat from={cue.fans} to={cue.tour}><Shot name="real-won" /></Beat>
+    <Beat from={cue.tour} to={cue.words}><Held name="graphs" /><Side><Words at={1.25}>See where<br />it turned</Words></Side></Beat>
+    <Beat from={cue.words} to={cue.teams}><Held name="words" /><Side x={1190}><Words>Every ball<br />in words</Words></Side></Beat>
+    <Beat from={cue.teams} to={cue.end}><Held name="teams" /><Side><Words>Your teams<br />first</Words></Side></Beat>
     <Beat from={cue.end} to={cue.length}><End /></Beat>
     <AbsoluteFill style={{ borderTop: `${BAR}px solid #000`, borderBottom: `${BAR}px solid #000` }} />
   </AbsoluteFill>
