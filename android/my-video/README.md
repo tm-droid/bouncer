@@ -1,66 +1,48 @@
-# Bouncer — Play Store promo video
+# Bouncer trailer and store pictures
 
-A [Remotion](https://remotion.dev) project that renders the Google Play listing video for Bouncer.
-The app screens are rebuilt in React from the Compose sources — `ColorTokensV2.kt`,
-`TypographyV2.kt`, `HomeScreenV2`, `MatchDetailViewV2`, `CommentaryTabV2`, `PremiumScorecardTab`,
-`BouncerGlanceWidget`, `notification_live_score.xml` — using the bundled IBM Plex Sans files and the
-app's own launcher icon, so the ad shows the app as it ships.
+A [Remotion](https://remotion.dev) project for the YouTube and Google Play trailer, the Play phone
+screenshots and the Play banner. Every phone in them shows the real app, filmed on the emulator while it
+replayed the last overs of India v Pakistan, Melbourne, 23 October 2022. Nothing in a phone is drawn here.
 
-## Output
+## What makes what
 
-- `BouncerAd` — 1920×1080, 30 fps, ~39 s, H.264. Landscape because that is what the Play Console
-  recommends for the listing video (it autoplays muted; the SFX are a bonus for YouTube).
-- `Stills/*` — 1080×2400 screens (Home, Overview, Commentary, Scorecard, Series, News, Widgets) at the
-  phone's logical size, for fidelity checks against emulator screencaps. **Not** uploadable as
-  listing screenshots: 1080×2400 is 9:20 and Play accepts only 9:16 or 16:9.
-- `Screenshots/*` — `Shot-01-Home` … `Shot-07-Widgets`, 1080×1920 (9:16): the listing's phone
-  screenshots, each a headline over the device frame. `npm run screenshots` renders all seven into
-  `out/screenshots/` in upload order and fails if any file is not 1080×1920 or is over 8 MB.
+| Part | Source |
+|---|---|
+| The edit (1920x1080, 60 fps) | `src/film/Trailer.tsx`, cut to the times in `src/film/cues.json` |
+| Sound | `scripts/soundtrack.mjs`, made from arithmetic so there is no licence to clear, placed by the same `cues.json` |
+| The four, the wicket and the grounds | `src/moment/*`: three.js, filmed through `film.ts` (motion blur, depth of field, beams, grain) |
+| Real cricket | `scripts/real-shots.sh` cuts and grades `public/film/sixes.mp4` (below) into `real-*.mp4` |
+| The stumps' flight | `scripts/wicket-physics.mjs` (Rapier) writes `src/moment/wicket.json` |
+| App recordings and screens | `public/film/*-app.mp4`, `public/shots/*` |
+| Screenshots and banner | `src/store/*` |
+
+The look is four things and no more: backlight, light beams, shallow focus, grain.
+
+The batters and the fans are real, from ["India vs Pakistan | Hong Kong Sixes 2026 | 30th October"](https://www.youtube.com/watch?v=tpL1RJV0WgA)
+by Cricket Hong Kong, China, under [Creative Commons Attribution](https://creativecommons.org/licenses/by/4.0/)
+(checked on YouTube, 25 December 2026). Its music, titles and logo are not used. The licence asks for credit, so
+the video's description must carry this line (it is not in the picture):
+
+> Match footage: "India vs Pakistan | Hong Kong Sixes 2026 | 30th October" by Cricket Hong Kong, China, https://www.youtube.com/watch?v=tpL1RJV0WgA, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Cropped, regraded and cut.
+
+Never use ICC, IPL or BBL broadcast clips: they would be claimed on YouTube.
 
 ## Commands
 
 ```bash
 npm i
-npm run dev                                   # Remotion Studio
-npm run lint                                  # eslint + tsc
-npx remotion render BouncerAd out/bouncer-playstore.mp4 --codec=h264 --crf=18
-npm run screenshots                           # the 7 Play Store phone screenshots → out/screenshots/
-npx remotion still Still-Home out/stills/Still-Home.png   # one full-size fidelity still
+npm run lint
+node scripts/soundtrack.mjs                 # public/film/score.m4a
+sh scripts/real-shots.sh                    # the real shots into public/film, from sixes.mp4
+npm run shots                               # the 3D shots into public/film (about 5 min)
+npm run trailer                             # out/trailer.mp4 (about 6 min)
+npm run screenshots                         # out/store: 8 phone screenshots and the banner
 ```
 
-Upload the MP4 to YouTube (unlisted is fine) and paste the link into Play Console → Store listing →
-Promo video.
+`.github/workflows/render-video.yml` does the 3D shots on GitHub's machines instead: push a branch
+called `render/...` with a `render.json` beside this file, such as
+`{"shots": ["four", "wicket"]}`, then `gh run download <id>` and move `shot-*/*.mp4` into
+`public/film/`. The repo is public, so is anything pushed there.
 
-## Layout
-
-```
-src/
-  BouncerAd.tsx        TransitionSeries: Hook → AppTour → CTA
-  Root.tsx             compositions + stills
-  data/match.ts        the one fixture every scene reads (IND v AUS T20I chase)
-  theme/               tokens.ts (colour/spacing, mirrors ColorTokensV2), type.ts (TypographyV2), fonts.ts
-  app/                 the rebuilt screens: HomeScreen, MatchDetailScreen, SeriesNewsScreens,
-                       AndroidHome (Live Update card), Phone frame, primitives, Material icon paths
-  scenes/              Hook, AppTour (scenes 2–6 on one continuous phone), Cta
-  ad/Headline.tsx      the right-column copy per beat
-  ad/Screenshot.tsx    the 1080×1920 Play Store screenshot frame (headline + Phone); Thumbnail.tsx the YouTube still
-scripts/
-  render-screenshots.mjs   renders Shot-01…07 and checks Play's size rules
-public/
-  fonts/               IBM Plex Sans (copied from app/src/main/res/font)
-  crests/              team flags (Cricbuzz, the same URLs TeamLogos.json points at)
-  news/                cover images of real articles from the app's news-cache (static.cricbuzz.com)
-  sfx/                 whoosh / whip / switch / ding from remotion.media
-  icon.webp            ic_launcher_foreground
-```
-
-## Rules the screens follow
-
-Same as the app's visual grammar in `CLAUDE.md`: rows split by hairline dividers rather than a card
-each, gold only for interactive affordances and the wordmark, red only for LIVE, tabular numerals
-on anything that ticks, no pulsing dot, no shimmer, no ambient loops. The Scorecard tab and the
-win-probability hero use the legacy premium dialect because that is what the tab renders today.
-
-Optional: drop `public/music.mp3` in and add an `<Audio>` to `BouncerAd.tsx`; no music is bundled.
-The "Get it on Google Play" pill is a text pill in the app's style — swap in Google's official badge
-asset if you want the trademarked version.
+The clip, the shots and the sound are not in git: the first commands make all but the clip again.
+Upload the trailer to YouTube, then paste its link into Play Console, Store listing, Video.

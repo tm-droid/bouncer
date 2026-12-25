@@ -1,42 +1,38 @@
 #!/usr/bin/env node
-// Renders the seven Play Store phone screenshots (the `Screenshots/*` stills in src/Root.tsx) into
-// out/screenshots/, then checks each file against Play's rules: PNG, 9:16, every side 320–3840 px,
-// at most 8 MB. Exits non-zero on the first violation so a broken still cannot be uploaded unnoticed.
+// Renders the Play Store pictures (src/store) into out/store/, numbered in upload order: eight phone
+// screenshots and the banner. Then checks each against Play's rules: a PNG with no transparency, the exact
+// size, at most 8 MB (the banner 15 MB). Exits non-zero if one breaks them. `node … live banner` does only those.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const outDir = join(root, "out", "screenshots");
-const SHOTS = ["Home", "Overview", "Commentary", "Scorecard", "Series", "News", "Widgets"];
-const WIDTH = 1080;
-const HEIGHT = 1920;
-const MAX_BYTES = 8 * 1024 * 1024;
+const out = join(root, "out", "store");
+const SHOTS = ["live", "wicket", "six", "graphs", "words", "teams", "tables", "dark"];
+const MB = 1024 * 1024;
+const PICTURES = [
+  ...SHOTS.map((id, i) => ({ id, file: `${i + 1}-${id}.png`, width: 1080, height: 1920, max: 8 * MB })),
+  { id: "banner", file: "banner.png", width: 1024, height: 500, max: 15 * MB },
+];
 
-const pngSize = (file) => {
-  const buf = readFileSync(file);
-  // IHDR is always the first chunk: width and height are the big-endian u32s at bytes 16 and 20.
-  if (buf.toString("latin1", 1, 4) !== "PNG") throw new Error(`${file}: not a PNG`);
-  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+/** Width, height and colour type out of the IHDR chunk, which always comes first. */
+const header = (file) => {
+  const b = readFileSync(file);
+  if (b.toString("latin1", 1, 4) !== "PNG") throw new Error(`${file}: not a PNG`);
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20), clear: b[25] === 4 || b[25] === 6 };
 };
 
-mkdirSync(outDir, { recursive: true });
-const failures = [];
-SHOTS.forEach((name, i) => {
-  const nn = String(i + 1).padStart(2, "0");
-  const id = `Shot-${nn}-${name}`;
-  const file = join(outDir, `${nn}-${name.toLowerCase()}.png`);
-  execFileSync("npx", ["remotion", "still", id, file], { cwd: root, stdio: "inherit" });
-  const { width, height } = pngSize(file);
-  const bytes = statSync(file).size;
-  const ok = width === WIDTH && height === HEIGHT && bytes <= MAX_BYTES;
-  console.log(`${ok ? "ok  " : "FAIL"} ${file} ${width}x${height} ${(bytes / 1024).toFixed(0)} KB`);
-  if (!ok) failures.push(file);
+mkdirSync(out, { recursive: true });
+const only = process.argv.slice(2);
+const unknown = only.filter((id) => !PICTURES.some((p) => p.id === id));
+if (unknown.length) throw new Error(`No picture called ${unknown.join(", ")}. There are: ${PICTURES.map((p) => p.id).join(", ")}`);
+const broken = PICTURES.filter(({ id }) => !only.length || only.includes(id)).filter(({ id, file, width, height, max }) => {
+  const path = join(out, file);
+  execFileSync("npx", ["remotion", "still", "src/store/index.tsx", id, path, "--gl=angle", "--log=error"], { cwd: root, stdio: "inherit" });
+  const it = header(path), bytes = statSync(path).size;
+  const ok = it.width === width && it.height === height && !it.clear && bytes <= max;
+  console.log(`${ok ? "ok  " : "FAIL"} ${file} ${it.width}x${it.height} ${(bytes / MB).toFixed(1)} MB${it.clear ? " has transparency" : ""}`);
+  return !ok;
 });
-
-if (failures.length > 0) {
-  console.error(`\n${failures.length} screenshot(s) violate Play's rules (${WIDTH}x${HEIGHT}, <= 8 MB):\n  ${failures.join("\n  ")}`);
-  process.exit(1);
-}
-console.log(`\n${SHOTS.length} screenshots in ${outDir}, upload in file order.`);
+if (broken.length) process.exit(1);

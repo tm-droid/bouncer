@@ -117,21 +117,17 @@ Cricket Scores").
 Live scores, every ball described, win chances and alerts for your teams.
 ```
 
-"It hits different" is the tagline on the closing beat of the ad and the Play Store showcase video.
+"It hits different" is the tagline.
 It opens the full description, where it costs none of the 80 characters shown in search.
 
 **Promo video** (Play Console → Store listing → Promo video):
-`https://youtu.be/8hGBRcYCWzo` — rendered from `my-video/` (Remotion, see its README);
-thumbnail is the `Thumbnail` still there. Re-render and re-upload when a shown screen changes.
+`https://youtu.be/8hGBRcYCWzo` (the old look). The new trailer is `npm run trailer` in `my-video/`; its YouTube
+description must carry the footage credit in `my-video/README.md`. Re-render and re-upload when a shown screen changes.
 
-**Phone screenshots** (Play Console → Store listing → Phone screenshots; 2–8, PNG/JPEG, 9:16 or
-16:9, each side 320–3,840 px, ≤ 8 MB): rendered from `my-video/` with `npm run screenshots`, which
-writes seven 1080×1920 PNGs to `my-video/out/screenshots/` and fails on any file outside Play's
-rules. Upload in file order — `01-home`, `02-overview`, `03-commentary`, `04-scorecard`,
-`05-series`, `06-news`, `07-widgets`. Each is the ad's rebuilt screen (same IND v AUS fixture) in a
-device frame under that beat's headline; the copy claims only what the app does. The 1080×2400
-`Stills/*` are 9:20 and Play refuses them. Same rule as the video: re-render when a shown screen
-changes.
+**Phone screenshots and banner** (Play Console → Store listing; 2–8 screenshots, PNG/JPEG, 9:16 or 16:9, each side
+320–3,840 px, ≤ 8 MB; banner 1024×500, no transparency): `npm run screenshots` in `my-video/` writes eight 1080×1920
+PNGs, numbered in upload order, and `banner.png` to `my-video/out/store/`, and fails on any file outside Play's rules.
+The pages on the phones are the real app replaying India v Pakistan, 23 October 2022.
 
 ---
 

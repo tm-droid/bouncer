@@ -1,0 +1,55 @@
+# Renders the trailer's 3D shots on GitHub's machines, which are free for a public repo and bigger than a laptop.
+# It runs only on a push to a render/* branch, and does what android/my-video/render.json there asks for.
+# It ships nothing: the results are artifacts, fetched with `gh run download`.
+name: Render video
+
+on:
+  push:
+    branches: ['render/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: android/my-video
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shots: ${{ steps.read.outputs.shots }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: echo "shots=$(jq -c .shots render.json)" >> "$GITHUB_OUTPUT"
+
+  shot:
+    needs: plan
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: ${{ fromJSON(needs.plan.outputs.shots) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: android/my-video/package-lock.json
+      - run: npm ci
+      - shell: bash # with pipefail, so a failed render fails the job
+        run: npx remotion render src/moment/index.tsx "${{ matrix.shot }}" "out/${{ matrix.shot }}.mp4" --gl=angle --concurrency=1 --codec=h264 --crf=12 --image-format=png --log=info --timeout=240000 | tail -40
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shot-${{ matrix.shot }}
+          path: android/my-video/out/*.mp4
+          if-no-files-found: error
+          retention-days: 7
