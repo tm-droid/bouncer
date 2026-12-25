@@ -11,10 +11,8 @@
 > Sentry as "shared"). Whenever a file cited below changes what leaves the device, update this
 > section and the Console form together.
 
-**What the Console holds, as far as is known (2026-12-24).** The form was last uploaded on 2026-10-08
-and cannot be read back through the API. It matches the table below except that **In-app search
-history** is missing. To fix it: export the form as CSV, add that type, upload it
-(`applications/{package}/dataSafety`, or the Console's Import from CSV).
+**What the Console holds (2026-12-25).** The same data types as the table below, plus "Other app performance data",
+checked in the form itself. In-app search history was added and saved that day.
 
 ### What leaves the device, and where (evidence)
 
@@ -61,7 +59,7 @@ data.
 | Data type (Play category) | Collected | Required or optional | Ephemeral | Purposes |
 |---|---|---|---|---|
 | **App activity > App interactions** (matches viewed or followed, sent with the device id; Sentry breadcrumbs, interaction traces, session replay) | Yes | Required (presence pings have no switch; the Sentry part alone would be optional) | No | App functionality (presence decides which matches get live commentary), Analytics (Sentry) |
-| **App activity > In-app search history** (player search text) | Yes | Required (a search sends its text; no switch) | No (kept in Appwrite function logs) | App functionality |
+| **App activity > In-app search history** (player search text) | Yes | Required (a search sends its text; no switch) | No (kept in Appwrite function logs) | App functionality, Analytics (Sentry breadcrumbs carry the text) |
 | **App info and performance > Crash logs** | Yes | Optional (Settings > Share diagnostics) | No | App functionality, Analytics |
 | **App info and performance > Diagnostics** (performance traces, ANRs, logs, metrics, crash screenshots, replay) | Yes | Optional (same switch) | No | App functionality, Analytics |
 | **Device or other IDs** (install UUID; Sentry installation id; Firebase installation ID) | Yes | Required (the install UUID and FCM's id are sent regardless of the diagnostics switch) | No | App functionality (push), Fraud prevention, security and compliance (per-device rate limits), Analytics (Sentry) |
