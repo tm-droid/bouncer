@@ -112,6 +112,8 @@ private fun lowestOf(readings: List<WinReading>, window: WinWindow): WinFact {
     return when {
         lowest.overs == 0f && window.chase -> WinFact.LowestAtStart(percentOf(lowest))
         lowest.overs == 0f || window.innings == null -> WinFact.LineStart(percentOf(readings.first()))
+        // A chance that only ever rose was never "down to" anything.
+        lowest === readings.first() -> openingOf(readings, window)
         else -> WinFact.LowestAfter(percentOf(lowest), ceil(lowest.overs).toInt())
     }
 }

@@ -17,7 +17,7 @@
     <string name="graphs_win_from_over">It was %1$d%% after over %2$d</string>
     <string name="graphs_win_from_start">It was %1$d%% at the start of this line</string>
     <string name="graphs_win_lowest_start">Their lowest chance was %1$d%%, when the chase began</string>
-    <string name="graphs_win_lowest_over">Their lowest chance was %1$d%%, after over %2$d</string>
+    <string name="graphs_win_lowest_over">Their chance was down to %1$d%% after over %2$d</string>
     <!-- For TalkBack: what happened, then the chance after it. -->
     <string name="graphs_win_spoken_up">%1$s, up to %2$d%%.</string>
     <string name="graphs_win_spoken_down">%1$s, down to %2$d%%.</string>
@@ -46,6 +46,7 @@
     </plurals>
     <string name="graphs_pace_in_front_always">%1$s were ahead of %2$s all the way</string>
     <string name="graphs_pace_in_front">%1$s were ahead of %2$s from over %3$d on</string>
+    <string name="graphs_pace_in_front_for_good">%1$s went ahead of %2$s for good in over %3$d</string>
     <string name="graphs_pace_in_front_last">%1$s went ahead of %2$s only in over %3$d</string>
     <string name="graphs_pace_compared">How %1$s and %2$s compare</string>
     <plurals name="graphs_pace_lately">

@@ -104,6 +104,13 @@ class WinChanceStoryTest {
     }
 
     @Test
+    fun `a chance that only rose is not said to have been down`() {
+        val match = chartMatch("Renegades won by 8 wickets", second = "129/2")
+        val chart = checkNotNull(winChartOf(match, card, winWindowOf(history.drop(2), null), null))
+        assertEquals(WinFact.AfterOver(42, 1), chart.fact)
+    }
+
+    @Test
     fun `one reading is not a line`() {
         assertNull(winChartOf(chartMatch("Live"), card, winWindowOf(history.take(1), card), null))
     }

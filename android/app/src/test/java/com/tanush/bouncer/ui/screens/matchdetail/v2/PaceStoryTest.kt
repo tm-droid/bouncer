@@ -53,7 +53,7 @@ class PaceStoryTest {
     fun `a finished chase says who was in front and since when`() {
         val match = chartMatch("Renegades won by 8 wickets", second = "129/2", secondOvers = "12")
         val chart = paceOf(match, hurricanes + oversOf(2, "MLR", listOf(5) + List(11) { 11 }))
-        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 3), chart.title)
+        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 3, forGood = true), chart.title)
         assertNull(chart.target)
         assertEquals(16, chart.maxOvers)
     }
@@ -62,14 +62,21 @@ class PaceStoryTest {
     fun `a chase that got in front with its last over says so`() {
         val match = chartMatch("Renegades won by 4 wickets", second = "129/6", secondOvers = "16")
         val chart = paceOf(match, hurricanes + oversOf(2, "MLR", List(15) { 7 } + 24))
-        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 16, onlyThen = true), chart.title)
+        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 16, onlyThen = true, forGood = true), chart.title)
     }
 
     @Test
     fun `a chase that had led before does not say only in its last over`() {
         val match = chartMatch("Renegades won by 4 wickets", second = "129/6", secondOvers = "16")
         val chart = paceOf(match, hurricanes + oversOf(2, "MLR", listOf(12) + List(14) { 7 } + 19))
-        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 16, onlyThen = false), chart.title)
+        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 16, onlyThen = false, forGood = true), chart.title)
+    }
+
+    @Test
+    fun `a side bowled out while ahead was not in front for good`() {
+        val match = chartMatch("Hurricanes won by 19 runs", second = "104/10", secondOvers = "10")
+        val chart = paceOf(match, hurricanes + oversOf(2, "MLR", listOf(5) + List(9) { 11 }))
+        assertEquals(PaceTitle.InFront("Renegades", "Hurricanes", 3, forGood = false), chart.title)
     }
 
     @Test

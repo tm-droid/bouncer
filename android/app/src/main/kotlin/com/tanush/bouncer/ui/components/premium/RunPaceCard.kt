@@ -1,5 +1,6 @@
 package com.tanush.bouncer.ui.components.premium
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,8 +32,17 @@ internal data class PaceLine(val name: String, val points: List<RunPoint>)
 internal sealed interface PaceTitle {
     /** [runs] is below nothing when the side batting is behind. */
     data class Gap(val runs: Int, val other: String, val afterOvers: Int) : PaceTitle
-    /** [onlyThen] when it was in front after that over, the last they can be compared at, and after no other. */
-    data class InFront(val name: String, val other: String, val fromOver: Int, val onlyThen: Boolean = false) : PaceTitle
+    /**
+     * [onlyThen] when it was in front after that over, the last they can be compared at, and after no other;
+     * [forGood] when it went on to win.
+     */
+    data class InFront(
+        val name: String,
+        val other: String,
+        val fromOver: Int,
+        val onlyThen: Boolean = false,
+        val forGood: Boolean = false,
+    ) : PaceTitle
     data class Compared(val lead: String, val other: String) : PaceTitle
     data class Lately(val runs: Int, val overs: Int) : PaceTitle
     data object Alone : PaceTitle
@@ -161,15 +171,19 @@ private fun DrawScope.drawPace(layout: PaceLayout, inks: ChartInks) {
 @Composable
 private fun paceTitleText(title: PaceTitle): String = when (title) {
     is PaceTitle.Gap -> gapText(title)
-    is PaceTitle.InFront -> when {
-        title.fromOver == 1 -> stringResource(R.string.graphs_pace_in_front_always, title.name, title.other)
-        title.onlyThen -> stringResource(R.string.graphs_pace_in_front_last, title.name, title.other, title.fromOver)
-        else -> stringResource(R.string.graphs_pace_in_front, title.name, title.other, title.fromOver)
-    }
+    is PaceTitle.InFront -> stringResource(title.words, title.name, title.other, title.fromOver)
     is PaceTitle.Compared -> stringResource(R.string.graphs_pace_compared, title.lead, title.other)
     is PaceTitle.Lately -> pluralStringResource(R.plurals.graphs_pace_lately, title.runs, title.runs, title.overs)
     PaceTitle.Alone -> stringResource(R.string.graphs_pace_alone)
 }
+
+private val PaceTitle.InFront.words: Int
+    @StringRes get() = when {
+        fromOver == 1 -> R.string.graphs_pace_in_front_always
+        onlyThen -> R.string.graphs_pace_in_front_last
+        forGood -> R.string.graphs_pace_in_front_for_good
+        else -> R.string.graphs_pace_in_front
+    }
 
 @Composable
 private fun gapText(gap: PaceTitle.Gap): String {

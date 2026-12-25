@@ -12,6 +12,7 @@ import com.tanush.bouncer.ui.components.premium.RunPoint
 import com.tanush.bouncer.ui.components.v2.ballsFaced
 import com.tanush.bouncer.ui.components.v2.boardTargetOf
 import com.tanush.bouncer.ui.components.v2.reducedOversOf
+import com.tanush.bouncer.ui.components.v2.resultWordsOf
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -39,7 +40,7 @@ internal fun paceChartOf(
         val length = reducedOversOf(match, situation) ?: figures.oversInInnings
         livePace(sides, length, boardTargetOf(match, situation)?.runs, now, figures.requiredRate)
     } else {
-        finishedPace(sides, worm.maxOver, whole = shorterIsWhole(match, scorecard, worm))
+        finishedPace(sides, worm.maxOver, whole = shorterIsWhole(match, scorecard, worm), won = resultWordsOf(match)?.winner != null)
     }
 }
 
@@ -89,8 +90,11 @@ private fun shorterIsWhole(match: CricketMatch, scorecard: Scorecard?, worm: Ove
     return scores.size >= balls / CricketConstants.BALLS_PER_OVER
 }
 
-/** Nobody is said to have been in front unless the lines are [whole]. */
-private fun finishedPace(sides: Sides, overs: Int, whole: Boolean): PaceChart {
+/**
+ * Nobody is said to have been in front unless the lines are [whole]. Only the side that [won] was in front for good:
+ * the other can lead at the last over both batted, and still lose.
+ */
+private fun finishedPace(sides: Sides, overs: Int, whole: Boolean, won: Boolean): PaceChart {
     val leader = if (!whole) {
         null
     } else {
@@ -99,7 +103,7 @@ private fun finishedPace(sides: Sides, overs: Int, whole: Boolean): PaceChart {
     }
     val title = leader?.let { (side, from) ->
         val oversAhead = side.leadScores.zip(side.otherScores).count { (lead, other) -> lead > other }
-        PaceTitle.InFront(side.lead.name, side.other.name, from, onlyThen = oversAhead == 1)
+        PaceTitle.InFront(side.lead.name, side.other.name, from, onlyThen = oversAhead == 1, forGood = won && side === sides)
     }
         ?: PaceTitle.Compared(sides.lead.name, sides.other.name)
     return PaceChart(title, PaceFact.SameStage, sides.lead, sides.other, target = null, maxOvers = overs.coerceAtLeast(1))
