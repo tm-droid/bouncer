@@ -121,7 +121,7 @@ Live scores, every ball described, win chances and alerts for your teams.
 It opens the full description, where it costs none of the 80 characters shown in search.
 
 **Promo video** (Play Console → Store listing → Promo video):
-`https://youtu.be/8hGBRcYCWzo` (the old look). The new trailer is `npm run trailer` in `my-video/`; its YouTube
+`https://youtu.be/tckSq7lUVRo` (made with `npm run trailer` in `my-video/`; details in `docs/youtube-trailer.md`). Its YouTube
 description must carry the footage credit in `my-video/README.md`. Re-render and re-upload when a shown screen changes.
 
 **Phone screenshots and banner** (Play Console → Store listing; 2–8 screenshots, PNG/JPEG, 9:16 or 16:9, each side

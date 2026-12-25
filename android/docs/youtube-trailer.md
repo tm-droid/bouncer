@@ -33,4 +33,4 @@ Bouncer is not affiliated with or endorsed by any team, board or player shown.
 The "Match footage" line is required by the clip's licence, which also covers the thumbnail. Only three hashtags, because YouTube shows at most three by the title.
 No match hashtag such as #INDvPAK: people would click it for highlights, and YouTube can remove a video for misleading ones.
 
-After publishing: put the link in Play Console (Store listing, Video), `play-store-listing-en-US.csv` and `PLAYSTORELISTING.md`.
+The link is in Play Console (Store listing, Video), sent for review on 25 December 2026, and in `play-store-listing-en-US.csv` and `PLAYSTORELISTING.md`.
