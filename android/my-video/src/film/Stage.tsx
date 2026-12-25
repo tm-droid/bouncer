@@ -36,8 +36,8 @@ const LIGHTS = {
       float k = kind.y < -.5 ? crowd * (.82 + .18 * sin(now * 1.7 + kind.z * 40.)) + pop : (kind.y < .5 ? lamps.x : kind.y < 1.5 ? lamps.y : lamps.z);
       c = tint * k * pow(own / r, 1.25); q = position.xy; soft = clamp(tiny * 1.6 / r, .02, .9); cut = at * vec2(aspect, 1.) * .20; gl_Position = vec4(at + position.xy * vec2(r / aspect, r) * 1.02, 0., 1.); }`,
   fragmentShader: `varying vec2 q; varying vec3 c; varying vec2 cut; varying float soft, id; void main(){ float d = length(q * 1.02), a = smoothstep(1., 1. - soft, d); float e = length(q * 1.02 + cut); a *= smoothstep(1.06, 1.06 - soft - .03, e); a *= .86 + .24 * smoothstep(.6, 1., d);
-    // Heads and shoulders in the row in front take a bite out of most of them.
-    if (id > .3) { float turn = id * 91.; a *= smoothstep(-.16, .16, dot(q, vec2(cos(turn), abs(sin(turn)))) + fract(id * 17.) * 1.5 - .25); } gl_FragColor = vec4(c * a, 1.); }`,
+    // Heads and shoulders in the row in front shade the edge of a few of them.
+    if (id > .7) { float turn = id * 91.; a *= smoothstep(-.6, .5, dot(q, vec2(cos(turn), abs(sin(turn)))) + fract(id * 17.) * 1.5 - .25); } gl_FragColor = vec4(c * a, 1.); }`,
 };
 
 const DEVELOP = `precision highp float; varying vec2 v; uniform sampler2D ground, phone, bright; uniform vec2 size; uniform vec4 lamp[2]; uniform vec3 power; uniform float beams, seed, aspect;
@@ -103,7 +103,7 @@ class Set {
   }
   expose(shot: ShotOf, at: number, fps: number, few: number) {
     const { r, camera: c } = this, k = shot(at); this.stand(k);
-    const away = (() => { const f = new THREE.Vector3(...k.focus).distanceTo(this.camera.position), d = this.phone.root.position.distanceTo(this.camera.position); return (k.aperture * Math.abs(d - f)) / f; })(), moved = this.moved(shot, at, fps), exposures = Math.round(few * (k.slow ?? 1) * (1 + Math.min(5, away * 220 + moved / 7)));
+    const away = (() => { const f = new THREE.Vector3(...k.focus).distanceTo(this.camera.position), d = this.phone.root.position.distanceTo(this.camera.position); return (k.aperture * Math.abs(d - f)) / f; })(), moved = this.moved(shot, at, fps), exposures = Math.min(few * 16, Math.round(few * (k.slow ?? 1) * (1 + Math.min(9, away * 220 + moved / 4))));
     const depth = (q: Take) => new THREE.Vector3(...q.focus).sub(c.position).dot(new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion));
     // The ground: lamps and crowd, each a disc as wide as the lens makes it at this focus.
     const L = this.lights.uniforms, tan = Math.tan((k.fov * Math.PI) / 360), disc = k.aperture / (tan * depth(k)), lamps = [0, 1, 2].map((i) => k.lamps[i] ?? { yaw: 3, pitch: 0, power: 0 });
@@ -115,7 +115,7 @@ class Set {
     // The phone: many exposures through the lens while the shutter is open.
     r.setRenderTarget(this.sum); r.setClearColor(0, 0); r.clear(); const u = this.phone.glass.uniforms;
     for (let i = 0; i < exposures; i++) {
-      const q = shot(at + (((i * 0.7548776662 + 0.5) % 1) - 0.5) * 0.5 / fps); this.stand(q); const focus = depth(q), rad = Math.sqrt((i + 0.5) / exposures) * q.aperture, a = i * 2.399963, dx = Math.cos(a) * rad, dy = Math.sin(a) * rad, jx = (i * 0.5698402909) % 1, jy = (i * 0.3247179572 + 0.5) % 1;
+      const q = shot(at + shutter(spread(i)) / fps); this.stand(q); const focus = depth(q), rad = Math.sqrt((i + 0.5) / exposures) * q.aperture, a = i * 2.399963, dx = Math.cos(a) * rad, dy = Math.sin(a) * rad, jx = (i * 0.5698402909) % 1, jy = (i * 0.3247179572 + 0.5) % 1;
       u.soft.value = Math.max(0, Math.log2(Math.max(1e-4, (q.aperture * Math.abs(c.position.distanceTo(this.phone.root.position) - focus)) / focus / Math.sqrt(exposures)) * 1080 * 2.6)); u.bright.value = q.screen ?? 1; u.sheen.value = q.sheen ?? 1; q.mirror.forEach(([y, p], n) => u.dirs.value[n].set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)));
       this.phone.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial; if (m?.envMap) m.envMapIntensity = q.metal; });
       const right = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1); c.position.addScaledVector(right, dx).addScaledVector(up, dy); c.updateMatrixWorld();
@@ -126,6 +126,11 @@ class Set {
   }
   dispose() { [this.ground, this.one, this.sum, this.bright].forEach((t) => t.dispose()); this.r.dispose(); this.r.forceContextLoss(); }
 }
+
+/** Halves, then quarters, then eighths: however many are taken, they cover the open shutter evenly, so nothing bunches up. */
+const spread = (i: number) => { let v = 0.5 ** 8, half = 0.5; for (let n = i; n > 0; n >>= 1, half /= 2) v += (n & 1) * half; return v; };
+/** The shutter opens and closes softly over one frame: a hard one leaves two edges on small text, which reads as double. */
+const shutter = (u: number) => (u < 0.5 ? Math.sqrt(u / 2) - 0.5 : 0.5 - Math.sqrt((1 - u) / 2));
 
 const asPage = (t: THREE.Texture) => { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 16; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; };
 

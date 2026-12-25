@@ -52,13 +52,13 @@ export const odds = macro(742, 1, 0.62), need2 = macro(680, -1, 0.74), need1 = m
 
 /** The wide: on the commentary as the line writes itself, then up to what it did to the score. */
 export const wide: ShotOf = (t) => {
-  const up = go(t, 1.55, 2.3), at: P = [0.345, 0, 0], row = add(at, onPage(540, 1450)), score = add(at, onPage(540, 520)), aim = mix(row, score, up), drift = t * 0.02;
+  const up = go(t, 2.2, 2.95), at: P = [0.345, 0, 0], row = add(at, onPage(540, 1450)), score = add(at, onPage(540, 520)), aim = mix(row, score, up), drift = t * 0.02;
   return { ...NIGHT, block: 0.18, phone: { at, turn: [0, -0.20 + drift, 0] }, eye: [0.03, aim[1] - 0.04, 1.97 - drift * 2], to: [0.05, aim[1], 0], focus: aim, aperture: 0.018, crowd: 0.3, metal: 0.5, beams: 0.6, sheen: 0.6, lamps: [{ yaw: -0.16, pitch: 0.17, power: 0.34 }], mirror: [[0.9, 0.5], [-0.9, 0.5]] };
 };
 
 /** From low down, round the phone, in the dark for a moment; then every light in the ground. */
 export const won: ShotOf = (t) => {
-  const s = t - LIT, on = s < 0 ? 0 : go(s, 0, 0.22, 0, 1, Easing.out(Easing.quad)), fade = go(s, 0.2, 2.6, 0, 1, Easing.out(Easing.quad)), glow = on * (1.7 - fade * 0.65), round = go(t, -0.6, 2.4, 0, 1, Easing.inOut(Easing.sin)), a = -0.30 + round * 0.56, low = -0.52 + round * 0.14, d = 2.42 + go(s, 0, 2.2, 0, 0.32, land), at: P = [0, -0.52, 0], to: P = [0, 0.10, 0];
+  const s = t - LIT, on = s < 0 ? 0 : go(s, 0, 0.22, 0, 1, Easing.out(Easing.quad)), fade = go(s, 0.2, 2.6, 0, 1, Easing.out(Easing.quad)), glow = on * (1.7 - fade * 0.65), round = go(t, -0.6, 2.4, 0, 1, Easing.inOut(Easing.sin)), a = -0.30 + round * 0.56, low = -0.52 + round * 0.14, d = 2.42 + go(s, 0, 2.2, 0, 0.32, land), at: P = [-0.34, -0.60, 0], to: P = [0, 0.10, 0];
   return { ...NIGHT, phone: { at, turn: [0, 0, 0] }, eye: [Math.sin(a) * d, 0.10 + low, Math.cos(a) * d * 0.97], to, focus: add(at, SCORE), crowd: 0.30 + glow * 0.95, flashes: on * (1 - fade * 0.7), metal: 0.45 + glow * 0.8, beams: 0.5 + glow * 0.75, sheen: 0.7,
     lamps: [{ yaw: 0.27 - round * 0.52, pitch: 0.395 - round * 0.13, power: 0.12 + glow }, { yaw: 0.72 - round * 0.48, pitch: 0.36 - round * 0.10, power: 0.05 + glow * 0.8 }, { yaw: -0.18 - round * 0.48, pitch: 0.36 - round * 0.10, power: 0.05 + glow * 0.8 }], mirror: [[0.9, 0.5], [-0.9, 0.5]] };
 };

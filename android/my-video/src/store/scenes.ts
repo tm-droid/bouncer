@@ -21,6 +21,13 @@ const from = (shot: Shot, eye: P, to: P, fov: number, look: Partial<Shot["look"]
     look: { ...shot.look, bloom: 0.045, exposure: () => 1, focus: () => shot.camera.position.distanceTo(sharp()), ...look } };
 };
 
+/** The page with one card taken off it, for the phone that card has been lifted from. */
+const without = (page: THREE.Texture, [left, top, right, bottom]: [number, number, number, number]): THREE.Texture => {
+  const from = page.image as HTMLImageElement, c = document.createElement("canvas"); c.width = from.width; c.height = from.height;
+  const g = c.getContext("2d")!; g.drawImage(from, 0, 0); g.fillStyle = "#fff"; g.beginPath(); g.roundRect(left, top, right - left, bottom - top, 44); g.fill();
+  return new THREE.CanvasTexture(c);
+};
+
 /** The stadium is the group with the lamps in it; turning it puts a tower where it is wanted. */
 const turnGround = (shot: Shot, by: number, facing: number, towers = [0.03]): THREE.Vector3[] => {
   const ground = shot.scene.children.find((c) => c.type === "Group" && c.children.length === 2 && c.children.every((m) => (m as THREE.InstancedMesh).isInstancedMesh));
@@ -61,13 +68,13 @@ export const scenes: Record<string, Scene> = {
   } },
   graphs: { pages: ["graphs"], clock: still(-0.1), build: (film, w, h, p) => {
     const shot = night(film, w, h), look: Look = { exposure: 1, size: [w, h] };
-    const phone = makePhone(p.graphs, 1.42, { ...look, dim: 0.5 }); stand(phone, [0.04, 1.1, 0], [-0.06, 0.34, 0.05]); shot.scene.add(phone);
+    const phone = makePhone(without(p.graphs, [32, 1024, 1048, 1710]), 1.42, { ...look, dim: 0.5 }); stand(phone, [0.04, 1.1, 0], [-0.06, 0.34, 0.05]); shot.scene.add(phone);
     lift(phone, p.graphs, [32, 1024, 1048, 1710], look, { up: 0.4, grow: 1.04, dx: -0.17, dy: 0.1, tilt: [0.02, -0.2, 0] });
     return from(shot, [0, 0.3, 4.2], [0, 1.6, 0], 45, { aperture: 0.02, beams: { from: turnGround(shot, 0.05, HIT), strength: 0.09, tint: HAZE } }, () => new THREE.Vector3(0, 0.9, 0.4));
   } },
   words: { pages: ["words"], clock: still(-0.1), build: (film, w, h, p) => {
     const shot = night(film, w, h), look: Look = { exposure: 1, size: [w, h] };
-    const phone = makePhone(p.words, 1.66, { ...look, dim: 0.7 }); stand(phone, [0.16, 1.06, -0.3], [-0.08, -0.3, 0.08]); shot.scene.add(phone);
+    const phone = makePhone(without(p.words, [32, WORDS[0], 1048, WORDS[1]]), 1.66, { ...look, dim: 0.7 }); stand(phone, [0.16, 1.06, -0.3], [-0.08, -0.3, 0.08]); shot.scene.add(phone);
     lift(phone, p.words, [32, WORDS[0], 1048, WORDS[1]], look, { up: 0.42, grow: 1.04, dx: -0.03, dy: 0.035, corner: 44, tilt: [0.02, 0.16, -0.03] });
     return from(shot, [0, 0.3, 4.2], [0, 1.6, 0], 45, { aperture: 0.03, beams: { from: turnGround(shot, 0.22, HIT), strength: 0.34, tint: HAZE } }, () => new THREE.Vector3(0, 1, 0.2));
   } },

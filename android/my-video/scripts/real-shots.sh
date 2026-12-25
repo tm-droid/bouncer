@@ -31,10 +31,11 @@ go eyes1 0.36 0.80 0.17 "setpts=1.25*PTS,$FACE" 0.36 0.42
 go eyes2 0.80 1.20 0.15 "setpts=1.35*PTS,$FACE" 0.36 0.44
 go eyes3 0.04 0.40 0.20 "setpts=1.3*PTS,$FACE" 0.32 0.40
 done_all
-go mull 1.44 1.68 0.12 "setpts=2.4*PTS,eq=saturation=0.62:gamma=1.0:brightness=-0.02," 0.46 0.15
-go mull2 1.44 1.68 0.15 "setpts=2.4*PTS,eq=saturation=0.62:gamma=1.05:brightness=-0.02," 0.32 0.19
-# The wide: Pakistan's bowler lets it go. Only he is in the picture, so nothing says what became of the ball.
-go bowl 3.48 3.78 0.17 "setpts=2.2*PTS,eq=saturation=0.72:gamma=0.95," 0.47 0.53
+go mull 1.44 1.64 0.12 "setpts=2.9*PTS,eq=saturation=0.62:gamma=1.0:brightness=-0.02," 0.46 0.15
+go mull2 1.44 1.64 0.15 "setpts=2.9*PTS,eq=saturation=0.62:gamma=1.05:brightness=-0.02," 0.32 0.19
+# The wide: the boots of Pakistan's bowler come down as he lets it go, then the ball on its way, before any bat is near it.
+go bowl 3.48 3.70 0.56 "setpts=2.4*PTS,$DUSK" 0.38 0.56
+go ball 4.08 4.30 0.50 "setpts=2*PTS,$DUSK" 0.44 0.22
 done_all
 # The last ball, lofted over the bowler.
 go last 12.48 12.84 0.02 "setpts=1.5*PTS,eq=saturation=0.8," 0.74 0.24

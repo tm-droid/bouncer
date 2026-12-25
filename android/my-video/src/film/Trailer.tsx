@@ -35,6 +35,9 @@ const BAR = 100;
 /** Words stand on the dark grass, under the lights and clear of the phone. */
 const Side: React.FC<React.PropsWithChildren<{ x?: number }>> = ({ x = 130, children }) => <AbsoluteFill style={{ justifyContent: "flex-end", paddingLeft: x, paddingBottom: BAR + 84 }}>{children}</AbsoluteFill>;
 
+/** The crowd's lights go down behind the words, `x` across, when there are too many of them to read against. */
+const Dusk: React.FC<{ x: number }> = ({ x }) => <AbsoluteFill style={{ opacity: ramp(useSeconds(), 0.45, 0.95), background: `radial-gradient(ellipse 38% 46% at ${x}% 80%, rgba(3,3,5,.86) 25%, transparent)` }} />;
+
 /** The phone in the ground, by name: how it is filmed is in shots.ts, what is on it is in pages.ts. */
 const Held: React.FC<{ name: keyof typeof shots }> = ({ name }) => <PhoneShot shot={shots[name]} page={PAGES[name]} />;
 
@@ -73,21 +76,22 @@ export const Trailer: React.FC = () => (
     <Beat from={cue.bat - 0.62} to={cue.gasp}><Shot name="real-strike" /></Beat>
     <Beat from={cue.gasp} to={cue.cheer}><Shot name="real-gasp" /></Beat>
     <Beat from={cue.cheer} to={cue.sixOut}><Shot name="real-cheer" /></Beat>
-    <Beat from={cue.sixOut} to={cue.wicket}><Held name="six" /><Side><Words at={1.55}>Win chance<br />3% to 64%<br />in one ball</Words></Side></Beat>
+    <Beat from={cue.sixOut} to={cue.wicket}><Held name="six" /><Side><Words at={1.55} size={132}>And a no-ball.<br />Win chance<br />3% to 64%</Words></Side></Beat>
     <Beat from={cue.wicket} to={cue.roar}><Shot name="wicket" /></Beat>
     <Beat from={cue.roar} to={cue.wicketOut}><Shot name="real-stand" /></Beat>
     <Beat from={cue.wicketOut} to={cue.eyes2}><Held name="wicket" /><Side><Words at={1.5}>2 to win,<br />1 ball left</Words></Side></Beat>
     <Beat from={cue.eyes2} to={cue.need2}><Shot name="real-eyes2" /></Beat>
     <Beat from={cue.need2} to={cue.mull2}><Held name="need2" /></Beat>
     <Beat from={cue.mull2} to={cue.bowl}><Shot name="real-mull2" /></Beat>
-    <Beat from={cue.bowl} to={cue.wide}><Shot name="real-bowl" /></Beat>
+    <Beat from={cue.bowl} to={cue.ball}><Shot name="real-bowl" /></Beat>
+    <Beat from={cue.ball} to={cue.wide}><Shot name="real-ball" /></Beat>
     <Beat from={cue.wide} to={cue.eyes3}><Held name="wide" /></Beat>
-    <Beat from={cue.wide} to={cue.wide + 1.6}><Side><Words at={0.15} size={270}>Wide</Words></Side></Beat>
-    <Beat from={cue.wide + 1.75} to={cue.eyes3}><Side><Words>Scores<br />level</Words></Side></Beat>
+    <Beat from={cue.wide} to={cue.wide + 2.25}><Side><Words at={0.15} size={270}>Wide</Words></Side></Beat>
+    <Beat from={cue.wide + 2.4} to={cue.eyes3}><Side><Words>Scores<br />level</Words></Side></Beat>
     <Beat from={cue.eyes3} to={cue.need1}><Shot name="real-eyes3" /></Beat>
     <Beat from={cue.need1} to={cue.last}><Held name="need1" /></Beat>
     <Beat from={cue.last} to={cue.won}><Shot name="real-last" /></Beat>
-    <Beat from={cue.won} to={cue.fans}><Held name="won" /></Beat>
+    <Beat from={cue.won} to={cue.fans}><Held name="won" /><Dusk x={80} /><Side x={1190}><Words at={0.75}>Off the<br />last ball</Words></Side></Beat>
     <Beat from={cue.fans} to={cue.tour}><Shot name="real-won" /></Beat>
     <Beat from={cue.tour} to={cue.words}><Held name="graphs" /><Side><Words at={1.25}>See where<br />it turned</Words></Side></Beat>
     <Beat from={cue.words} to={cue.teams}><Held name="words" /><Side x={1190}><Words>Every ball<br />in words</Words></Side></Beat>

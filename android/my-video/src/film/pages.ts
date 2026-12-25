@@ -11,7 +11,7 @@ export const PAGES: Record<keyof typeof shots, Page> = {
   wicket: { video: "wicket-app", start: 2.24 },
   odds: { still: "q118" },
   need2: { still: "need2" },
-  wide: { video: "wide-app", start: 0.45 },
+  wide: { video: "wide-app", start: 0.56 },
   need1: { still: "need1" },
   won: { video: "won-app", start: 2.76 - LIT },
   // The tour is in the dark, like the ground it is held up in.

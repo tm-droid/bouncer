@@ -57,7 +57,7 @@ const boom = (at, gain = 1, long = 1) => {
   play(at, 2.4 * long, 0.95 * gain, (t) => Math.tanh(1.8 * s(t)) * Math.exp(-t / (0.55 * long)), { send: 0.25 });
   const f = svf("low"); play(at, 0.5, 0.5 * gain, (t) => f(noise(), 2400 * Math.exp(-t / 0.08) + 90) * Math.exp(-t / 0.12), { send: 0.5 });
 };
-const heart = (at, gain = 1) => [0, 0.21].forEach((d, i) => { const s = drop(82, 44, 0.03); play(at + d, 0.4, (i ? 0.5 : 0.75) * gain, (t) => s(t) * Math.exp(-t / 0.09) * smooth(t / 0.004)); });
+const heart = (at, gain = 1) => [0, 0.21].forEach((d, i) => { const s = drop(82, 44, 0.03), f = svf("band", 1.2); play(at + d, 0.4, (i ? 0.5 : 0.75) * gain, (t) => (s(t) + 5 * f(noise(), 420) * Math.exp(-t / 0.03)) * Math.exp(-t / 0.09) * smooth(t / 0.004)); });
 const crack = (at, gain = 1) => {
   const f = svf("band", 1.6);
   play(at, 0.14, 1.5 * gain, (t) => f(noise(), 2300) * Math.exp(-t / 0.011), { send: 0.7 });
@@ -190,16 +190,16 @@ for (let t = cue.eyes2, k = 0; t < cue.last - 0.15; t += 0.25, k++) if (t < cue.
 [cue.eyes2, cue.need2, cue.mull2].forEach((t, k) => { taiko(t, 0.65 + k * 0.1); braam(t, 26 + k, 0.30 + k * 0.10, 0.45); });
 strings(cue.eyes2, cue.wide - cue.eyes2 - 0.12, [62, 63], 0.28, { from: 700, to: 2900, attack: 0.9, release: 0.03, tremble: 0.7 });
 // The bowler lets go, and the wide lands as a hole in the music with the line writing itself across it.
-whoosh(cue.bowl + 0.05, 0.55, 0.9, 300, 2600); suck(cue.wide - 0.06, 0.55, 0.5);
-boom(cue.wide, 1.1, 1.5); braam(cue.wide, 32, 0.7, 1.5); under(cue.wide, 0.6); crowd(cue.wide + 0.1, 1.9, 0.40, (t) => smooth(t / 0.25) * Math.exp(-t / 0.8)); people(cue.wide + 0.15, 1.0, 0.7, { whistles: 0 });
+taiko(cue.bowl + 0.36, 0.9); boom(cue.bowl + 0.36, 0.4); whoosh(cue.ball - 0.05, 0.42, 0.8, 300, 2600); suck(cue.wide - 0.06, 0.5, 0.45);
+boom(cue.wide, 1.1, 1.5); strings(cue.wide, 0.7, [56, 62, 63, 68], 0.7, { from: 2600, to: 700, attack: 0.02, release: 0.5 }); braam(cue.wide, 32, 0.7, 1.5); under(cue.wide, 0.6); crowd(cue.wide + 0.1, 1.9, 0.40, (t) => smooth(t / 0.25) * Math.exp(-t / 0.8)); people(cue.wide + 0.15, 1.0, 0.7, { whistles: 0 });
 strings(cue.wide + 0.9, cue.last - cue.wide - 1.1, [62, 63, 69], 0.32, { from: 600, to: 4200, attack: 1.8, release: 0.03, tremble: 0.7 });
-drive(cue.wide + 1.55, cue.last - 0.25, 0.125, 0.08, 0.36, 0.35);
+drive(cue.wide + 2.2, cue.last - 0.25, 0.125, 0.08, 0.36, 0.35);
 [cue.eyes3, cue.need1].forEach((t, k) => { taiko(t, 0.85 + k * 0.1); braam(t, 28 + k, 0.45 + k * 0.1, 0.4); });
 riser(cue.wide + 1.4, cue.last - cue.wide - 1.55, 0.5);
 crack(cue.last + 0.12, 1.25); boom(cue.last + 0.12, 0.7); whoosh(cue.last + 0.12, cue.won - cue.last, 0.8, 300, 3200); suck(lit - 0.05, 0.45, 0.6);
 
 // Every light in the ground: brass, voices, and all of the people.
-boom(lit, 1.6, 1.6); boom(lit + 0.01, 0.6); braam(lit, 34, 0.95, 2.4); under(lit, 0.5);
+boom(lit, 1.6, 1.6); boom(lit + 0.01, 0.6); braam(lit, 34, 0.95, 1.2); under(lit, 0.5);
 crowd(lit - 0.05, cue.tour - lit + 2.6, 0.82, (t) => smooth(t / 0.3) * (t < cue.tour - lit - 0.2 ? 1 : Math.exp(-(t - (cue.tour - lit - 0.2)) / 1.0))); people(lit, cue.tour - lit + 0.7, 2.0, { whistles: 9, rise: 0.4 });
 strings(lit, 1.75, [46, 53, 58, 62, 65, 70], 0.85, { from: 2600, to: 1500, attack: 0.04, release: 0.4 }); choir(lit, 1.75, [58, 62, 65, 70], 0.42, 0.5);
 strings(lit + 1.9, cue.tour - lit - 2.1, [48, 55, 60, 64, 67], 0.85, { from: 1700, to: 2600, attack: 0.12, release: 0.2 }); choir(lit + 1.9, cue.tour - lit - 2.1, [60, 64, 67, 72], 0.42, 0.3);
@@ -212,17 +212,17 @@ pages.forEach(([from, to, chord, root], n) => {
   const until = Math.min(to, stop), len = until - from;
   boom(from, 0.75 + n * 0.1, 1.3); braam(from, root, 0.5 + n * 0.12, 1.5); taiko(from, 0.9);
   strings(from, len - 0.05, chord, 0.5 + n * 0.12, { from: 420 + n * 380, to: 900 + n * 800, attack: 0.25, release: 0.12 });
-  if (n) choir(from, len - 0.05, chord.slice(1).map((c) => (n > 1 ? c + 12 : c)), 0.14 + n * 0.08, 0.12);
-  drive(from + 0.5, until, 0.25, 0.20 + n * 0.06, 0.30 + n * 0.08, n * 0.2, FIGURE.map((k) => (k === 38 ? root + (root < 30 ? 12 : 0) : n === 2 && k === 41 ? 40 : k)));
-  for (let t = from + 1, k = 0; t < until - 0.1; t += n === 2 ? 0.5 : 1, k++) taiko(t, 0.5 + n * 0.14, n === 2 && k % 2);
+  if (n) choir(from, len - 0.05, chord.slice(1), 0.14 + n * 0.08, 0.12);
+  drive(from + (n ? 0.5 : 0.6), until, 0.25, 0.20 + n * 0.06, 0.30 + n * 0.08, n * 0.2, FIGURE.map((k) => (k === 38 ? root + (root < 30 ? 12 : 0) : n === 2 && k === 41 ? 40 : k)));
+  for (let t = from + (n ? 1 : 1.1); t < until - (n === 2 ? 0.9 : 0.1); t += 1) taiko(t, 0.5 + n * 0.14);
 });
 // The drums run at the door.
-for (let k = 0; k < 6; k++) taiko(stop - 0.75 + k * 0.125, 0.4 + k * 0.1, k % 2);
+for (let k = 0; k < 6; k++) taiko(cue.end - 1 + k * 0.125, 0.4 + k * 0.1);
 riser(cue.end - 2.0, 1.75, 0.45); suck(stop, 0.9, 0.6);
 
-// The name: everything at once, the minor turned to major, then two low notes and the room.
+// The name: everything at once, still in the minor, then two low notes and the room.
 boom(cue.end, 1.7, 1.8); boom(cue.end + 0.01, 0.8); braam(cue.end, 26, 1.1, 2.6); under(cue.end, 0.8, 3); taiko(cue.end, 1);
-strings(cue.end, cue.length - cue.end - 1.9, [26, 38, 50, 57, 62, 66], 0.85, { from: 2200, to: 500, attack: 0.03, release: 1.8 }); choir(cue.end + 0.05, cue.length - cue.end - 2.1, [57, 62, 66], 0.32, 1.9);
+strings(cue.end, cue.length - cue.end - 1.9, [26, 38, 50, 57, 62, 65], 0.85, { from: 2200, to: 500, attack: 0.03, release: 1.8 }); choir(cue.end + 0.05, cue.length - cue.end - 2.1, [57, 62, 65], 0.32, 1.9);
 bell(cue.end + 0.06, 50, 0.22); bell(cue.end + 1.0, 45, 0.12);
 
 // ---- the hall: eight damped combs into two all-passes, each side its own lengths
