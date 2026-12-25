@@ -162,8 +162,9 @@ fun BouncerAppContent(
                     navController = navController,
                     onMatchClick = {
                         crestMorph = true
-                        // Opened afresh, unlike a return: it starts at its first tab.
-                        matchPlaces.removeState(it.id)
+                        // Opened afresh, unlike a return: it starts at its first tab. An alert for the match already
+                        // open leaves it alone; dropping its place then would stop it being kept at all.
+                        if (it.id != currentMatch?.id) matchPlaces.removeState(it.id)
                         currentMatch = it
                     },
                     isCovered = currentMatch != null,

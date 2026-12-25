@@ -72,7 +72,9 @@ internal fun FeedHeading(title: String?, detail: String?, trailing: @Composable 
 /** "Over 4  Beau Webster, 5 runs, 1 wicket", and the score it ended on, or the [menu] in the newest. */
 @Composable
 internal fun OverHeading(card: FeedCard, isNewest: Boolean, source: FeedSource, menu: (@Composable () -> Unit)?) {
-    val over = remember(source.match) { source.match.isCompleted || !isTestMatch(source.match) && battingIndexOf(source.match) == null }
+    val over = remember(source.match, source.situation) {
+        source.match.isCompleted || !isTestMatch(source.match) && battingIndexOf(source.match, source.situation) == null
+    }
     val facts = remember(card, isNewest, source.scorecard, source.nowBowling, over) {
         overFactsOf(card, isNewest, source.scorecard, source.nowBowling, finished = over)
     }

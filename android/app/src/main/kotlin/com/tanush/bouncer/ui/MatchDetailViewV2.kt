@@ -240,6 +240,7 @@ fun MatchDetailViewV2(
 
     val feedSource = FeedSource(
         match = liveMatch,
+        situation = uiState.situation,
         commentary = uiState.commentary,
         scorecard = uiState.scorecard,
         names = remember(uiState.scorecard, uiState.squads) { feedNamesOf(uiState.scorecard, uiState.squads) },

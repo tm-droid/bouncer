@@ -133,6 +133,8 @@ internal class HeaderCollapseState(private val scope: CoroutineScope) {
     /** Back to how the header starts on a new page. */
     fun rest() {
         pulled = false
+        // Not measured yet: there is nowhere to close to, and setRange closes it as soon as there is.
+        if (restsClosed && math.range == 0f) return
         animateTo(if (restsClosed) -math.range else 0f)
     }
 

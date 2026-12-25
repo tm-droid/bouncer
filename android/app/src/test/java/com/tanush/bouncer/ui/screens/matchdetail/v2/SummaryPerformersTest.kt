@@ -57,6 +57,14 @@ class SummaryPerformersTest {
     }
 
     @Test
+    fun `an award spelt another way is still one player`() {
+        val spelt = listOf(innings("ENG", emptyList(), listOf(bowl("Mohammed Shami (c)", "5", "35"))))
+        val featured = featuredPlayersOf(listOf("Mohammad Shami"), spelt)
+        assertEquals("Mohammed Shami", featured.single().name)
+        assertEquals(emptyList<Performance>(), bestPerformancesOf(spelt, match, featured))
+    }
+
+    @Test
     fun `an all-rounder is shown by the better half, and an unknown name by the name alone`() {
         val allRound = listOf(
             innings("ENG", listOf(bat("Sam Curran", "20")), emptyList()),

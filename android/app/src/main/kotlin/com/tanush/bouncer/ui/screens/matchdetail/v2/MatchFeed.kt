@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.data.remote.CommentaryEntry
+import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.Scorecard
 import com.tanush.bouncer.ui.components.v2.CARD_GAP
@@ -40,6 +41,7 @@ import kotlinx.coroutines.withContext
 @Stable
 internal class FeedSource(
     val match: CricketMatch,
+    val situation: LiveSituation?,
     val commentary: List<CommentaryEntry>,
     val scorecard: Scorecard?,
     val names: FeedNames,

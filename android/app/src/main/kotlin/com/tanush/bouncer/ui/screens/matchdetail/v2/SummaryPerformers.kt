@@ -44,7 +44,12 @@ internal fun featuredPlayersOf(names: List<String>, innings: List<Innings>): Lis
             .maxByOrNull { count(it.runs) }
         val bowled = innings.mapNotNull { inn -> inn.bowlers.getOrNull(indexOfPlayer(inn.bowlers.map { it.name }, name)) }
             .maxByOrNull { count(it.wickets) }
-        FeaturedPlayer(fullNameOf(name), batted?.profileUrl ?: bowled?.profileUrl.orEmpty(), betterFigure(batted, bowled))
+        // The card's spelling, which is what the list under it is matched on: the award can say Mohammad for Mohammed.
+        FeaturedPlayer(
+            name = fullNameOf(batted?.name ?: bowled?.name ?: name),
+            profileUrl = batted?.profileUrl ?: bowled?.profileUrl.orEmpty(),
+            figure = betterFigure(batted, bowled),
+        )
     }
 
 private fun betterFigure(batted: BatsmanStats?, bowled: BowlerStats?): String = when {
