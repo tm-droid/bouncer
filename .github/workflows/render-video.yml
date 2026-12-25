@@ -1,0 +1,136 @@
+# Renders the trailer's 3D shots on GitHub's machines, which are free for a public repo and bigger than a laptop.
+# It runs only on a push to a render/* branch, and does what android/my-video/render.json there asks for.
+# It ships nothing: the results are artifacts, fetched with `gh run download`.
+name: Render video
+
+on:
+  push:
+    branches: ['render/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: android/my-video
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      cloth: ${{ steps.read.outputs.cloth }}
+      shots: ${{ steps.read.outputs.shots }}
+      plain: ${{ steps.read.outputs.plain }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: |
+          for k in cloth shots plain; do echo "$k=$(jq -c ".$k" render.json)" >> "$GITHUB_OUTPUT"; done
+
+  cloth:
+    needs: plan
+    if: needs.plan.outputs.cloth == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        garment: [shirt, trousers]
+    steps:
+      - uses: actions/checkout@v7
+      - &python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - &blender
+        run: scripts/batter/setup.sh "$RUNNER_TEMP"
+      - run: OUT=$RUNNER_TEMP ANNY=$RUNNER_TEMP/anny SELF=${{ matrix.garment == 'shirt' && 1 || 0 }} python scripts/batter/dress.py ${{ matrix.garment }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cloth-${{ matrix.garment }}
+          path: ${{ runner.temp }}/${{ matrix.garment }}.npz
+          retention-days: 7
+
+  batter:
+    needs: cloth
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - *python
+      - *blender
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cloth-*
+          merge-multiple: true
+          path: ${{ runner.temp }}
+      - run: mkdir -p out/batter && OUT=$RUNNER_TEMP ANNY=$RUNNER_TEMP/anny python scripts/batter/pack.py out/batter
+      - uses: actions/upload-artifact@v7
+        with:
+          name: batter
+          path: android/my-video/out/batter
+          retention-days: 7
+
+  shot:
+    needs: [plan, batter]
+    if: ${{ !cancelled() && needs.plan.outputs.shots != '[]' && needs.batter.result != 'failure' && (needs.plan.outputs.cloth != 'true' || needs.batter.result == 'success') }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: ${{ fromJSON(needs.plan.outputs.shots) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: android/my-video/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        if: needs.batter.result == 'success'
+        with:
+          name: batter
+          path: android/my-video/public/film
+      - run: system_profiler SPDisplaysDataType | head -20; sysctl -n hw.ncpu hw.memsize
+      - run: |
+          name="${{ matrix.shot }}"
+          npx remotion render src/moment/index.tsx "$name" "out/${name%-wide}.mp4" --gl=angle --concurrency=1 --codec=h264 --crf=12 --image-format=png --log=info --timeout=240000 | tail -40
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shot-${{ matrix.shot }}
+          path: android/my-video/out/*.mp4
+          retention-days: 7
+
+  # Shots without the batter need not wait for his clothes.
+  plain:
+    needs: plan
+    if: needs.plan.outputs.plain != '[]'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shot: ${{ fromJSON(needs.plan.outputs.plain) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: android/my-video/package-lock.json
+      - run: npm ci
+      - run: system_profiler SPDisplaysDataType | head -20; sysctl -n hw.ncpu hw.memsize
+      - run: |
+          name="${{ matrix.shot }}"
+          npx remotion render src/moment/index.tsx "$name" "out/${name%-wide}.mp4" --gl=angle --concurrency=1 --codec=h264 --crf=12 --image-format=png --log=info --timeout=240000 | tail -40
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shot-${{ matrix.shot }}
+          path: android/my-video/out/*.mp4
+          retention-days: 7

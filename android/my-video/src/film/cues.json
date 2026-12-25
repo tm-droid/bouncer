@@ -1,0 +1,20 @@
+{
+  "swing": 0,
+  "black": 1.75,
+  "phone": 3.4,
+  "four": 6.0,
+  "fourOut": 7.9,
+  "chance": 10.6,
+  "bat": 13.3,
+  "six": 14.4,
+  "sixOut": 16.5,
+  "wicket": 19.8,
+  "wicketOut": 22.2,
+  "level": 24.6,
+  "won": 26.7,
+  "tour": 29.7,
+  "tourBeat": 2.0,
+  "end": 37.7,
+  "length": 42.1,
+  "impact": 0.42
+}

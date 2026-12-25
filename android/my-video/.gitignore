@@ -7,3 +7,13 @@ dist
 out
 
 reference
+
+# Made by the commands in the README, and big: the 3D shots, their backdrops, the batter and the sound.
+public/film/swing.mp4
+public/film/hit.mp4
+public/film/six.mp4
+public/film/four.mp4
+public/film/wicket.mp4
+public/film/behind-*.png
+public/film/batter.*
+public/film/score.m4a

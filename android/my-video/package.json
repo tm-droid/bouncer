@@ -1,24 +1,23 @@
 {
   "name": "my-video",
   "version": "1.0.0",
-  "description": "My Remotion video",
+  "description": "Bouncer's trailer and Play Store pictures",
   "repository": {},
   "license": "UNLICENSED",
   "private": true,
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@remotion/cli": "4.0.550",
     "@remotion/fonts": "4.0.550",
-    "@remotion/sfx": "4.0.550",
-    "@remotion/tailwind-v4": "4.0.550",
-    "@remotion/transitions": "4.0.550",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.550",
-    "tailwindcss": "4.3.5"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@remotion/eslint-config-flat": "4.0.550",
     "@types/react": "19.3.4",
+    "@types/three": "0.188.0",
     "@types/web": "0.0.369",
     "eslint": "10.17.0",
     "prettier": "3.10.3",
@@ -29,9 +28,8 @@
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
-    "screenshots": "node scripts/render-screenshots.mjs"
-  },
-  "sideEffects": [
-    "*.css"
-  ]
+    "screenshots": "node scripts/render-screenshots.mjs",
+    "shots": "sh scripts/render-shots.sh",
+    "trailer": "remotion render src/index.ts Trailer out/trailer.mp4 --gl=angle --concurrency=2 --jpeg-quality=95 --crf=16"
+  }
 }
