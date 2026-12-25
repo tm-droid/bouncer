@@ -66,15 +66,26 @@ export const Trailer: React.FC = () => (
     <Beat from={cue.phone} to={cue.four}><Held name="arrive" /><Side><Words at={0.4}>35 to win,<br />13 balls left</Words></Side></Beat>
     <Beat from={cue.four} to={cue.fourOut}><Shot name="four" /></Beat>
     <Beat from={cue.fourOut} to={cue.chance}><Held name="four" /><Side x={1090}><Words at={0.15}>Every ball<br />as it lands</Words></Side></Beat>
-    <Beat from={cue.chance} to={cue.bat - 0.62}><Held name="chance" /></Beat>
+    <Beat from={cue.chance} to={cue.eyes1}><Held name="chance" /></Beat>
+    <Beat from={cue.eyes1} to={cue.odds}><Shot name="real-eyes1" /></Beat>
+    <Beat from={cue.odds} to={cue.mull1}><Held name="odds" /></Beat>
+    <Beat from={cue.mull1} to={cue.bat - 0.62}><Shot name="real-mull" /></Beat>
     <Beat from={cue.bat - 0.62} to={cue.gasp}><Shot name="real-strike" /></Beat>
     <Beat from={cue.gasp} to={cue.cheer}><Shot name="real-gasp" /></Beat>
     <Beat from={cue.cheer} to={cue.sixOut}><Shot name="real-cheer" /></Beat>
     <Beat from={cue.sixOut} to={cue.wicket}><Held name="six" /><Side><Words at={1.55}>Win chance<br />3% to 64%<br />in one ball</Words></Side></Beat>
     <Beat from={cue.wicket} to={cue.roar}><Shot name="wicket" /></Beat>
     <Beat from={cue.roar} to={cue.wicketOut}><Shot name="real-stand" /></Beat>
-    <Beat from={cue.wicketOut} to={cue.level}><Held name="wicket" /><Side><Words at={1.6}>2 to win,<br />1 ball left</Words></Side></Beat>
-    <Beat from={cue.level} to={cue.last}><Held name="level" /><Side x={1030}><Words at={0.05}>Wide.<br />Scores level</Words></Side></Beat>
+    <Beat from={cue.wicketOut} to={cue.eyes2}><Held name="wicket" /><Side><Words at={1.5}>2 to win,<br />1 ball left</Words></Side></Beat>
+    <Beat from={cue.eyes2} to={cue.need2}><Shot name="real-eyes2" /></Beat>
+    <Beat from={cue.need2} to={cue.mull2}><Held name="need2" /></Beat>
+    <Beat from={cue.mull2} to={cue.bowl}><Shot name="real-mull2" /></Beat>
+    <Beat from={cue.bowl} to={cue.wide}><Shot name="real-bowl" /></Beat>
+    <Beat from={cue.wide} to={cue.eyes3}><Held name="wide" /></Beat>
+    <Beat from={cue.wide} to={cue.wide + 1.6}><Side><Words at={0.15} size={270}>Wide</Words></Side></Beat>
+    <Beat from={cue.wide + 1.75} to={cue.eyes3}><Side><Words>Scores<br />level</Words></Side></Beat>
+    <Beat from={cue.eyes3} to={cue.need1}><Shot name="real-eyes3" /></Beat>
+    <Beat from={cue.need1} to={cue.last}><Held name="need1" /></Beat>
     <Beat from={cue.last} to={cue.won}><Shot name="real-last" /></Beat>
     <Beat from={cue.won} to={cue.fans}><Held name="won" /></Beat>
     <Beat from={cue.fans} to={cue.tour}><Shot name="real-won" /></Beat>

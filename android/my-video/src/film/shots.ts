@@ -43,10 +43,17 @@ export const wicket: ShotOf = (t) => {
   return { ...NIGHT, phone: { at, turn: [-0.02, 0.17 - push * 0.05 - back * 0.32, 0] }, eye: [0.05, -0.02, 2.3 - push * 0.2 + back * 0.3], to: [0.02 + back * 0.03, 0.03, 0], focus: add(at, SCORE), crowd: 0.34, metal: 0.5, beams: 0.7, lamps: [{ yaw: -0.225 + back * 0.28, pitch: 0.17, power: 0.42 }], mirror: [[0.9, 0.5], [-0.9, 0.5]], sheen: 0.6 };
 };
 
-/** The scores are level and nobody is breathing: the same dark, from the other side. */
-export const level: ShotOf = (t) => {
-  const push = go(t, 0, 1.8, 0, 1, Easing.linear), at: P = [-0.50, -0.66, 0];
-  return { ...NIGHT, block: 0.3, phone: { at, turn: [-0.03, 0.34 - push * 0.06, 0] }, eye: [-0.02, 0.01, 2.5 - push * 0.16], to: [-0.02, 0.02, 0], focus: add(at, SCORE), crowd: 0.26, metal: 0.45, beams: 0.6, sheen: 0.6, lamps: [{ yaw: 0.10, pitch: 0.17, power: 0.26 }], mirror: [[-0.9, 0.5], [0.9, 0.5]] };
+/** Between the faces, one line of the page at a time, never from the same place twice. `side` is which way the camera leans. */
+const macro = (y: number, side: number, near: number): ShotOf => (t) => {
+  const line = onPage(540, y), in_ = t * 0.05;
+  return { ...NIGHT, phone: { at: [0, 0, 0], turn: [0, 0, 0] }, eye: [line[0] + side * (0.20 - t * 0.05), line[1] - 0.10, near - in_], to: [line[0] + side * 0.01, line[1] + 0.006, 0], roll: side * 0.035, focus: line, aperture: 0.015, slow: 1.4, crowd: 0.4, sheen: 0.6, beams: 0.7, lamps: [{ yaw: 0.35 * side, pitch: 0.4, power: 0.6 }], mirror: [[0.62 * side, 0.8], [-0.9 * side, 0.5]] };
+};
+export const odds = macro(742, 1, 0.62), need2 = macro(680, -1, 0.74), need1 = macro(680, 1, 0.66);
+
+/** The wide: on the commentary as the line writes itself, then up to what it did to the score. */
+export const wide: ShotOf = (t) => {
+  const up = go(t, 1.55, 2.3), at: P = [0.345, 0, 0], row = add(at, onPage(540, 1450)), score = add(at, onPage(540, 520)), aim = mix(row, score, up), drift = t * 0.02;
+  return { ...NIGHT, block: 0.18, phone: { at, turn: [0, -0.20 + drift, 0] }, eye: [0.03, aim[1] - 0.04, 1.97 - drift * 2], to: [0.05, aim[1], 0], focus: aim, aperture: 0.018, crowd: 0.3, metal: 0.5, beams: 0.6, sheen: 0.6, lamps: [{ yaw: -0.16, pitch: 0.17, power: 0.34 }], mirror: [[0.9, 0.5], [-0.9, 0.5]] };
 };
 
 /** From low down, round the phone, in the dark for a moment; then every light in the ground. */

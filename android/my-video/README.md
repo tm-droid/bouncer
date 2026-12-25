@@ -35,6 +35,9 @@ What eight critics (India and Pakistan fans, a newcomer, an editor and others) c
 that is cheering; the story never goes back after the win; every phone shot in the chase says what is needed; nothing on
 screen may contradict the commentary; no "Google Play" on the end card until anyone can install it from there.
 
+The score is one dark orchestral piece from the first ball to the name (D minor, one figure in the low strings). No pop drums,
+claps or plucks when the app comes up: they made it feel like another film.
+
 Never use ICC, IPL or BBL broadcast clips: they would be claimed on YouTube.
 
 ## Commands
@@ -46,7 +49,8 @@ node scripts/soundtrack.mjs                 # public/film/score.m4a
 sh scripts/real-shots.sh                    # the real shots into public/film, from sixes.mp4
 sh scripts/thumb-cutout.sh                  # the thumbnail's batter, from epic.jpg
 npm run shots                               # the 3D shots into public/film (about 5 min)
-npm run trailer                             # out/trailer.mp4 (about 6 min)
+npm run trailer                             # out/trailer.mp4 (about 7 min)
+node scripts/flash-check.mjs                # the fast cuts stay under three flashes a second (WCAG 2.3.1)
 npm run screenshots                         # out/store: 8 phone screenshots, the banner and the YouTube thumbnail
 ```
 

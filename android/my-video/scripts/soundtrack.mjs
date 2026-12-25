@@ -105,100 +105,132 @@ const riser = (at, len, gain) => {
   }, { send: 0.4 });
 };
 const note = (n) => 440 * 2 ** ((n - 69) / 12);
-const pad = (at, len, notes, gain, bright = 900, attack = 0.5, release = 1) => notes.forEach((n, i) => {
-  [-0.35, 0.35].forEach((pan, s) => {
-    const o = [saw(note(n) * (1 + (s ? 0.003 : -0.003))), saw(note(n) * (1 + (s ? -0.005 : 0.006)))], f = svf("low", 0.9);
-    play(at, len + release, gain / notes.length, (t) => f(o[0]() + o[1](), bright * (0.75 + 0.25 * Math.sin(0.9 * t + i))) * smooth(t / attack) * (t > len ? smooth(1 - (t - len) / release) : 1), { pan, send: 0.45 });
-  });
-});
-const kick = (at, gain = 1) => { const s = drop(165, 47, 0.028); play(at, 0.36, 0.95 * gain, (t) => Math.tanh(1.6 * s(t)) * Math.exp(-t / 0.12)); const c = svf("high"); play(at, 0.02, 0.22 * gain, (t) => c(noise(), 3000) * Math.exp(-t / 0.004)); };
-const clap = (at) => [0, 0.011, 0.023].forEach((d) => { const f = svf("band", 1.4); play(at + d, 0.22, 0.5, (t) => f(noise(), 1700) * Math.exp(-t / (d > 0.02 ? 0.075 : 0.01)), { send: 0.5 }); });
-const hat = (at, gain) => { const f = svf("high"); play(at, 0.06, gain, (t) => f(noise(), 6500) * Math.exp(-t / 0.018), { pan: 0.25 }); };
-const pluck = (at, n, gain, pan) => { const o = saw(note(n)), f = svf("low", 1.6); play(at, 0.5, gain, (t) => f(o(), 380 + 3600 * Math.exp(-t / 0.07)) * Math.exp(-t / 0.16), { pan, send: 0.6 }); };
+/** The big brass: a low chord that opens like a door. */
+const braam = (at, n, gain, long = 1.6) => [0, 7, 12].forEach((up, i) => [-0.5, 0.5].forEach((pan, k) => {
+  const o = [0.997, 1.0015, 1.004].map((d) => saw(note(n + up) * d * (k ? 1.002 : 0.999))), f = svf("low", 1.1);
+  play(at, long * 1.7, (gain * [0.5, 0.3, 0.32][i]) / 2, (t) => Math.tanh(1.7 * f((o[0]() + o[1]() + o[2]()) / 2, 110 + 1250 * smooth(t / 0.13) * Math.exp(-t / (long * 0.5)))) * smooth(t / 0.03) * Math.exp(-Math.max(0, t - long * 0.35) / (long * 0.42)), { pan, send: 0.5 });
+}));
+/** A drum the size of a table, hit with a felt stick in a big room. */
+const taiko = (at, gain = 1, high = 0) => { const s = drop(150 + high * 60, 58 + high * 34, 0.035), f = svf("band", 0.9); play(at, 1.1, 0.8 * gain, (t) => (Math.tanh(1.5 * s(t)) * Math.exp(-t / 0.24) + 0.5 * f(noise(), 520 + high * 500) * Math.exp(-t / 0.035)) * smooth(t / 0.002), { pan: high ? 0.3 : -0.1, send: 0.55 }); };
+/** Low strings, bow bounced off them. */
+const spic = (at, n, gain, pan = 0) => { const o = [0.996, 1, 1.005].map((d) => saw(note(n) * d)), f = svf("low", 1.1), h = svf("high", 0.7); play(at, 0.34, gain * 1.6, (t) => h(f((o[0]() + o[1]() + o[2]()) / 3 + noise() * 0.10 * Math.exp(-t / 0.02), 500 + 1900 * Math.exp(-t / 0.05)), 90) * smooth(t / 0.008) * Math.exp(-t / 0.085), { pan, send: 0.55 }); };
+/** Strings held long, with the hand rocking on them. `tremble` makes the bow shake instead. */
+const strings = (at, len, notes, gain, { from = 500, to = from, attack = 0.5, release = 0.6, tremble = 0 } = {}) => notes.forEach((n, i) => [-0.45, 0.45].forEach((pan, k) => {
+  const d = [0.996, 1.001, 1.005], ph = d.map(() => rnd()), f = svf("low", 0.8), v = 4.8 + rnd(), p = rnd() * 6;
+  play(at, len + release, (gain * 1.25) / notes.length, (t) => {
+    const hz = note(n) * (1 + 0.0035 * smooth(t / 0.6) * Math.sin(TAU * v * t + p)); let x = 0;
+    d.forEach((e, j) => { ph[j] = (ph[j] + (hz * (e + k * 0.0012)) / SR) % 1; x += ph[j] * 2 - 1; });
+    return f(x / 2, from + (to - from) * smooth(t / len)) * smooth(t / attack) * (t > len ? smooth(1 - (t - len) / release) : 1) * (1 - tremble * (0.5 + 0.5 * Math.sin(TAU * 13 * t + i)));
+  }, { pan: pan * (1 - i * 0.08), send: 0.55 });
+}));
+/** Voices a long way back, on an open vowel. */
+const choir = (at, len, notes, gain, release = 1.2) => notes.forEach((n) => [-0.6, 0.6].forEach((pan) => {
+  const f = [svf("band", 4), svf("band", 5), svf("band", 6)], v = 4.5 + rnd() * 1.2, p = rnd() * 6; let ph = rnd();
+  play(at, len + release, (gain * 1.3) / notes.length, (t) => { ph = (ph + (note(n) * (1 + 0.006 * Math.sin(TAU * v * t + p))) / SR) % 1; const x = ph * 2 - 1 + noise() * 0.05; return (f[0](x, 620) + 0.6 * f[1](x, 1050) + 0.22 * f[2](x, 2600)) * smooth(t / 0.35) * (t > len ? smooth(1 - (t - len) / release) : 1); }, { pan, send: 0.9 });
+}));
+/** The air pulled out of the room before a hit, and gone by the time it lands. */
+const suck = (at, len, gain) => { const f = svf("high", 0.7), g = svf("band", 0.8); play(at - len, len, gain, (t) => { const x = t / len; return (f(noise(), 2600 + 3400 * x) * 0.7 + g(noise(), 300 + 900 * x)) * x ** 3.2 * smooth((1 - x) / 0.02); }, { send: 0.35 }); };
+/** A clock nobody is looking at. */
+const tick = (at, gain, high) => { const f = svf("band", 7); play(at, 0.09, gain, (t) => f(noise(), high ? 3300 : 2500) * Math.exp(-t / 0.007), { pan: high ? 0.25 : -0.25, send: 0.7 }); };
+/** Falls away under everything. */
+const under = (at, gain, long = 2.2) => { const s = drop(74, 26, long * 0.45); play(at, long, gain, (t) => s(t) * smooth(t / 0.02) * smooth((long - t) / (long * 0.6))); };
 const bell = (at, n, gain) => [1, 2.01, 3.02, 4.6].forEach((m, i) => play(at, 3.5, gain / (1 + i * 1.6), (t) => Math.sin(TAU * note(n) * m * t) * Math.exp(-t / (1.3 / (1 + i * 0.7))) * smooth(t / 0.004), { send: 0.8, pan: i % 2 ? 0.3 : -0.3 }));
 
-// ---- the match
-const hit = cue.impact;
-crowd(0, cue.won, 0.10, (t) => smooth(t / 1.5) * (t > cue.wicket + hit && t < cue.won - 0.2 ? 0.45 : 1));
+// ---- the match. One key (D minor) and one figure in the low strings from the first ball to the name, so the app's part of
+// the film is the same piece of music as the cricket's.
+const hit = cue.impact, lit = cue.won + 0.22, stop = cue.end - 0.22;
+const FIGURE = [38, 38, 41, 38, 45, 38, 41, 40];
+/** The figure, from one time to another. `up` adds the octave above as it grows. */
+const drive = (from, to, step, a, b, up = 0, notes = FIGURE) => { for (let t = from, k = 0; t < to - 0.02; t += step, k++) { const x = (t - from) / (to - from), g = (a + (b - a) * x) * (k % 4 ? 0.72 : 1); spic(t, notes[k % 8], g, -0.3); spic(t + 0.004, notes[k % 8] + 12, g * (0.35 + up * x), 0.3); } };
+
+crowd(0, cue.won, 0.09, (t) => smooth(t / 1.5) * (t > cue.wicket + hit && t < cue.won - 0.2 ? 0.4 : 1));
 // Air over the ground at night, so the quiet parts are not dull.
 { const f = svf("high", 0.7), g = svf("high", 0.7); play(0, cue.won, 0.012, (t) => f(noise(), 5200) * (0.7 + 0.3 * Math.sin(0.8 * t)), { pan: -0.8 }); play(0, cue.won, 0.012, (t) => g(noise(), 5600) * (0.7 + 0.3 * Math.sin(1.1 * t + 2)), { pan: 0.8 }); }
 
 // He waits, then the swing, cut off as the bat meets the ball. The biggest hits are kept for later.
-heart(0.35, 0.7);
-riser(0.1, cue.phone - 0.1, 0.45); whoosh(cue.phone - 0.5, 0.55, 0.8, 240, 2600);
-crack(cue.phone, 1.1); boom(cue.phone, 0.8, 1.3);
-pad(cue.phone, cue.four - cue.phone - 0.5, [26, 38, 45], 0.5, 230, 0.3, 0.4);
-for (let t = cue.phone + 0.75; t < cue.four - 0.3; t += 0.75) heart(t, 0.8);
+heart(0.35, 0.8); strings(0, cue.phone - 0.15, [26, 38, 45], 0.5, { from: 160, to: 700, attack: 1.1, release: 0.05, tremble: 0.5 });
+suck(cue.phone - 0.02, 1.0, 0.6);
+crack(cue.phone, 1.1); boom(cue.phone, 0.8, 1.3); braam(cue.phone, 26, 0.75, 1.4);
+drive(cue.phone + 0.75, cue.four - 0.1, 0.25, 0.10, 0.34); strings(cue.phone + 0.3, cue.four - cue.phone - 0.5, [38, 45, 50], 0.4, { from: 220, to: 520, attack: 0.9, release: 0.2 });
+for (let t = cue.phone + 0.75; t < cue.four - 0.3; t += 1) taiko(t, 0.42);
 
-whoosh(cue.four, hit, 0.8, 300, 2000); boom(cue.four + hit, 0.75);
-crowd(cue.four + hit, 3.4, 0.36, (t) => smooth(t / 0.4) * Math.exp(-Math.max(0, t - 0.8) / 1.0)); people(cue.four + hit + 0.1, 1.9, 0.7, { whistles: 1 });
-pad(cue.four + hit, 3.0, [33, 45, 52, 57], 0.5, 900, 0.05, 0.5);
-boom(cue.fourOut + 0.1, 0.45);
+whoosh(cue.four, hit, 0.8, 300, 2000); boom(cue.four + hit, 0.75); taiko(cue.four + hit, 0.9);
+crowd(cue.four + hit, 3.4, 0.34, (t) => smooth(t / 0.4) * Math.exp(-Math.max(0, t - 0.8) / 1.0)); people(cue.four + hit + 0.1, 1.9, 0.7, { whistles: 1 });
+strings(cue.four + hit, cue.chance - cue.four - hit - 0.35, [34, 46, 53, 58, 62], 0.55, { from: 900, to: 420, attack: 0.05, release: 0.3 });
+drive(cue.fourOut + 0.05, cue.chance - 0.1, 0.25, 0.26, 0.34, 0, FIGURE.map((n) => (n === 38 ? 34 : n))); boom(cue.fourOut + 0.1, 0.45);
 
-for (let t = cue.chance; t < cue.bat - 0.7; t += 0.62) heart(t, 1);
-riser(cue.bat - 1.7, 1.7, 0.55);
-crack(cue.bat, 1.3); boom(cue.bat, 1.25, 1.3); whoosh(cue.bat, 1.1, 0.9, 260, 3400);
+// Three balls left. Everything stops but the heart and the clock, and each cut takes the bow a step higher.
+boom(cue.chance, 0.6); under(cue.chance, 0.5);
+for (let t = cue.chance + 0.1, gap = 0.72; t < cue.bat - 0.66; t += gap, gap = Math.max(0.34, gap * 0.88)) heart(t, 1);
+for (let t = cue.chance + 0.5, k = 0; t < cue.bat - 0.6; t += 0.25, k++) tick(t, 0.3 + 0.012 * k, k % 2);
+strings(cue.chance + 0.3, cue.bat - cue.chance - 0.55, [62, 63], 0.28, { from: 700, to: 3400, attack: 1.6, release: 0.03, tremble: 0.7 });
+[cue.eyes1, cue.odds, cue.mull1].forEach((t, k) => { taiko(t, 0.65 + k * 0.12); braam(t, 26 + k, 0.30 + k * 0.10, 0.45); });
+drive(cue.eyes1, cue.bat - 0.3, 0.125, 0.10, 0.34, 0.3); riser(cue.bat - 1.7, 1.55, 0.42); suck(cue.bat - 0.13, 0.5, 0.6);
+// A blink of nothing, then the bat.
+crack(cue.bat, 1.35); boom(cue.bat, 1.3, 1.4); braam(cue.bat, 26, 0.9, 1.7); under(cue.bat, 0.6); whoosh(cue.bat, 1.1, 0.9, 260, 3400);
 // The stand draws breath as it goes up, and lets go as it clears the rope.
 crowd(cue.bat + 0.15, 1.1, 0.45, (t) => smooth(t / 0.7) * (1 - 0.7 * smooth((t - 0.75) / 0.3))); people(cue.bat + 0.2, 0.7, 0.5, { whistles: 0, rise: 0.4 });
-crowd(cue.cheer - 0.06, 4.4, 0.72, (t) => smooth(t / 0.18) * Math.exp(-Math.max(0, t - 0.9) / 1.2)); people(cue.cheer - 0.05, 3.0, 1.5, { whistles: 5 }); boom(cue.cheer, 0.7);
-pad(cue.bat, 5.2, [38, 50, 57, 62, 66], 0.62, 1500, 0.05, 0.6);
-boom(cue.sixOut + 0.1, 0.55);
-riser(cue.wicket - 0.9, 0.9 + hit, 0.42);
+crowd(cue.cheer - 0.06, 4.4, 0.72, (t) => smooth(t / 0.18) * Math.exp(-Math.max(0, t - 0.9) / 1.2)); people(cue.cheer - 0.05, 3.0, 1.5, { whistles: 5 });
+boom(cue.cheer, 0.8); taiko(cue.cheer, 1); braam(cue.cheer, 34, 0.7, 1.6);
+strings(cue.cheer, 2.6, [46, 53, 58, 62, 65], 0.62, { from: 1900, to: 700, attack: 0.05, release: 0.7 }); choir(cue.cheer, 2.4, [58, 62, 65], 0.4);
+boom(cue.sixOut + 0.1, 0.55); for (let k = 0; k < 6; k++) taiko(cue.sixOut + 0.6 + k * 0.5, 0.6 - k * 0.05);
+drive(cue.sixOut + 0.6, cue.wicket - 0.1, 0.25, 0.36, 0.20); suck(cue.wicket + hit, 1.1, 0.55);
 
 // Only the bails go: a tick of wood, not a crash, and the floor falls away under it.
-whoosh(cue.wicket, hit, 0.8, 500, 1900);
-crack(cue.wicket + hit + 0.02, 0.62); clatter(cue.wicket + hit + 0.05, 0.5); boom(cue.wicket + hit + 0.02, 0.85, 1.6);
-crowd(cue.wicket + hit + 0.12, 1.6, 0.36, (t) => smooth(t / 0.35) * Math.exp(-t / 0.9)); people(cue.wicket + hit + 0.15, 0.9, 0.6, { low: true, whistles: 0 });
+whoosh(cue.wicket, hit, 0.7, 500, 1900);
+crack(cue.wicket + hit + 0.02, 0.62); clatter(cue.wicket + hit + 0.05, 0.5); boom(cue.wicket + hit + 0.02, 0.85, 1.6); braam(cue.wicket + hit + 0.02, 25, 0.75, 1.9); under(cue.wicket + hit, 0.7, 3);
+crowd(cue.wicket + hit + 0.12, 1.6, 0.34, (t) => smooth(t / 0.35) * Math.exp(-t / 0.9)); people(cue.wicket + hit + 0.15, 0.9, 0.6, { low: true, whistles: 0 });
 // The other half of the ground has its say, and dies away under the phone.
-crowd(cue.roar - 0.06, 2.6, 0.66, (t) => smooth(t / 0.2) * (1 - 0.85 * smooth((t - 0.85) / 0.35)) * smooth((2.6 - t) / 0.9)); people(cue.roar - 0.05, 1.5, 1.5, { low: true, whistles: 3 });
-pad(cue.wicket + hit, 2.7, [26, 38, 41, 45], 0.55, 420, 0.03, 0.9);
-// A heart that quickens all the way to the last ball.
-for (let t = cue.wicketOut + 0.6, gap = 0.78; t < cue.last - 0.1; t += gap, gap = Math.max(0.3, gap * 0.87)) heart(t, 1);
-boom(cue.level, 0.6); pad(cue.level, cue.last - cue.level, [26, 33, 38], 0.6, 300, 0.05, 0.1);
-riser(cue.level + 0.2, cue.won - cue.level - 0.2, 0.62);
-whoosh(cue.last - 0.1, 0.3, 0.8, 400, 2600); crack(cue.last + 0.12, 1.1);
+crowd(cue.roar - 0.06, 2.6, 0.62, (t) => smooth(t / 0.2) * (1 - 0.85 * smooth((t - 0.85) / 0.35)) * smooth((2.6 - t) / 0.9)); people(cue.roar - 0.05, 1.5, 1.4, { low: true, whistles: 3 });
+strings(cue.wicketOut - 0.4, cue.eyes2 - cue.wicketOut + 0.2, [26, 38, 41, 44], 0.45, { from: 260, to: 420, attack: 0.8, release: 0.2, tremble: 0.35 });
 
-const lit = cue.won + 0.22;
-boom(lit, 1.6, 1.6); boom(lit + 0.01, 0.6);
-crowd(lit - 0.05, cue.tour - lit + 2.2, 0.85, (t) => smooth(t / 0.3) * (t < cue.tour - lit - 0.2 ? 1 : Math.exp(-(t - (cue.tour - lit - 0.2)) / 0.9))); people(lit, cue.tour - lit + 0.7, 2.1, { whistles: 9, rise: 0.4 });
-boom(cue.fans, 0.6);
-pad(lit, cue.tour - lit - 0.25, [38, 50, 57, 62, 66, 69], 1.0, 2300, 0.03, 0.3);
-[74, 78, 81, 86].forEach((n, i) => bell(lit + 0.12 * i, n, 0.14));
-whoosh(cue.tour - 0.7, 0.75, 0.8, 300, 4200);
+// One ball left, for as long as it can be made to last: a heart that quickens, a clock, and a low hit on every cut.
+for (let t = cue.wicketOut + 0.6, gap = 0.8; t < cue.last - 0.1; t += gap, gap = Math.max(0.3, gap * 0.9)) if (t < cue.bowl + 0.2 || t > cue.wide + 0.9) heart(t, 1);
+for (let t = cue.eyes2, k = 0; t < cue.last - 0.15; t += 0.25, k++) if (t < cue.bowl || t > cue.wide + 1.5) tick(t, 0.34 + 0.006 * k, k % 2);
+[cue.eyes2, cue.need2, cue.mull2].forEach((t, k) => { taiko(t, 0.65 + k * 0.1); braam(t, 26 + k, 0.30 + k * 0.10, 0.45); });
+strings(cue.eyes2, cue.wide - cue.eyes2 - 0.12, [62, 63], 0.28, { from: 700, to: 2900, attack: 0.9, release: 0.03, tremble: 0.7 });
+// The bowler lets go, and the wide lands as a hole in the music with the line writing itself across it.
+whoosh(cue.bowl + 0.05, 0.55, 0.9, 300, 2600); suck(cue.wide - 0.06, 0.55, 0.5);
+boom(cue.wide, 1.1, 1.5); braam(cue.wide, 32, 0.7, 1.5); under(cue.wide, 0.6); crowd(cue.wide + 0.1, 1.9, 0.40, (t) => smooth(t / 0.25) * Math.exp(-t / 0.8)); people(cue.wide + 0.15, 1.0, 0.7, { whistles: 0 });
+strings(cue.wide + 0.9, cue.last - cue.wide - 1.1, [62, 63, 69], 0.32, { from: 600, to: 4200, attack: 1.8, release: 0.03, tremble: 0.7 });
+drive(cue.wide + 1.55, cue.last - 0.25, 0.125, 0.08, 0.36, 0.35);
+[cue.eyes3, cue.need1].forEach((t, k) => { taiko(t, 0.85 + k * 0.1); braam(t, 28 + k, 0.45 + k * 0.1, 0.4); });
+riser(cue.wide + 1.4, cue.last - cue.wide - 1.55, 0.5);
+crack(cue.last + 0.12, 1.25); boom(cue.last + 0.12, 0.7); whoosh(cue.last + 0.12, cue.won - cue.last, 0.8, 300, 3200); suck(lit - 0.05, 0.45, 0.6);
 
-// ---- the app, on the beat: D, A, B minor, A. Something joins in every bar, and it all stops for a breath before the name.
-const beat = cue.beat, bar = beat * 4, stop = cue.end - 0.2;
-const CHORDS = [[38, 62, 66, 69], [33, 61, 64, 69], [35, 62, 66, 71], [33, 61, 64, 69]];
-boom(cue.tour, 0.85); boom(cue.words, 0.5); boom(cue.teams, 0.7);
-CHORDS.forEach((chord, n) => {
-  const at = cue.tour + n * bar, on = (t, f) => { if (t < stop - 0.01) f(t); };
-  pad(at, Math.min(bar, stop - at) - 0.06, chord.slice(1), 0.55 + n * 0.08, 1000 + n * 420, 0.02, 0.08);
-  for (let b = 0; b < 4; b++) {
-    on(at + b * beat, (t) => { kick(t, 1.15 + n * 0.1); if (b % 2 && n > 0) clap(t); });
-    if (n > 0) { on(at + (b + 0.5) * beat, (t) => hat(t, 0.3)); if (n > 1) [0.25, 0.75].forEach((q) => on(at + (b + q) * beat, (t) => hat(t, 0.12))); }
-  }
-  for (let e = 0; e < 8; e++) {
-    const o = saw(note(chord[0])), f = svf("low", 1.2);
-    if (e % 2 || e === 0) on(at + (e * beat) / 2, (from) => play(from, beat / 2, 0.62, (t) => f(o(), 260 + 700 * Math.exp(-t / 0.05)) * smooth(t / 0.004) * smooth((beat / 2 - t) / 0.03)));
-  }
-  [1, 2, 3, 2, 1, 3, 2, 3, 1, 2, 3, 2, 3, 1, 2, 3].forEach((v, k) => on(at + (k * beat) / 4, (t) => { if (n > 0 || k % 4 === 0) pluck(t, chord[v] + 12, 0.24 + n * 0.05, k % 2 ? 0.45 : -0.45); if (n === 3 && k % 2 === 0) pluck(t, chord[v] + 24, 0.16, 0); }));
+// Every light in the ground: brass, voices, and all of the people.
+boom(lit, 1.6, 1.6); boom(lit + 0.01, 0.6); braam(lit, 34, 0.95, 2.4); under(lit, 0.5);
+crowd(lit - 0.05, cue.tour - lit + 2.6, 0.82, (t) => smooth(t / 0.3) * (t < cue.tour - lit - 0.2 ? 1 : Math.exp(-(t - (cue.tour - lit - 0.2)) / 1.0))); people(lit, cue.tour - lit + 0.7, 2.0, { whistles: 9, rise: 0.4 });
+strings(lit, 1.75, [46, 53, 58, 62, 65, 70], 0.85, { from: 2600, to: 1500, attack: 0.04, release: 0.4 }); choir(lit, 1.75, [58, 62, 65, 70], 0.42, 0.5);
+strings(lit + 1.9, cue.tour - lit - 2.1, [48, 55, 60, 64, 67], 0.85, { from: 1700, to: 2600, attack: 0.12, release: 0.2 }); choir(lit + 1.9, cue.tour - lit - 2.1, [60, 64, 67, 72], 0.42, 0.3);
+[0, 0.75, 1, 1.9, 2.4].forEach((d) => taiko(lit + d, 0.95)); boom(cue.fans, 0.6);
+suck(cue.tour, 0.6, 0.55);
+
+// ---- the app. No beat to dance to: the same figure in the low strings, drums far apart, and a chord that climbs with every page.
+const pages = [[cue.tour, cue.words, [38, 50, 57, 62], 26], [cue.words, cue.teams, [34, 50, 58, 65], 34], [cue.teams, cue.end, [33, 52, 57, 61, 69], 33]];
+pages.forEach(([from, to, chord, root], n) => {
+  const until = Math.min(to, stop), len = until - from;
+  boom(from, 0.75 + n * 0.1, 1.3); braam(from, root, 0.5 + n * 0.12, 1.5); taiko(from, 0.9);
+  strings(from, len - 0.05, chord, 0.5 + n * 0.12, { from: 420 + n * 380, to: 900 + n * 800, attack: 0.25, release: 0.12 });
+  if (n) choir(from, len - 0.05, chord.slice(1).map((c) => (n > 1 ? c + 12 : c)), 0.14 + n * 0.08, 0.12);
+  drive(from + 0.5, until, 0.25, 0.20 + n * 0.06, 0.30 + n * 0.08, n * 0.2, FIGURE.map((k) => (k === 38 ? root + (root < 30 ? 12 : 0) : n === 2 && k === 41 ? 40 : k)));
+  for (let t = from + 1, k = 0; t < until - 0.1; t += n === 2 ? 0.5 : 1, k++) taiko(t, 0.5 + n * 0.14, n === 2 && k % 2);
 });
-riser(cue.end - 1.8, 1.6, 0.5);
+// The drums run at the door.
+for (let k = 0; k < 6; k++) taiko(stop - 0.75 + k * 0.125, 0.4 + k * 0.1, k % 2);
+riser(cue.end - 2.0, 1.75, 0.45); suck(stop, 0.9, 0.6);
 
-// The breath: whatever is still sounding is let go before the name, not only what would have started.
-for (const track of [...dry, ...wet]) for (let k = Math.round((stop - 0.06) * SR); k < Math.round(cue.end * SR); k++) track[k] *= 1 - smooth((k / SR - stop + 0.06) / 0.08);
-
-// The name: the hit, and four notes that belong to it.
-boom(cue.end, 1.7, 1.7); boom(cue.end + 0.01, 0.8);
-pad(cue.end, cue.length - cue.end - 1.9, [26, 38, 50, 57, 62, 66], 0.95, 1700, 0.02, 1.8);
-[[0.05, 74], [0.3, 81], [0.55, 78], [0.95, 86]].forEach(([d, n]) => bell(cue.end + d, n, 0.17));
+// The name: everything at once, the minor turned to major, then two low notes and the room.
+boom(cue.end, 1.7, 1.8); boom(cue.end + 0.01, 0.8); braam(cue.end, 26, 1.1, 2.6); under(cue.end, 0.8, 3); taiko(cue.end, 1);
+strings(cue.end, cue.length - cue.end - 1.9, [26, 38, 50, 57, 62, 66], 0.85, { from: 2200, to: 500, attack: 0.03, release: 1.8 }); choir(cue.end + 0.05, cue.length - cue.end - 2.1, [57, 62, 66], 0.32, 1.9);
+bell(cue.end + 0.06, 50, 0.22); bell(cue.end + 1.0, 45, 0.12);
 
 // ---- the hall: eight damped combs into two all-passes, each side its own lengths
 const hall = (input, spread) => {
   const out = new Float32Array(N);
   [1557, 1617, 1491, 1422, 1277, 1356, 1188, 1116].forEach((len) => {
     const d = new Float32Array(Math.round((len + spread) * 1.6)); let i = 0, lp = 0;
-    for (let k = 0; k < N; k++) { const y = d[i]; lp = y * 0.62 + lp * 0.38; d[i] = input[k] + lp * 0.86; i = (i + 1) % d.length; out[k] += y / 8; }
+    for (let k = 0; k < N; k++) { const y = d[i]; lp = y * 0.62 + lp * 0.38; d[i] = input[k] + lp * 0.885; i = (i + 1) % d.length; out[k] += y / 8; }
   });
   [556, 225].forEach((len) => {
     const d = new Float32Array(len + spread); let i = 0;
@@ -206,14 +238,19 @@ const hall = (input, spread) => {
   });
   return out;
 };
+// The breath before the name, and the blink before the bat: the room goes quiet too. What lands after them is played on top.
+const HUSH = [[stop - 0.06, cue.end, 0.02], [cue.bat - 0.14, cue.bat, 0.12]];
+const quiet = (t) => HUSH.reduce((g, [from, to, floor]) => (t < from || t >= to ? g : g * (floor + (1 - floor) * (1 - smooth((t - from) / 0.07)))), 1);
 const rev = [hall(wet[0], 0), hall(wet[1], 23)];
+// What was ringing does not come back when the hush lifts; the hall fills again from what is played next.
+for (const [, to] of HUSH.slice(0, 1)) for (const r of rev) for (let k = Math.round(to * SR); k < Math.min(N, (to + 0.5) * SR); k++) r[k] *= 0.35 + 0.65 * smooth((k / SR - to) / 0.5);
 
 const pcm = Buffer.alloc(44 + N * 4);
 pcm.write("RIFF", 0); pcm.writeUInt32LE(36 + N * 4, 4); pcm.write("WAVEfmt ", 8); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(2, 22);
 pcm.writeUInt32LE(SR, 24); pcm.writeUInt32LE(SR * 4, 28); pcm.writeUInt16LE(4, 32); pcm.writeUInt16LE(16, 34); pcm.write("data", 36); pcm.writeUInt32LE(N * 4, 40);
 for (let k = 0; k < N; k++) {
   const fade = smooth((N - k) / (SR * 1.2));
-  for (let c = 0; c < 2; c++) pcm.writeInt16LE(Math.round(Math.tanh((dry[c][k] + rev[c][k] * 0.9) * 0.62) * fade * 32000), 44 + k * 4 + c * 2);
+  for (let c = 0; c < 2; c++) pcm.writeInt16LE(Math.round(Math.tanh((dry[c][k] + rev[c][k] * 1.05) * 0.6 * quiet(k / SR)) * fade * 32000), 44 + k * 4 + c * 2);
 }
 const raw = join(root, "public/film/score.wav");
 const out = join(root, "public/film/score.m4a");

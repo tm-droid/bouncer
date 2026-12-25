@@ -9,7 +9,10 @@ export const PAGES: Record<keyof typeof shots, Page> = {
   chance: { still: "q118" },
   six: { video: "six-app", start: 2.24 },
   wicket: { video: "wicket-app", start: 2.24 },
-  level: { video: "won-app", start: 0.6, until: 2.5 },
+  odds: { still: "q118" },
+  need2: { still: "need2" },
+  wide: { video: "wide-app", start: 0.45 },
+  need1: { still: "need1" },
   won: { video: "won-app", start: 2.76 - LIT },
   // The tour is in the dark, like the ground it is held up in.
   graphs: { still: "dark-graphs" },

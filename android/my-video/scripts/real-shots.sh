@@ -25,8 +25,19 @@ go gasp 23.00 23.40 0.05 "setpts=1.28*PTS,"
 go stand 11.20 12.04 0.02
 go cheer 7.52 8.56 0.02
 done_all
-# The last ball, lofted straight, with the bowler in the picture.
-go last 3.48 3.78 0.02 "setpts=1.8*PTS,eq=saturation=0.8,"
+# The faces between the balls: the batter's eyes behind the grille (three different moments), a Pakistan player thinking.
+FACE="eq=gamma=1.32:saturation=0.8,"
+go eyes1 0.36 0.80 0.17 "setpts=1.25*PTS,$FACE" 0.36 0.42
+go eyes2 0.80 1.20 0.15 "setpts=1.35*PTS,$FACE" 0.36 0.44
+go eyes3 0.04 0.40 0.20 "setpts=1.3*PTS,$FACE" 0.32 0.40
+done_all
+go mull 1.44 1.68 0.12 "setpts=2.4*PTS,eq=saturation=0.62:gamma=1.0:brightness=-0.02," 0.46 0.15
+go mull2 1.44 1.68 0.15 "setpts=2.4*PTS,eq=saturation=0.62:gamma=1.05:brightness=-0.02," 0.32 0.19
+# The wide: Pakistan's bowler lets it go. Only he is in the picture, so nothing says what became of the ball.
+go bowl 3.48 3.78 0.17 "setpts=2.2*PTS,eq=saturation=0.72:gamma=0.95," 0.47 0.53
+done_all
+# The last ball, lofted over the bowler.
+go last 12.48 12.84 0.02 "setpts=1.5*PTS,eq=saturation=0.8," 0.74 0.24
 # The same fans as `cheer`, closer in.
 go won 7.68 8.56 0.10 "setpts=1.3*PTS," 0.56 0.26
 done_all
