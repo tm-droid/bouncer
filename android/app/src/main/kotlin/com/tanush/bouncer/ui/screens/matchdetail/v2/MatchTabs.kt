@@ -13,7 +13,7 @@ import com.tanush.bouncer.ui.components.v2.determineMatchStatus
  * - [LIVE] / [SUMMARY]: the state of play while it is on, or what happened once it is over.
  *   Never both — a finished match has no one at the crease, and a live one has no result.
  * - [SCORECARD]: the innings tables, fall of wickets and partnerships.
- * - [COMMENTARY]: the ball-by-ball feed.
+ * - [COMMENTARY]: the ball-by-ball feed, before play and after it. In play it is on [LIVE], under who is in.
  * - [GRAPHS]: every chart, the win-probability arc included.
  * - [SQUADS]: who is playing.
  * - [INFO]: the facts around the match — preview, venue, toss, officials, weather, head to head.
@@ -24,18 +24,21 @@ import com.tanush.bouncer.ui.components.v2.determineMatchStatus
  */
 enum class MatchTab { LIVE, SUMMARY, SCORECARD, COMMENTARY, GRAPHS, SQUADS, INFO, HIGHLIGHTS }
 
-/** The tab's label. Squads says "Playing XI" once both elevens are named. */
+/** The tab's label. Squads says "Playing XI" once both elevens are named; Info is the preview until play starts. */
 @StringRes
-internal fun MatchTab.titleRes(playingXiNamed: Boolean): Int = when (this) {
+internal fun MatchTab.titleRes(playingXiNamed: Boolean, upcoming: Boolean = false): Int = when (this) {
     MatchTab.LIVE -> R.string.tab_live
     MatchTab.SUMMARY -> R.string.tab_summary
     MatchTab.SCORECARD -> R.string.tab_scorecard
     MatchTab.COMMENTARY -> R.string.tab_commentary
     MatchTab.GRAPHS -> R.string.tab_graphs
     MatchTab.SQUADS -> squadsTitle(playingXiNamed)
-    MatchTab.INFO -> R.string.tab_info
+    MatchTab.INFO -> infoTitle(upcoming)
     MatchTab.HIGHLIGHTS -> R.string.tab_highlights
 }
+
+@StringRes
+private fun infoTitle(upcoming: Boolean): Int = if (upcoming) R.string.tab_preview else R.string.tab_info
 
 @StringRes
 private fun squadsTitle(playingXiNamed: Boolean): Int = if (playingXiNamed) R.string.squads_playing_xi else R.string.squads_squads
@@ -56,8 +59,7 @@ data class MatchTabContent(
  * The tabs for a match in [phase], in order. **The first is the one the screen opens on**: Info
  * for a fixture, Live while it is on, Summary once it is over.
  *
- * In play, Scorecard and Commentary are offered with nothing in them yet. Commentary's empty state
- * says the feed is coming, which is true; Scorecard's carries the retry that runs the on-device
+ * In play, Scorecard is offered with nothing in it yet: its empty state carries the retry that runs the on-device
  * scrape when the server has not written a card. Before the toss and after the end, an empty feed
  * is all there will ever be.
  */
@@ -70,7 +72,6 @@ internal fun matchTabsFor(phase: MatchPhase, content: MatchTabContent): List<Mat
     MatchPhase.IN_PLAY -> listOfNotNull(
         MatchTab.LIVE,
         MatchTab.SCORECARD,
-        MatchTab.COMMENTARY,
         MatchTab.GRAPHS.takeIf { content.graphs },
         MatchTab.SQUADS.takeIf { content.squads },
         MatchTab.INFO,
@@ -93,11 +94,15 @@ internal fun matchTabsFor(phase: MatchPhase, content: MatchTabContent): List<Mat
  * The selection is a tab, not an index, because the set changes while the screen is open: Graphs
  * appears with the first plotted over, Squads when the team sheet loads, and the whole set when a
  * match starts or ends. An index would silently move the reader onto a different tab. A reader on
- * Live when the match ends lands on Summary, its successor; one whose tab went away lands on the
- * default.
+ * Live when the match ends lands on Summary, its successor; one on Commentary when play starts lands on
+ * Live, which now holds it; one whose tab went away lands on the default.
  */
 internal fun pageFor(tabs: List<MatchTab>, selected: MatchTab?): Int {
-    val target = if (selected == MatchTab.LIVE && MatchTab.LIVE !in tabs) MatchTab.SUMMARY else selected
+    val target = when (selected) {
+        MatchTab.LIVE -> if (MatchTab.LIVE in tabs) selected else MatchTab.SUMMARY
+        MatchTab.COMMENTARY -> if (MatchTab.COMMENTARY in tabs) selected else MatchTab.LIVE
+        else -> selected
+    }
     return tabs.indexOf(target).takeIf { it >= 0 } ?: 0
 }
 

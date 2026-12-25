@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="Overdraw"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FF0F1115"
+    android:background="#FF18181A"
     android:padding="14dp">
 
     <!-- Header: match type + LIVE badge -->
@@ -18,14 +20,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="T20 International"
-            android:textColor="#FF94A3B8"
+            android:textColor="#FFB7B8BD"
             android:textSize="10sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="● LIVE"
-            android:textColor="#FFEF4444"
+            android:textColor="#FFFF5C68"
             android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -50,7 +52,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="IND"
-            android:textColor="#FFF9FAFB"
+            android:textColor="#FFF5F5F6"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -58,7 +60,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="287/4 (46.2)"
-            android:textColor="#FFE0B74F"
+            android:textColor="#FFEDBB3A"
             android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -76,14 +78,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="AUS"
-            android:textColor="#FFD1D5DB"
+            android:textColor="#FFB7B8BD"
             android:textSize="14sp" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="243/8 (50.0)"
-            android:textColor="#FFD1D5DB"
+            android:textColor="#FFB7B8BD"
             android:textSize="14sp" />
     </LinearLayout>
 
@@ -93,7 +95,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="IND need 12 runs off 22 balls"
-        android:textColor="#FF94A3B8"
+        android:textColor="#FFB7B8BD"
         android:textSize="10sp" />
 
 </LinearLayout>

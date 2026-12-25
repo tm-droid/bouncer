@@ -1,7 +1,6 @@
 package com.tanush.bouncer.ui.screens.matchdetail.v2
 
 import com.tanush.bouncer.models.OverPoint
-import com.tanush.bouncer.ui.components.runRatesOf
 import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
 import org.junit.Assert.assertEquals
@@ -29,29 +28,22 @@ class OverWormTest {
         assertEquals(listOf(4, 10), worm.team1Scores)
         assertEquals(listOf(9), worm.team2Scores)
         assertEquals(2, worm.maxOver)
-        assertEquals(listOf(4 to 9, 6 to null), worm.perOver.map { it.team1Runs to it.team2Runs })
     }
 
     @Test
     fun `a missing over ends the line there - no flat segment is invented`() {
         val worm = checkNotNull(overWormOf(listOf(p(1, 1, 4, 4, "A"), p(1, 3, 2, 12, "A"))))
         assertEquals(listOf(4), worm.team1Scores)
-        assertEquals("the manhattan still shows every over it has", listOf(1, 3), worm.perOver.map { it.over })
+        assertEquals(1, worm.maxOver)
     }
 
     @Test
     fun `a chase longer than the first innings keeps its last overs`() {
         val first = (1..2).map { p(1, it, 5, it * 5, "A") }
         val second = (1..4).map { p(2, it, 6, it * 6, "B") }
-        val perOver = checkNotNull(overWormOf(first + second)).perOver
-        assertEquals(listOf(1, 2, 3, 4), perOver.map { it.over })
-        assertEquals(listOf(3 to 6f, 4 to 6f), runRatesOf(perOver) { it.team2Total }.takeLast(2))
-    }
-
-    @Test
-    fun `a gap does not shift the rates after it`() {
-        val perOver = checkNotNull(overWormOf(listOf(p(1, 1, 4, 4, "A"), p(1, 4, 2, 20, "A")))).perOver
-        assertEquals(listOf(1 to 4f, 4 to 5f), runRatesOf(perOver) { it.team1Total })
+        val worm = checkNotNull(overWormOf(first + second))
+        assertEquals(listOf(6, 12, 18, 24), worm.team2Scores)
+        assertEquals(4, worm.maxOver)
     }
 
     @Test
@@ -81,10 +73,9 @@ class OverWormTest {
     fun `a chase of 181 on 90 after 10 is read from the chasing side`() {
         val worm = checkNotNull(overWormOf(firstInnings + (1..10).map { p(2, it, 9, it * 9, "IND") }))
         val figures = chaseFigures(live(), worm, situation = null, requiredRunRate = "9.10")
-        assertEquals(10, figures.currentOver)
-        assertEquals(90, figures.currentScore)
+        assertTrue(figures.isLive)
+        assertTrue(figures.chasing)
         assertEquals(9.1, figures.requiredRate!!, 0.001)
-        assertNull(figures.projected)
     }
 
     @Test
@@ -93,9 +84,7 @@ class OverWormTest {
         val situation = LiveSituation(inningsId = 2, runsScored = 12, ballsBowled = 5)
         val figures = chaseFigures(live(secondScore = "12/0", secondOvers = "0.5"), worm, situation, "8.82")
         assertTrue(figures.chasing)
-        assertEquals(0, figures.currentOver)
-        assertEquals(12, figures.currentScore)
-        assertNull("the chasing side has no total to project", figures.projected)
+        assertEquals(8.82, figures.requiredRate!!, 0.001)
     }
 
     @Test

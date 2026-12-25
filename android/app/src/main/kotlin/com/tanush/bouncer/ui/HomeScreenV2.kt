@@ -1,91 +1,64 @@
 package com.tanush.bouncer.ui
 
-
-
-
-
-
-
-import com.tanush.bouncer.services.MatchCacheService
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.background
+import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Search
-import com.tanush.bouncer.ui.components.v2.noticeItem
-import com.tanush.bouncer.viewmodels.LoadingState
-import androidx.compose.material.icons.outlined.SportsCricket
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SportsCricket
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanush.bouncer.R
 import com.tanush.bouncer.managers.FavouriteTeamsManager
 import com.tanush.bouncer.managers.MatchSubscriptionManager
-import com.tanush.bouncer.managers.NotificationInboxManager
 import com.tanush.bouncer.models.CricketMatch
-import com.tanush.bouncer.ui.components.v2.BouncerTopBarV2
+import com.tanush.bouncer.services.MatchCacheService
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
 import com.tanush.bouncer.ui.components.v2.DelayedSkeleton
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.components.v2.FailedState
-import com.tanush.bouncer.ui.components.v2.FailureKind
-import com.tanush.bouncer.ui.components.v2.HeroMatchCard
 import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
+import com.tanush.bouncer.ui.components.v2.SavedListLine
 import com.tanush.bouncer.ui.components.v2.ScreenState
 import com.tanush.bouncer.ui.components.v2.ShimmerMatchCard
-import com.tanush.bouncer.ui.components.v2.SavedListLine
 import com.tanush.bouncer.ui.components.v2.StaleDataBanner
+import com.tanush.bouncer.ui.components.v2.noticeItem
 import com.tanush.bouncer.ui.components.v2.screenStateOf
+import com.tanush.bouncer.ui.screens.dayLabel
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.ui.theme.v2.bouncerScreenBackground
 import com.tanush.bouncer.viewmodels.LiveActivityViewModel
+import com.tanush.bouncer.viewmodels.LoadingState
 import com.tanush.bouncer.viewmodels.STATUS_ALL
 import com.tanush.bouncer.viewmodels.statusesToFetch
-import com.tanush.bouncer.ui.screens.dayLabel
-import android.text.format.DateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
 /**
- * HomeScreenV2 — the main home tab.
+ * Home: the followed teams first, then every match there is.
  *
- * Top bar → status tabs (with the competition filter behind one icon) → the featured live match →
- * every other match as rows.
- *
- * The filters used to be two rows of boxed chips, the first carrying a count ("Live 14") and the
- * second sliding open under a toggle, above a "MATCHES" overline and a gold "See All". Cricbuzz and
- * Cricinfo both switch match lists with plain text tabs; that is what this is now.
+ * "For you" leads with one match on black, then what the followed sides did and do next, then the rest by
+ * competition ([forYouItems]). The other tabs are whole lists of one kind, a card per competition.
  */
 @Composable
 fun HomeScreenV2(
@@ -96,30 +69,21 @@ fun HomeScreenV2(
 ) {
     val (filters, onFiltersChanged) = rememberHomeFilters(viewModel)
     val selectedStatus by viewModel.selectedStatus.collectAsStateWithLifecycle()
-    val currentMatches by viewModel.currentMatches.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
-    val loadingState by viewModel.loadingState.collectAsStateWithLifecycle()
-    val favourites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
-    val favouriteNames = remember(favourites) { favourites.map { it.trim().lowercase() }.toSet() }
-    val matches = remember(currentMatches, filters, favouriteNames) { currentMatches.narrowedBy(filters, favouriteNames) }
-    val allMatches by viewModel.allMatches.collectAsStateWithLifecycle()
-    val nextUp = remember(allMatches) { nextUpcomingMatch(allMatches, System.currentTimeMillis()) }
-    // The disk cache stamps every successful fetch, so its newest stamp is when the list on screen was saved.
-    val savedAtMs = remember(loadingState, selectedStatus) { MatchCacheService.savedAtMs(statusesToFetch(selectedStatus)) }
-
-    // Set while a list from hours ago is standing in for one still being fetched.
-    val savedLists by viewModel.savedLists.collectAsStateWithLifecycle()
-    val updatingSinceMs = statusesToFetch(selectedStatus).mapNotNull(savedLists::get).minOrNull()
+    var tab by rememberSaveable { mutableStateOf(HomeTab.ForYou) }
+    val selectTab = { next: HomeTab ->
+        tab = next
+        viewModel.setAndFetchMatches(next.status)
+    }
+    // The ViewModel starts on its own list, and outlives this screen: bring it to the tab on show.
+    LaunchedEffect(tab) {
+        if (viewModel.selectedStatus.value != tab.status) viewModel.setAndFetchMatches(tab.status)
+    }
     val currentOnMatchClick by rememberUpdatedState(onMatchClick)
     val openMatch = remember { { match: CricketMatch -> currentOnMatchClick(match) } }
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 
     Scaffold(
-        topBar = {
-            HomeHeader(selectedStatus, filters, onFiltersChanged, onNotificationsClick, onSearchClick) {
-                viewModel.setAndFetchMatches(it)
-            }
-        },
+        topBar = { HomeHeader(tab, selectTab, filters, onFiltersChanged, onNotificationsClick, onSearchClick) },
         containerColor = BouncerThemeV2.colors.background,
     ) { innerPadding ->
         PullRefreshWrapperV2(
@@ -128,168 +92,82 @@ fun HomeScreenV2(
             modifier = Modifier.padding(innerPadding),
         ) {
             HomeMatchList(
-                matches = matches,
-                favouriteNames = favouriteNames,
-                byDay = dayOrderFor(selectedStatus),
-                isLoading = isLoading,
-                failure = (loadingState as? LoadingState.Error)?.kind,
-                savedAtMs = savedAtMs,
-                updatingSinceMs = updatingSinceMs,
-                nextUp = nextUp,
+                tab = tab,
+                feed = rememberHomeFeed(viewModel, filters, ready = selectedStatus == tab.status, status = tab.status),
                 filtered = if (filters.active) FilteredList(filters.displayLabel()) { onFiltersChanged(HomeFilters()) } else null,
-                scrollKey = selectedStatus to filters,
+                scrollKey = tab to filters,
                 onMatchClick = openMatch,
                 onRetry = { viewModel.refreshMatches() },
-                onSeeUpcoming = { viewModel.setAndFetchMatches(MatchCacheService.UPCOMING) }
-                    .takeIf { selectedStatus == MatchCacheService.LIVE },
+                onSeeUpcoming = { selectTab(HomeTab.Upcoming) }.takeIf { tab == HomeTab.Live },
             )
         }
     }
 }
 
-/** The top bar and the status tabs with the filter menu. */
-@Composable
-private fun HomeHeader(
-    selectedStatus: String,
-    filters: HomeFilters,
-    onFiltersChanged: (HomeFilters) -> Unit,
-    onNotificationsClick: () -> Unit,
-    onSearchClick: () -> Unit,
-    onStatusSelected: (String) -> Unit,
-) {
-    val unreadCount by NotificationInboxManager.unreadCount.collectAsStateWithLifecycle()
-    Column {
-        HomeTopBar(unreadCount, onNotificationsClick, onSearchClick)
-        HomeFilterBar(
-            selectedStatus = selectedStatus,
-            filters = filters,
-            onStatusSelected = onStatusSelected,
-            onFiltersChanged = onFiltersChanged,
-        )
-    }
-}
+/** One tab's list and how it stands. */
+private class HomeFeed(
+    val matches: List<CricketMatch>,
+    val state: ScreenState,
+    val isLoading: Boolean,
+    /** Set while a list from hours ago is standing in for one still being fetched. */
+    val updatingSinceMs: Long?,
+    val nextUp: CricketMatch?,
+)
 
+/** Not [ready] is the moment before the ViewModel has moved to this tab, when its list is still another's. */
 @Composable
-private fun HomeTopBar(unreadCount: Int, onNotificationsClick: () -> Unit, onSearchClick: () -> Unit) {
-    // Settings is not here: the More tab owns it, and a third icon only crowded the wordmark.
-    BouncerTopBarV2(
-        title = stringResource(R.string.home_title),
-        showDivider = false,
-        actions = {
-            IconButton(onClick = onNotificationsClick) {
-                BadgedBox(
-                    badge = {
-                        if (unreadCount > 0) {
-                            Badge {
-                                Text(
-                                    if (unreadCount > MAX_BADGE_COUNT) {
-                                        stringResource(R.string.home_unread_badge_overflow)
-                                    } else {
-                                        unreadCount.toString()
-                                    }
-                                )
-                            }
-                        }
-                    },
-                ) {
-                    Icon(Icons.Outlined.Notifications, contentDescription = stringResource(R.string.cd_notifications))
-                }
-            }
-            IconButton(onClick = onSearchClick) {
-                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.cd_search))
-            }
-        },
+private fun rememberHomeFeed(viewModel: LiveActivityViewModel, filters: HomeFilters, ready: Boolean, status: String): HomeFeed {
+    val currentMatches by viewModel.currentMatches.collectAsStateWithLifecycle()
+    val loadingState by viewModel.loadingState.collectAsStateWithLifecycle()
+    val loading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val allMatches by viewModel.allMatches.collectAsStateWithLifecycle()
+    val savedLists by viewModel.savedLists.collectAsStateWithLifecycle()
+    val favouriteNames = rememberFavouriteNames().toSet()
+    val matches = remember(currentMatches, filters, favouriteNames, ready) {
+        if (ready) currentMatches.narrowedBy(filters, favouriteNames) else emptyList()
+    }
+    // The disk cache stamps every successful fetch, so its newest stamp is when the list on screen was saved.
+    val savedAtMs = remember(loadingState, status) { MatchCacheService.savedAtMs(statusesToFetch(status)) }
+    // "For you" draws on all three lists: one that came back empty is not the end of it.
+    val allStatuses by viewModel.allStatuses.collectAsStateWithLifecycle()
+    val isLoading = loading || !ready || status == STATUS_ALL && allStatuses.isLoading
+    val failure = (loadingState as? LoadingState.Error)?.kind ?: allStatuses.failure.takeIf { status == STATUS_ALL }
+    return HomeFeed(
+        matches = matches,
+        state = screenStateOf(matches.isNotEmpty(), isLoading, failure, savedAtMs),
+        isLoading = isLoading,
+        updatingSinceMs = statusesToFetch(status).mapNotNull(savedLists::get).minOrNull(),
+        nextUp = remember(allMatches) { nextUpcomingMatch(allMatches, System.currentTimeMillis()) },
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The followed teams, most-wanted first, as names are compared: trimmed and lower-cased. */
 @Composable
-private fun HomeFilterBar(
-    selectedStatus: String,
-    filters: HomeFilters,
-    onStatusSelected: (String) -> Unit,
-    onFiltersChanged: (HomeFilters) -> Unit,
-) {
-    val colors = BouncerThemeV2.colors
-    val selectedIndex = STATUS_TABS.indexOf(tabForStatus(selectedStatus)).coerceAtLeast(0)
-    // The bar's colour, not the page's: the tabs belong to the header, and in light mode the page grey
-    // under a white bar drew one more band.
-    Column(modifier = Modifier.background(colors.topBar)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PrimaryScrollableTabRow(
-                selectedTabIndex = selectedIndex,
-                modifier = Modifier.weight(1f),
-                containerColor = colors.topBar,
-                contentColor = colors.onSurface,
-                edgePadding = BouncerThemeV2.spacing.xs,
-                indicator = {
-                    TabRowDefaults.PrimaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = true),
-                        width = Dp.Unspecified,
-                        color = colors.primaryText,
-                    )
-                },
-                divider = {},
-            ) {
-                STATUS_TABS.forEachIndexed { index, tab ->
-                    Tab(
-                        selected = index == selectedIndex,
-                        onClick = { onStatusSelected(STATUS_BY_TAB.getValue(tab)) },
-                        text = {
-                            Text(stringResource(STATUS_LABELS.getValue(tab)), style = BouncerThemeV2.typography.labelLarge)
-                        },
-                        selectedContentColor = colors.primaryText,
-                        unselectedContentColor = colors.textSecondary,
-                    )
-                }
-            }
-            HomeFilterMenu(filters, onFiltersChanged)
-        }
-        HorizontalDivider(color = colors.divider)
-    }
+private fun rememberFavouriteNames(): List<String> {
+    val favourites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
+    return remember(favourites) { favourites.map { it.trim().lowercase() } }
 }
 
 @Composable
 private fun HomeMatchList(
-    matches: List<CricketMatch>,
-    favouriteNames: Set<String>,
-    byDay: DayOrder,
-    isLoading: Boolean,
-    failure: FailureKind?,
-    savedAtMs: Long?,
-    updatingSinceMs: Long?,
-    nextUp: CricketMatch?,
+    tab: HomeTab,
+    feed: HomeFeed,
     filtered: FilteredList?,
+    scrollKey: Any,
     onMatchClick: (CricketMatch) -> Unit,
     onRetry: () -> Unit,
     onSeeUpcoming: (() -> Unit)?,
-    scrollKey: Any,
 ) {
-    val spacing = BouncerThemeV2.spacing
     val listState = rememberLazyListState()
     // A new tab or filter is a different list: start it at the top. Not on first composition.
     var firstKey by remember { mutableStateOf(true) }
     LaunchedEffect(scrollKey) {
         if (firstKey) firstKey = false else listState.scrollToItem(0)
     }
-    val favourites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
-    val (featured, rows) = remember(matches, favourites) {
-        featuredFor(
-            matches,
-            favourites.map { it.trim().lowercase() },
-            System.currentTimeMillis(),
-        )
-    }
-    val subscriptions by MatchSubscriptionManager.subscriptions.collectAsStateWithLifecycle()
-    val alertPrefs by MatchSubscriptionManager.alertPrefs.collectAsStateWithLifecycle()
-    // Remembered: the rows compare it by identity, so a new one per recomposition redrew every row on
-    // every score update instead of the ones whose match changed.
-    val rowContext = remember(favouriteNames, subscriptions, alertPrefs, onMatchClick) {
-        RowContext(
-            favouriteNames = favouriteNames,
-            following = subscriptions + alertPrefs.filterValues { it.anyOn }.keys,
-            onMatchClick = onMatchClick,
-        )
+    val rowContext = rememberRowContext(onMatchClick)
+    val favourites = rememberFavouriteNames()
+    val forYou = remember(feed.matches, favourites, tab) {
+        if (tab == HomeTab.ForYou) forYouOf(feed.matches, favourites, System.currentTimeMillis()) else null
     }
 
     LazyColumn(
@@ -297,57 +175,71 @@ private fun HomeMatchList(
         modifier = Modifier.fillMaxSize().bouncerScreenBackground(),
         contentPadding = PaddingValues(bottom = 80.dp),
     ) {
-        val state = screenStateOf(matches.isNotEmpty(), isLoading, failure, savedAtMs)
-        when (state) {
-            ScreenState.Loading -> item(key = "shimmer") {
-                DelayedSkeleton(isLoading) {
-                    Column {
-                        repeat(SHIMMER_ROWS) {
-                            // Mirror the real row's geometry so first paint does not jump.
-                            ShimmerMatchCard(Modifier.padding(horizontal = spacing.lg, vertical = spacing.rowVertical))
-                        }
-                    }
-                }
-            }
+        when (val state = feed.state) {
+            ScreenState.Loading -> item(key = "shimmer") { HomeSkeleton(feed.isLoading) }
             is ScreenState.Failed -> item(key = "load_error") { FailedState(state.kind, onRetry) }
-            ScreenState.Empty -> homeEmptyItems(filtered, nextUp, onSeeUpcoming)
+            ScreenState.Empty -> homeEmptyItems(filtered, feed.nextUp, onSeeUpcoming)
             else -> {
-                noticeItem {
-                    if (state is ScreenState.ContentWithBanner) {
-                        StaleDataBanner(state.kind, state.savedAtMs, onRetry)
-                    } else if (updatingSinceMs != null) {
-                        SavedListLine(updatingSinceMs)
-                    }
-                }
-                homeContentItems(featured, rows, byDay, rowContext)
+                noticeItem { ListNotice(state, feed.updatingSinceMs, onRetry) }
+                homeContentItems(tab, feed.matches, forYou, filtered, rowContext)
             }
         }
     }
 }
 
-/** Home's loaded list: the hero card, then the match rows. */
 private fun LazyListScope.homeContentItems(
-    featured: Featured?,
-    rows: List<CricketMatch>,
-    byDay: DayOrder,
+    tab: HomeTab,
+    matches: List<CricketMatch>,
+    forYou: ForYou?,
+    filtered: FilteredList?,
     rowContext: RowContext,
 ) {
-    featured?.let { hero ->
-        val fm = hero.match
-        item(key = "hero_${fm.id}", contentType = "hero") {
-            HeroMatchCard(
-                match = fm,
-                kind = hero.kind,
-                lastFetchedMs = { MatchCacheService.savedAtMs(listOf(MatchCacheService.LIVE)) },
-                onClick = { rowContext.onMatchClick(fm) },
-                modifier = Modifier.animateItem(),
-            )
-        }
+    // The first card needs the page showing above it; a day heading brings its own space.
+    item(key = "top") {
+        if (filtered != null) FilteredLine(filtered) else if (!tab.byDay) Spacer(Modifier.height(CARD_GAP))
     }
-    if (byDay == DayOrder.NONE) {
-        matchRows(rows, "all", rowContext)
-    } else {
-        dayGroupedRows(rows, byDay == DayOrder.DESCENDING, rowContext)
+    when {
+        forYou != null -> forYouItems(forYou, rowContext)
+        tab.byDay -> dayGroupedRows(matches, newestFirst = tab == HomeTab.Results, rowContext)
+        else -> matchRows(matches, "all", rowContext)
+    }
+}
+
+private val HomeTab.byDay: Boolean get() = this == HomeTab.Upcoming || this == HomeTab.Results
+
+/** Remembered: the rows compare it by identity, and a new one each time redrew every row on every score. */
+@Composable
+private fun rememberRowContext(onMatchClick: (CricketMatch) -> Unit): RowContext {
+    val favourites = rememberFavouriteNames()
+    val subscriptions by MatchSubscriptionManager.subscriptions.collectAsStateWithLifecycle()
+    val alertPrefs by MatchSubscriptionManager.alertPrefs.collectAsStateWithLifecycle()
+    return remember(favourites, subscriptions, alertPrefs, onMatchClick) {
+        RowContext(
+            favouriteNames = favourites.toSet(),
+            following = subscriptions + alertPrefs.filterValues { it.anyOn }.keys,
+            onMatchClick = onMatchClick,
+        )
+    }
+}
+
+/** Why the list may be old: a refresh that failed, or a saved one still being replaced. */
+@Composable
+private fun ListNotice(state: ScreenState, updatingSinceMs: Long?, onRetry: () -> Unit) {
+    if (state is ScreenState.ContentWithBanner) {
+        StaleDataBanner(state.kind, state.savedAtMs, onRetry)
+    } else if (updatingSinceMs != null) {
+        SavedListLine(updatingSinceMs)
+    }
+}
+
+@Composable
+private fun HomeSkeleton(isLoading: Boolean) {
+    DelayedSkeleton(isLoading) {
+        Column {
+            repeat(SHIMMER_ROWS) {
+                ShimmerMatchCard(Modifier.padding(start = CARD_GAP, end = CARD_GAP, top = CARD_GAP))
+            }
+        }
     }
 }
 
@@ -383,7 +275,7 @@ private fun LazyListScope.homeEmptyItems(
         else -> item(key = "empty") {
             EmptyStateV2(
                 title = stringResource(R.string.home_empty_title),
-                subtitle = stringResource(R.string.home_empty_subtitle),
+                subtitle = stringResource(R.string.home_empty_quiet),
                 icon = Icons.Outlined.SportsCricket,
             )
         }
@@ -401,30 +293,4 @@ private fun nextUpCause(match: CricketMatch): String {
     return stringResource(R.string.state_no_live_cause, teams, "$day $time")
 }
 
-// ─── Helpers ──────────────────────────────────────────────
-
-internal fun CricketMatch.hasFavouriteTeam(favouriteNames: Set<String>): Boolean =
-    favouriteNames.isNotEmpty() && teams.any { it.name.trim().lowercase() in favouriteNames }
-
-internal fun tabForStatus(vmStatus: String): String = when (vmStatus) {
-    "Live" -> "Live"
-    "Upcoming" -> "Upcoming"
-    "Recent", "Completed" -> "Recent"
-    else -> "All"
-}
-
-// The tab label IS the ViewModel status, "All" included -- see STATUS_ALL. This used to map
-// "All" onto "Live", so the one filter that could not round-trip was also the one that looked
-// broken: the highlight jumped to Live and the feed never changed.
-private val STATUS_BY_TAB = linkedMapOf("All" to STATUS_ALL, "Live" to "Live", "Upcoming" to "Upcoming", "Recent" to "Recent")
-private val STATUS_TABS = STATUS_BY_TAB.keys.toList()
-
-/** Displayed text per tab key; the keys themselves stay as they are. */
-private val STATUS_LABELS = mapOf(
-    "All" to R.string.home_status_all,
-    "Live" to R.string.tab_live,
-    "Upcoming" to R.string.home_status_upcoming,
-    "Recent" to R.string.home_status_recent,
-)
-private const val SHIMMER_ROWS = 3
-private const val MAX_BADGE_COUNT = 9
+private const val SHIMMER_ROWS = 5

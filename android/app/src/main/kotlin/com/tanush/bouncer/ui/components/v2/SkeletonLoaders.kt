@@ -7,176 +7,164 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
-/**
- * Placeholder shapes for loading states.
- */
+// Placeholder shapes for loading states, each in the geometry of the card it stands in for. A flat fill and
+// not a travelling highlight: these lists come from a disk cache that usually answers in a frame, so the
+// sweep mostly played over data that was already there.
 
-/**
- * The placeholder fill: a flat block, not a travelling highlight.
- *
- * This was a 1.2s `infiniteRepeatable` gradient sweep on every skeleton on screen. A sweep is a
- * promise that something is arriving imminently, and these lists are served from a Room cache
- * that usually resolves in one frame — so the animation mostly played over data that was already
- * there. Ambient motion with nothing to report is the loop this design has no room for; the
- * shapes alone say "content goes here".
- */
+/** A line of text, or anything else that is not round, that is still to come. */
 @Composable
-private fun shimmerBrush(): Brush = SolidColor(BouncerThemeV2.colors.shimmer)
-
-@Composable
-fun ShimmerBox(
-    modifier: Modifier = Modifier,
-    height: Dp = 16.dp,
-) {
-    val shapes = BouncerThemeV2.shapes
-    Box(
-        modifier = modifier
-            .height(height)
-            .background(shimmerBrush(), shapes.small)
-    )
+fun ShimmerBox(modifier: Modifier = Modifier, height: Dp = 16.dp) {
+    Box(modifier.height(height).background(BouncerThemeV2.colors.shimmer, BouncerThemeV2.shapes.extraSmall))
 }
 
-private const val SKELETON_ITEM_COUNT = 6
+/** A crest, a photo or a ball. */
+@Composable
+private fun ShimmerCircle(size: Dp) {
+    Box(Modifier.size(size).background(BouncerThemeV2.colors.shimmer, CircleShape))
+}
 
-/** Shimmer placeholder for a ball-by-ball commentary list (ball circle + two text lines). */
+/** [LineRow]: something round, a title and a quieter line under it. */
+@Composable
+private fun ShimmerLineRow(circle: Dp) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShimmerCircle(circle)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f).height(LINE_ROW_TEXT)) {
+            Spacer(Modifier.height(4.dp))
+            ShimmerBox(Modifier.fillMaxWidth(TITLE_SHARE), height = 14.dp)
+            Spacer(Modifier.height(10.dp))
+            ShimmerBox(Modifier.fillMaxWidth(DETAIL_SHARE), height = 12.dp)
+        }
+    }
+}
+
+/** [StatRowV2]: a label and its value. */
+@Composable
+private fun ShimmerStatRow() {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = CARD_INSET),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShimmerBox(Modifier.width(96.dp), height = 14.dp)
+        Spacer(Modifier.weight(1f))
+        ShimmerBox(Modifier.width(56.dp), height = 14.dp)
+    }
+}
+
+/** The commentary feed: a card of deliveries, a ball chip and its line. */
 @Composable
 fun ShimmerCommentaryList(modifier: Modifier = Modifier) {
-    val spacing = BouncerThemeV2.spacing
-    Column(modifier = modifier.fillMaxWidth().padding(spacing.lg)) {
-        repeat(SKELETON_ITEM_COUNT) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ShimmerBox(modifier = Modifier.width(28.dp), height = 28.dp)
-                Spacer(Modifier.width(spacing.md))
-                Column(modifier = Modifier.weight(1f)) {
-                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.4f), height = 12.dp)
-                    Spacer(Modifier.height(spacing.xs))
-                    ShimmerBox(modifier = Modifier.fillMaxWidth(), height = 14.dp)
-                }
+    Column(modifier.fillMaxWidth().padding(CARD_GAP)) {
+        BouncerCard(Modifier.fillMaxWidth()) {
+            repeat(FEED_ROWS) { index ->
+                ShimmerLineRow(circle = BALL_CHIP)
+                if (index < FEED_ROWS - 1) CardHairline()
             }
-            Spacer(Modifier.height(spacing.lg))
         }
     }
 }
 
-/** Shimmer placeholder for a player profile header (avatar + name + meta lines). */
+/** A player's name block, for a black header: the photo, the name, and the side and role under it. */
 @Composable
 fun ShimmerPlayerHeader(modifier: Modifier = Modifier) {
-    val spacing = BouncerThemeV2.spacing
-    BouncerCard(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ShimmerBox(modifier = Modifier.width(64.dp), height = 64.dp)
-            Spacer(Modifier.width(spacing.lg))
-            Column(modifier = Modifier.weight(1f)) {
-                ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f), height = 20.dp)
-                Spacer(Modifier.height(spacing.sm))
-                ShimmerBox(modifier = Modifier.fillMaxWidth(0.4f), height = 12.dp)
-                Spacer(Modifier.height(spacing.xs))
-                ShimmerBox(modifier = Modifier.fillMaxWidth(0.3f), height = 12.dp)
-            }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = CARD_GAP + CARD_INSET, end = CARD_GAP + CARD_INSET, top = 4.dp, bottom = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ShimmerCircle(HEADER_PHOTO)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            ShimmerBox(Modifier.fillMaxWidth(TITLE_SHARE), height = 24.dp)
+            Spacer(Modifier.height(10.dp))
+            ShimmerBox(Modifier.fillMaxWidth(DETAIL_SHARE), height = 14.dp)
         }
     }
 }
 
-/** Shimmer placeholder for a 2-column stat grid. */
+/** A card of [rows] figures under a heading. */
 @Composable
 fun ShimmerStatGrid(modifier: Modifier = Modifier, rows: Int = 4) {
-    val spacing = BouncerThemeV2.spacing
-    BouncerCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(spacing.lg)) {
-            repeat(rows) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    ShimmerBox(modifier = Modifier.weight(1f), height = 16.dp)
-                    Spacer(Modifier.width(spacing.lg))
-                    ShimmerBox(modifier = Modifier.weight(1f), height = 16.dp)
-                }
-                Spacer(Modifier.height(spacing.md))
-            }
+    BouncerCard(modifier.fillMaxWidth()) {
+        Box(Modifier.heightIn(min = 52.dp).padding(horizontal = CARD_INSET), contentAlignment = Alignment.CenterStart) {
+            ShimmerBox(Modifier.width(140.dp), height = 18.dp)
+        }
+        repeat(rows) { index ->
+            ShimmerStatRow()
+            if (index < rows - 1) CardHairline()
         }
     }
 }
 
-/** Shimmer placeholder for tabular rows (points table, scorecards). */
+/** The rows of a points table or a scorecard, for the caller's own card. */
 @Composable
 fun ShimmerTableRows(modifier: Modifier = Modifier) {
-    val spacing = BouncerThemeV2.spacing
-    Column(modifier = modifier.fillMaxWidth().padding(spacing.lg)) {
-        ShimmerBox(modifier = Modifier.fillMaxWidth(), height = 28.dp)
-        Spacer(Modifier.height(spacing.md))
-        repeat(SKELETON_ITEM_COUNT) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ShimmerBox(modifier = Modifier.width(24.dp), height = 16.dp)
-                Spacer(Modifier.width(spacing.md))
-                ShimmerBox(modifier = Modifier.weight(1f), height = 16.dp)
-                Spacer(Modifier.width(spacing.lg))
-                ShimmerBox(modifier = Modifier.width(80.dp), height = 16.dp)
+    Column(modifier.fillMaxWidth()) {
+        repeat(FEED_ROWS) { index ->
+            Row(
+                modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = CARD_INSET),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ShimmerCircle(28.dp)
+                Spacer(Modifier.width(12.dp))
+                ShimmerBox(Modifier.weight(1f), height = 14.dp)
+                Spacer(Modifier.width(40.dp))
+                ShimmerBox(Modifier.width(72.dp), height = 14.dp)
             }
-            Spacer(Modifier.height(spacing.lg))
+            if (index < FEED_ROWS - 1) CardHairline()
         }
     }
 }
 
-/** Shimmer placeholder for a simple list (series list, generic rows). */
+/** A card of [rows] two-line rows: results, reminders, alerts. */
 @Composable
-fun ShimmerListItem(modifier: Modifier = Modifier) {
-    val spacing = BouncerThemeV2.spacing
-    BouncerCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(spacing.lg)) {
-            ShimmerBox(modifier = Modifier.fillMaxWidth(0.7f), height = 16.dp)
-            Spacer(Modifier.height(spacing.sm))
-            ShimmerBox(modifier = Modifier.fillMaxWidth(0.4f), height = 12.dp)
+internal fun ShimmerRowsCard(modifier: Modifier = Modifier, rows: Int = 3) {
+    BouncerCard(modifier.fillMaxWidth()) {
+        repeat(rows) { index ->
+            ShimmerLineRow(circle = LINE_CREST)
+            if (index < rows - 1) CardHairline()
         }
     }
 }
 
-/** Generic stacked-card shimmer for match detail tab loading states. */
-@Composable
-fun ShimmerDetailTab(modifier: Modifier = Modifier) {
-    val spacing = BouncerThemeV2.spacing
-    Column(modifier = modifier.fillMaxWidth().padding(spacing.lg)) {
-        ShimmerMatchCard()
-        Spacer(Modifier.height(spacing.lg))
-        ShimmerStatGrid(rows = 3)
-        Spacer(Modifier.height(spacing.lg))
-        ShimmerListItem()
-    }
-}
-
-/** Shimmer placeholder that looks like a match card */
+/** [MatchCardV2]: two crests and names with a score at the far end, and a line. */
 @Composable
 fun ShimmerMatchCard(modifier: Modifier = Modifier) {
-    val spacing = BouncerThemeV2.spacing
-
     BouncerCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(spacing.lg)) {
-            ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f), height = 12.dp)
-            Spacer(Modifier.height(spacing.md))
-            Row {
-                ShimmerBox(modifier = Modifier.width(24.dp), height = 24.dp)
-                Spacer(Modifier.width(spacing.sm))
-                ShimmerBox(modifier = Modifier.weight(1f), height = 20.dp)
+        Column(modifier = Modifier.padding(CARD_INSET)) {
+            repeat(2) {
+                Row(modifier = Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ShimmerCircle(24.dp)
+                    Spacer(Modifier.width(10.dp))
+                    ShimmerBox(modifier = Modifier.width(120.dp), height = 14.dp)
+                    Spacer(Modifier.weight(1f))
+                    ShimmerBox(modifier = Modifier.width(52.dp), height = 16.dp)
+                }
             }
-            Spacer(Modifier.height(spacing.sm))
-            Row {
-                ShimmerBox(modifier = Modifier.width(24.dp), height = 24.dp)
-                Spacer(Modifier.width(spacing.sm))
-                ShimmerBox(modifier = Modifier.weight(1f), height = 20.dp)
-            }
-            Spacer(Modifier.height(spacing.sm))
-            ShimmerBox(modifier = Modifier.fillMaxWidth(0.5f), height = 12.dp)
+            Spacer(Modifier.height(BouncerThemeV2.spacing.sm))
+            ShimmerBox(modifier = Modifier.fillMaxWidth(DETAIL_SHARE), height = 12.dp)
         }
     }
 }
+
+private const val FEED_ROWS = 6
+private const val TITLE_SHARE = 0.7f
+private const val DETAIL_SHARE = 0.45f
+private val HEADER_PHOTO = 84.dp
+private val LINE_ROW_TEXT = 43.dp

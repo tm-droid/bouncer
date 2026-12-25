@@ -4,12 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -26,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.components.v2.SettingsItemV2
 import com.tanush.bouncer.ui.components.v2.SettingsTrailing
@@ -48,9 +47,8 @@ internal fun RefreshIntervalItem() {
     }
     var choosing by remember { mutableStateOf(false) }
     SettingsItemV2(
-        icon = Icons.Default.Timer,
         title = stringResource(R.string.settings_refresh_interval),
-        subtitle = stringResource(R.string.settings_refresh_interval_subtitle, minutes),
+        subtitle = stringResource(R.string.settings_refresh_interval_subtitle),
         trailing = SettingsTrailing.Value(stringResource(R.string.settings_minutes_short, minutes)),
         onClick = { choosing = true },
     )
@@ -81,7 +79,7 @@ private fun RefreshIntervalDialog(selected: Int, onDismiss: () -> Unit, onPick: 
                         Modifier
                             .fillMaxWidth()
                             .selectable(selected = steps == selected, role = Role.RadioButton, onClick = { onPick(steps) })
-                            .padding(vertical = BouncerThemeV2.spacing.sm),
+                            .heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = steps == selected, onClick = null)

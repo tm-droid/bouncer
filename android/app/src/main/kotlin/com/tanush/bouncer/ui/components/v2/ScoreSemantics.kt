@@ -59,13 +59,6 @@ fun parseBowlingFigures(figures: String): BowlingFigures? {
     return BowlingFigures(overs = parts[0], maidens = parts[1], runs = parts[2], wickets = parts[3])
 }
 
-/** "2 for 30 off 4 overs, 0 maidens" for "4-0-30-2"; the raw text when it cannot be split. */
-@Composable
-fun spokenBowlingFigures(figures: String): String {
-    val parsed = parseBowlingFigures(figures) ?: return figures
-    return stringResource(R.string.a11y_bowling_figures, parsed.wickets, parsed.runs, parsed.overs, parsed.maidens)
-}
-
 /**
  * Wrap a score in this once so TalkBack reads [sentence] as one phrase instead of loose digits.
  * The digits inside should be `AnimatedScoreText(describedByParent = true)` so they add nothing.

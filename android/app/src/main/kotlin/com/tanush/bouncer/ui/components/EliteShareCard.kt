@@ -1,7 +1,6 @@
 package com.tanush.bouncer.ui.components
 
 import android.content.Context
-import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -16,30 +15,18 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
-import android.os.Build
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -55,8 +42,6 @@ import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.roundToInt
 import io.sentry.Sentry
-import com.tanush.bouncer.ui.theme.GoldPrimary
-import com.tanush.bouncer.ui.theme.GoldLight
 
 /**
  * EliteShareCard - Premium Social Media Share Image Generator
@@ -127,7 +112,7 @@ object ShareCardGenerator {
     fun generateShareBitmap(
         data: ShareCardData,
         format: ShareCardFormat = ShareCardFormat.INSTAGRAM_STORY,
-        /** The app's face (IBM Plex Sans Bold); the platform default bold when not supplied. */
+        /** The app's face (Nunito ExtraBold); the platform default bold when not supplied. */
         typeface: Typeface? = null,
     ): Bitmap {
         val width = format.width

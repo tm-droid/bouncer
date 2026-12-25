@@ -2,22 +2,15 @@ package com.tanush.bouncer.ui.components.v2
 
 import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
+import com.tanush.bouncer.utils.displayOvers
 import kotlin.math.roundToInt
 
-/** What the hero's requirement line says. The UI formats these with the hero_* strings. */
+/** What a side batting last still needs. */
 sealed interface HeroLine {
     /** [balls] is null when only the runs are known; a Test never has it. */
     data class Chase(val team: String, val runs: Int, val balls: Int?) : HeroLine
     data class TestNeed(val team: String, val runs: Int) : HeroLine
-    data class Lead(val team: String, val runs: Int) : HeroLine
-    data class Trail(val team: String, val runs: Int) : HeroLine
-    data object Level : HeroLine
-    data class StatusText(val text: String) : HeroLine
 }
-
-data class CollapsedTeamScore(val label: String, val score: String?)
-
-data class CollapsedSummary(val teams: List<CollapsedTeamScore>, val isLive: Boolean)
 
 private val NEED_RUNS = Regex(
     """(?:^|[:\-,]\s*)([A-Za-z][\w .'&-]*?)\s+needs?\s+(\d+)\s+runs?(?:\s+(?:in|off|from)\s+(\d+)\s+balls?)?""",
@@ -37,6 +30,9 @@ fun ballsFromOvers(overs: String): Int? {
     if (extra >= BALLS_PER_OVER) return null
     return whole * BALLS_PER_OVER + extra
 }
+
+/** Balls a side has faced. Cricbuzz writes a finished over as "19.6", which [ballsFromOvers] does not take for 20. */
+fun ballsFaced(team: CricketMatch.Team): Int? = ballsFromOvers(displayOvers(team.overs))
 
 fun ballsFromOvers(overs: Double): Int? = ballsFromOvers(overs.toString())
 
@@ -84,14 +80,4 @@ private fun battingTeamName(match: CricketMatch, situation: LiveSituation): Stri
         else -> match.teams.firstOrNull { it.isBatting }
     }
     return team?.name?.takeIf { it.isNotBlank() }
-}
-
-/** Slim-bar model, "MI 186/4 · CSK 142/3". A side without a score keeps its label and a null score. */
-fun collapsedSummary(match: CricketMatch): CollapsedSummary {
-    val teams = match.teams.take(2).map { team ->
-        val label = team.acronym.ifBlank { team.name.take(3).uppercase() }
-        val latest = splitInningsScore(team.score).lastOrNull()
-        CollapsedTeamScore(label, latest?.let { it.wickets?.let { w -> "${it.runs}/$w" } ?: "${it.runs}" })
-    }
-    return CollapsedSummary(teams, determineMatchStatus(match) == MatchStatusType.Live)
 }

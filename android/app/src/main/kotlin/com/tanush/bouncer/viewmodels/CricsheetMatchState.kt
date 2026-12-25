@@ -5,6 +5,7 @@ import com.tanush.bouncer.data.history.HistoryCommentary
 import com.tanush.bouncer.data.history.HistoryMatch
 import com.tanush.bouncer.data.history.PastFeedSource
 import com.tanush.bouncer.data.history.PastMatchSource
+import com.tanush.bouncer.data.remote.LiveMatchDetailSource
 import com.tanush.bouncer.data.history.resultText
 import com.tanush.bouncer.data.history.scorecardOf
 import com.tanush.bouncer.data.history.sideScoreOf
@@ -62,17 +63,31 @@ internal suspend fun MutableStateFlow<MatchDetailViewModel.UiState>.loadCricshee
 }
 
 /**
- * Fills a finished match's per-over points from the archive or Cricsheet when its card has none, so
- * the worm and the win-probability arc draw. Needs a card already: a points-only one would close
+ * Fills a finished match's per-over points and wagon wheels when its card has none, so the charts draw: Cricbuzz's
+ * own page, which a finished card comes from, carries neither. The archive or Cricsheet first (free, and
+ * whole), then the row the server kept while it was on: the archive takes days to hold a match, and its
+ * Graphs tab used to vanish the moment it ended. Needs a card already: a points-only one would close
  * the "no scorecard" gates while the tab still read empty.
  */
-internal suspend fun MutableStateFlow<MatchDetailViewModel.UiState>.loadPastOvers(match: CricketMatch, source: PastMatchSource) {
+internal suspend fun MutableStateFlow<MatchDetailViewModel.UiState>.loadPastOvers(
+    match: CricketMatch,
+    source: PastMatchSource,
+    live: LiveMatchDetailSource,
+) {
     val card = value.scorecard ?: return
-    if (!match.isCompleted || card.overs.isNotEmpty()) return
-    val past = source.overs(match) ?: return
+    if (!isMatchOver(match, value.liveStatus) || card.overs.isNotEmpty()) return
+    val past = source.overs(match)
+        ?: live.getScorecardForMatch(match.id)?.scorecard?.takeIf { it.overs.isNotEmpty() }
+        ?: return
     update { st ->
         val current = st.scorecard
-        if (current == null || current.overs.isNotEmpty()) st
-        else st.copy(scorecard = current.copy(overs = past.overs, probabilityTeamId = past.probabilityTeamId ?: current.probabilityTeamId))
+        if (current == null || current.overs.isNotEmpty()) return@update st
+        st.copy(
+            scorecard = current.copy(
+                overs = past.overs,
+                probabilityTeamId = past.probabilityTeamId ?: current.probabilityTeamId,
+                wagon = current.wagon.ifEmpty { past.wagon },
+            ),
+        )
     }
 }

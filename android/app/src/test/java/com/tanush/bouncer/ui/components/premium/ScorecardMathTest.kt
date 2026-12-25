@@ -1,37 +1,20 @@
 package com.tanush.bouncer.ui.components.premium
 
-import com.tanush.bouncer.analysis.CricketConstants.MatchFormat
 import com.tanush.bouncer.models.Innings
-import com.tanush.bouncer.models.Scorecard
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ScorecardMathTest {
 
-    private fun card(first: Pair<String, String>, second: Pair<String, String>) = Scorecard(
-        innings = listOf(first, second).map { (score, overs) -> 
-            Innings("A", score, overs, emptyList(), emptyList(), emptyList(), extras = "", total = score)
-        },
-    )
-
-    private val bowledOutEarly = card("150/10" to "18.0", "60/2" to "10.0")
+    private fun innings(score: String, overs: String, total: String = "") =
+        Innings("A", score, overs, emptyList(), emptyList(), emptyList(), extras = "", total = total)
 
     @Test
-    fun `an ODI side out in 18 overs still sets a fifty-over chase`() {
-        // 91 from 240 balls. It read 9.10, as if the chase were a T20.
-        assertEquals("2.28", calculateRequiredRunRate(bowledOutEarly, 1, ChaseBasis(format = MatchFormat.ODI)))
-    }
-
-    @Test
-    fun `the server's rate wins, since it knows a shortened chase`() {
-        assertEquals("7.40", calculateRequiredRunRate(bowledOutEarly, 1, ChaseBasis("7.40", MatchFormat.ODI)))
-    }
-
-    @Test
-    fun `a Test and an unknown format have no required rate`() {
-        assertNull(calculateRequiredRunRate(bowledOutEarly, 1, ChaseBasis("7.40", MatchFormat.TEST)))
-        assertNull(calculateRequiredRunRate(bowledOutEarly, 1, ChaseBasis()))
-        assertNull(calculateRequiredRunRate(bowledOutEarly, 0, ChaseBasis(format = MatchFormat.ODI)))
+    fun `the total is written as every other score is, with its overs and rate`() {
+        assertEquals("211/4", totalScore(innings("211-4", "30.3 Ov")))
+        assertEquals("131", totalScore(innings("131/10", "30")))
+        assertEquals("371/9", totalScore(innings("", "50", total = "371-9 (50 Ov, RR: 7.42)")))
+        assertEquals("6.92", calculateCurrentRunRate(innings("211-4", "30.3 Ov")))
+        assertEquals("-", calculateCurrentRunRate(innings("", "")))
     }
 }

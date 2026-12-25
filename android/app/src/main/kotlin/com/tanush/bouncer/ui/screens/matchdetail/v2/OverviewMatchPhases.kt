@@ -40,15 +40,19 @@ private fun momentumFor(runs: Int, thresholds: Pair<Int, Int>?): MomentumShift =
     else -> MomentumShift.BALANCED
 }
 
-private fun cumRunsAt(overMilestones: List<Pair<Int, Int>>, over: Int): Int =
-    overMilestones.lastOrNull { it.first <= over }?.second ?: 0
+/** Null unless the feed has a score at both ends: the last score before an end is not the score at it. */
+private fun runsBetween(overMilestones: List<Pair<Int, Int>>, from: Int, to: Int): Int? {
+    val scores = overMilestones.toMap() + (0 to 0)
+    return scores[to]?.let { end -> scores[from - 1]?.let { end - it } }
+}
 
-private fun wicketsBetween(scorecard: Scorecard?, from: Int, to: Int): Int =
+/** Null without a scorecard, which is not the same as no wickets. */
+private fun wicketsBetween(scorecard: Scorecard?, from: Int, to: Int): Int? =
     scorecard?.innings?.lastOrNull()?.fallOfWickets?.count { fow ->
         // "6.1" is the first ball of the SEVENTH over, so over n runs from (n-1).1 to n.0.
         val balls = CricketConstants.ballsFromOvers(displayOvers(fow.overs)) ?: return@count false
         balls > (from - 1) * CricketConstants.BALLS_PER_OVER && balls <= to * CricketConstants.BALLS_PER_OVER
-    } ?: 0
+    }
 
 /** The feed follows the latest innings, so in a second one the other side has already batted. */
 private fun laterInnings(scorecard: Scorecard?): Boolean = (scorecard?.innings?.size ?: 0) > 1
@@ -81,7 +85,7 @@ private fun buildPowerplayPhases(
         }
     }
     if (maxOver < ppEndOver) return emptyList()
-    val ppRuns = cumRunsAt(overMilestones, ppEndOver)
+    val ppRuns = runsBetween(overMilestones, 1, ppEndOver) ?: return emptyList()
     val ppWickets = wicketsBetween(scorecard, 1, ppEndOver)
     return listOf(MatchPhaseData(
         phaseName = "Powerplay",
@@ -97,10 +101,10 @@ private fun middleOversPhase(
     overMilestones: List<Pair<Int, Int>>,
     scorecard: Scorecard?,
     format: MatchFormat,
-): MatchPhaseData {
+): MatchPhaseData? {
     val ppEndOver = CricketConstants.powerplayEndOver(format)
     val middleEndOver = CricketConstants.deathStartOver(format) - 1
-    val middleRuns = cumRunsAt(overMilestones, middleEndOver) - cumRunsAt(overMilestones, ppEndOver)
+    val middleRuns = runsBetween(overMilestones, ppEndOver + 1, middleEndOver) ?: return null
     val middleWickets = wicketsBetween(scorecard, ppEndOver + 1, middleEndOver)
     return MatchPhaseData(
         phaseName = "Middle Overs",
@@ -125,9 +129,9 @@ private fun deathOversPhase(
     overMilestones: List<Pair<Int, Int>>,
     scorecard: Scorecard?,
     format: MatchFormat,
-): MatchPhaseData {
+): MatchPhaseData? {
     val deathStart = CricketConstants.deathStartOver(format)
-    val deathRuns = cumRunsAt(overMilestones, maxOver) - cumRunsAt(overMilestones, deathStart - 1)
+    val deathRuns = runsBetween(overMilestones, deathStart, maxOver) ?: return null
     // Bounded by maxOver, not by a hardcoded 20: a rain-shortened or ODI innings ends elsewhere.
     val deathWickets = wicketsBetween(scorecard, deathStart, maxOver)
     return MatchPhaseData(
@@ -162,9 +166,9 @@ internal fun buildMatchPhases(
     val deathStart = CricketConstants.deathStartOver(format)
     val phases = mutableListOf<MatchPhaseData>()
     phases += buildPowerplayPhases(powerplays, maxOver, isLive, overMilestones, scorecard, format)
-    if (maxOver >= deathStart - 1) phases += middleOversPhase(overMilestones, scorecard, format)
+    if (maxOver >= deathStart - 1) phases += listOfNotNull(middleOversPhase(overMilestones, scorecard, format))
     if (maxOver >= deathStart) {
-        phases += deathOversPhase(maxOver, isLive, overMilestones, scorecard, format)
+        phases += listOfNotNull(deathOversPhase(maxOver, isLive, overMilestones, scorecard, format))
     }
     return phases
 }

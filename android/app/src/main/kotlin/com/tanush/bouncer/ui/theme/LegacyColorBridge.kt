@@ -2,11 +2,8 @@
 
 package com.tanush.bouncer.ui.theme
 
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.tanush.bouncer.ui.theme.v2.Gold800
-import com.tanush.bouncer.ui.theme.v2.GoldContainer
-import com.tanush.bouncer.ui.theme.v2.GoldText
+import androidx.compose.ui.graphics.SolidColor
 import com.tanush.bouncer.ui.theme.v2.Gray100
 import com.tanush.bouncer.ui.theme.v2.Gray200
 import com.tanush.bouncer.ui.theme.v2.Gray400
@@ -15,7 +12,13 @@ import com.tanush.bouncer.ui.theme.v2.Gray50
 import com.tanush.bouncer.ui.theme.v2.Gray600
 import com.tanush.bouncer.ui.theme.v2.Gray900
 import com.tanush.bouncer.ui.theme.v2.White
+import com.tanush.bouncer.ui.theme.v2.DarkBg
+import com.tanush.bouncer.ui.theme.v2.DarkBorder
+import com.tanush.bouncer.ui.theme.v2.DarkSurface
+import com.tanush.bouncer.ui.theme.v2.DarkSurfaceVariant
+import com.tanush.bouncer.ui.theme.v2.DarkTextPrimary
 import com.tanush.bouncer.ui.theme.v2.DarkTextSecondary
+import com.tanush.bouncer.ui.theme.v2.Ink
 
 /**
  * Light/dark instances of the legacy [BouncerColors] palette, so `BouncerDesignSystem.colors`
@@ -28,15 +31,31 @@ import com.tanush.bouncer.ui.theme.v2.DarkTextSecondary
  * charcoal surfaces and near-white text onto a white page. `BouncerThemeV2` now provides
  * [legacyColorsFor].
  *
- * [LegacyDarkColors] is `BouncerColors()` — the constructor defaults *are* the dark palette — with
- * two text roles raised to a legible contrast. The light instance is new throughout.
+ * Both instances carry the V2 palette's surfaces, text and accent, so a component still on the legacy
+ * tokens matches the ones that are not.
  *
  * This is a bridge, not a destination: it buys light mode for the unmigrated component layer without
  * a 260-call-site rewrite. New code uses `BouncerThemeV2.colors`.
  */
-internal val LegacyDarkTextMuted = Color(0xFF8A919C)
+internal val LegacyDarkTextMuted = Color(0xFF8E95A0)
 
 internal val LegacyDarkColors: BouncerColors = BouncerColors(
+    backgroundBase = DarkBg,
+    backgroundElevated = DarkSurface,
+    surface1 = DarkSurface,
+    surface2 = DarkSurfaceVariant,
+    surface3 = DarkBorder,
+    goldPrimary = DarkTextPrimary,
+    goldDark = DarkTextPrimary,
+    goldLight = DarkTextSecondary,
+    goldSubtle = DarkSurfaceVariant,
+    etchedGold = DarkTextPrimary,
+    goldGradient = SolidColor(DarkTextPrimary),
+    goldGradientHorizontal = SolidColor(DarkTextPrimary),
+    glassBorder = DarkBorder,
+    glassBorderHighlight = DarkBorder,
+    textPrimary = DarkTextPrimary,
+    textSecondary = DarkTextSecondary,
     // The two dimmest text roles are the exception to "the defaults are the dark palette". Their
     // defaults (#8D7E61, #665844) are 4.3:1 and 2.5:1 on a card, and both are drawn as text: the
     // scorecard's balls, fours and sixes, the analytics cards' captions and axis labels. They are
@@ -52,20 +71,14 @@ internal val LegacyLightColors: BouncerColors = BouncerColors(
     surface2 = Gray100,
     surface3 = Gray200,
 
-    // Gold as ink, not as fill: #E0B74F is 1.74:1 on white. See v2.GoldText.
-    goldPrimary = GoldText,
-    goldDark = Color(0xFF6B4E11),
-    goldLight = Gold800,
-    goldSubtle = GoldContainer,
-    etchedGold = GoldText,
-    goldGradient = Brush.verticalGradient(
-        0.0f to Gold800,
-        0.55f to GoldText,
-        1.0f to Color(0xFF6B4E11),
-    ),
-    goldGradientHorizontal = Brush.horizontalGradient(
-        colors = listOf(Gold800, GoldText, Color(0xFF6B4E11)),
-    ),
+    // The accent is the text colour: gold is only the batting mark (`BouncerColorsV2.batting`).
+    goldPrimary = Ink,
+    goldDark = Ink,
+    goldLight = Gray600,
+    goldSubtle = Gray200,
+    etchedGold = Ink,
+    goldGradient = SolidColor(Ink),
+    goldGradientHorizontal = SolidColor(Ink),
 
     textPrimary = Gray900,
     textSecondary = Gray600,
@@ -82,9 +95,9 @@ internal val LegacyLightColors: BouncerColors = BouncerColors(
     // light one settles it with a neutral wash instead.
     glassBackground = Gray900.copy(alpha = 0.04f),
     glassBackgroundHover = Gray900.copy(alpha = 0.07f),
-    glassBackgroundPressed = GoldText.copy(alpha = 0.12f),
+    glassBackgroundPressed = Ink.copy(alpha = 0.12f),
     glassBorder = Gray900.copy(alpha = 0.14f),
-    glassBorderHighlight = GoldText.copy(alpha = 0.32f),
+    glassBorderHighlight = Ink.copy(alpha = 0.32f),
     // Overlay and scrim dim content in either mode — deliberately unchanged.
     glassOverlay = GlassOverlay,
     glassScrim = GlassScrim,
@@ -93,7 +106,7 @@ internal val LegacyLightColors: BouncerColors = BouncerColors(
     ballDot = Gray500,
     ballRun = Gray600,
     ballBoundary = Color(0xFF15803D),
-    ballSix = GoldText,
+    ballSix = Color(0xFF6D28D9),
     ballWicket = Color(0xFFDC2626),
     ballWide = Color(0xFFB45309),
     ballNoBall = Color(0xFFC2410C),

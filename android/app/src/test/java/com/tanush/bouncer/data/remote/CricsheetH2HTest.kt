@@ -68,9 +68,8 @@ class CricsheetH2HTest {
     }
 
     @Test
-    fun `the pair file carries no scores, so the card has no records to draw`() {
-        val stats = cricsheetH2H(json, "Australia", "India", "ODI")!!.stats
-        assertEquals("", stats.team1HighestScore + stats.team2LowestScore)
+    fun `the record names the format it counts`() {
+        assertEquals("ODI", cricsheetH2H(json, "Australia", "India", "ODI")!!.stats.format)
     }
 
     private val melbourne = """

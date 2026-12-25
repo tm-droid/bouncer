@@ -2,23 +2,21 @@ package com.tanush.bouncer.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.tanush.bouncer.ui.components.v2.BouncerCard
+import com.tanush.bouncer.R
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
@@ -35,8 +33,7 @@ import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
  *
  * A milestone is worth marking. It is not worth a screen. Cricbuzz and Cricinfo both mark a fifty
  * with a single line of text, and that is the right size for something that appears unbidden and
- * dismisses itself after [MILESTONE_BANNER_MS]. The milestone colour survives as one small dot —
- * enough to make a hundred feel different from a fifty without repainting the panel.
+ * dismisses itself after [MILESTONE_BANNER_MS].
  */
 
 data class BatsmanMilestoneInfo(
@@ -75,69 +72,49 @@ fun BatsmanMilestoneCard(
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
     val spacing = BouncerThemeV2.spacing
-    val milestoneColor = milestoneDotColor(milestoneInfo.milestone)
+    val quiet = colors.surface.copy(alpha = QUIET_ALPHA)
 
-    val spoken = "${milestoneInfo.milestone.displayName} for ${milestoneInfo.playerName}, " +
-        "${milestoneInfo.currentRuns} off ${milestoneInfo.balls} balls"
+    val spoken = stringResource(
+        R.string.milestone_spoken,
+        milestoneInfo.milestone.displayName,
+        milestoneInfo.playerName,
+        milestoneInfo.currentRuns,
+        milestoneInfo.balls,
+    )
 
-    BouncerCard(
+    // Inverted, like any passing message: a card the colour of the cards under it read as one more of them.
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .semantics { contentDescription = spoken },
+            .background(colors.onSurface, BouncerThemeV2.shapes.large)
+            .padding(horizontal = CARD_INSET, vertical = spacing.md)
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(milestoneColor, CircleShape),
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Text(milestoneInfo.milestone.displayName, style = typography.bodySmall, color = quiet)
+            Text(
+                text = milestoneInfo.playerName,
+                style = typography.titleMedium,
+                color = colors.surface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = spacing.md),
-                verticalArrangement = Arrangement.spacedBy(spacing.xxs),
-            ) {
-                Text(
-                    text = milestoneInfo.milestone.displayName.uppercase(),
-                    style = typography.overline,
-                    color = colors.textSecondary,
-                )
-                Text(
-                    text = milestoneInfo.playerName,
-                    style = typography.titleMedium,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "${milestoneInfo.currentRuns} (${milestoneInfo.balls})",
-                    style = typography.scoreMedium,
-                    color = colors.onSurface,
-                )
-                Text(
-                    text = "${milestoneInfo.fours}x4 · ${milestoneInfo.sixes}x6",
-                    style = typography.numericSmall,
-                    color = colors.textSecondary,
-                )
-            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = "${milestoneInfo.currentRuns} (${milestoneInfo.balls})",
+                style = typography.scoreMedium,
+                color = colors.surface,
+            )
+            Text(
+                text = pluralStringResource(R.plurals.people_fours, milestoneInfo.fours, milestoneInfo.fours.toString()) + ", " +
+                    pluralStringResource(R.plurals.people_sixes, milestoneInfo.sixes, milestoneInfo.sixes.toString()),
+                style = typography.bodySmall,
+                color = quiet,
+            )
         }
     }
 }
 
-/** The one spot of colour: enough to tell a hundred from a fifty at a glance. */
-@Composable
-private fun milestoneDotColor(milestone: MilestoneType): Color {
-    val colors = BouncerThemeV2.colors
-    return when (milestone) {
-        MilestoneType.FIFTY -> colors.cricket.four
-        MilestoneType.HUNDRED -> colors.primary
-        MilestoneType.DOUBLE_HUNDRED -> colors.cricket.six
-        MilestoneType.TRIPLE_HUNDRED,
-        MilestoneType.QUADRUPLE_HUNDRED -> colors.cricket.milestone
-    }
-}
+private const val QUIET_ALPHA = 0.75f

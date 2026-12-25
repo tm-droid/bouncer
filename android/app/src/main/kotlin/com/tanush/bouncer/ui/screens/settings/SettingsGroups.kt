@@ -5,22 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.widget.Toast
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MotionPhotosOff
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Sports
-import androidx.compose.material.icons.filled.SportsCricket
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,58 +15,49 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.tanush.bouncer.Diagnostics
 import com.tanush.bouncer.R
-import com.tanush.bouncer.data.MatchesResponseCache
 import com.tanush.bouncer.managers.FavouriteTeamFollows
 import com.tanush.bouncer.managers.FixtureFollowUps
 import com.tanush.bouncer.services.GlobalAlertSwitches
-import com.tanush.bouncer.services.MatchCacheService
-import com.tanush.bouncer.ui.components.v2.NotificationsOffNotice
+import com.tanush.bouncer.ui.components.v2.BouncerCard
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
+import com.tanush.bouncer.ui.components.v2.NotificationAccess
 import com.tanush.bouncer.ui.components.v2.SettingsItemV2
 import com.tanush.bouncer.ui.components.v2.SettingsTrailing
 import com.tanush.bouncer.ui.components.v2.openAppNotificationSettings
 import com.tanush.bouncer.ui.components.v2.rememberNotificationAccess
-import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.PreferencesHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // The settings the More tab shows, one group per composable, each switch holding its own state.
 // Only switches something reads are here: "Auto-refresh", "Win probability" and "AI insights" were
 // saved and never read anywhere, so flipping them changed nothing.
 
-/** Live Updates, then the match alerts the push service reads (`BouncerFirebaseMessagingService`). */
+/** The match alerts the push service reads (`BouncerFirebaseMessagingService`), then the system's own screens. */
 @Composable
 internal fun NotificationSettingsGroup() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    NotificationsOffNotice(rememberNotificationAccess(), Modifier.padding(vertical = BouncerThemeV2.spacing.xs))
-    SettingsItemV2(
-        icon = Icons.Default.NotificationsActive,
-        title = stringResource(R.string.live_update_settings_title),
-        subtitle = stringResource(liveUpdateSubtitleRes()),
-        trailing = SettingsTrailing.Navigation,
-        onClick = { context.openPromotedNotificationSettings() },
-    )
-    // Each switch below vetoes; a match's own bell picks. The subtitles say so, and the defaults
-    // come from the gate that reads them (GlobalAlertSwitches), so the two cannot drift.
+    NotificationsOffItem(rememberNotificationAccess())
+    // Each switch vetoes; a match's own bell picks. The defaults come from the gate that reads them
+    // (GlobalAlertSwitches), so the two cannot drift.
     val defaults = GlobalAlertSwitches()
+    val alerts = rememberPref(PreferencesHelper.KEY_LIVE_NOTIFICATIONS, defaults.matchAlerts)
+    PrefToggle(R.string.more_alerts, alerts, strong = true)
+    val wickets = rememberPref(PreferencesHelper.KEY_WICKET_ALERTS, defaults.wickets)
+    val boundaries = rememberPref(PreferencesHelper.KEY_BOUNDARY_ALERTS, defaults.boundaries)
+    PrefToggle(R.string.more_alert_wickets, wickets, enabled = alerts.on)
+    PrefToggle(R.string.more_alert_boundaries, boundaries, enabled = alerts.on)
     PrefToggle(
-        Icons.Default.Notifications, R.string.settings_live_match_alerts,
-        R.string.settings_get_notified_when_your_favorite_team, PreferencesHelper.KEY_LIVE_NOTIFICATIONS,
-        default = defaults.matchAlerts,
-    )
-    PrefToggle(
-        Icons.Default.Favorite, R.string.settings_team_match_alerts,
-        R.string.settings_team_match_alerts_subtitle, FavouriteTeamFollows.KEY_TEAM_ALERTS,
-        default = FavouriteTeamFollows.TEAM_ALERTS_DEFAULT,
+        R.string.settings_team_match_alerts,
+        rememberPref(FavouriteTeamFollows.KEY_TEAM_ALERTS, FavouriteTeamFollows.TEAM_ALERTS_DEFAULT),
+        subtitle = R.string.settings_team_match_alerts_subtitle,
+        enabled = alerts.on,
         // Applied now rather than at the next list load: off stops the alerts, on follows from the server's lists.
         onChange = { on ->
             scope.launch(Dispatchers.IO) {
@@ -87,113 +65,73 @@ internal fun NotificationSettingsGroup() {
             }
         },
     )
-    PrefToggle(
-        Icons.Default.SportsCricket, R.string.settings_boundary_alerts,
-        R.string.settings_celebrate_every_four_and_six, PreferencesHelper.KEY_BOUNDARY_ALERTS,
-        default = defaults.boundaries,
-    )
-    PrefToggle(
-        Icons.Default.Sports, R.string.settings_wicket_alerts,
-        R.string.settings_never_miss_a_crucial_wicket, PreferencesHelper.KEY_WICKET_ALERTS,
-        default = defaults.wickets,
+    QuietHoursItem()
+    SettingsItemV2(
+        title = stringResource(R.string.live_update_settings_title),
+        subtitle = stringResource(liveUpdateSubtitleRes()),
+        trailing = SettingsTrailing.Navigation,
+        onClick = { context.openPromotedNotificationSettings() },
     )
     SettingsItemV2(
-        icon = Icons.Default.Vibration,
-        title = stringResource(R.string.settings_sounds_vibration),
+        title = stringResource(R.string.more_alert_sounds),
         subtitle = stringResource(R.string.settings_sounds_vibration_subtitle),
         trailing = SettingsTrailing.Navigation,
+        showDivider = false,
         onClick = { context.openAppNotificationSettings() },
     )
-    QuietHoursItems()
 }
 
-/** How the app behaves on this device, and what it keeps. */
+/** The group's first row while Android would drop every alert the switches below ask for. */
 @Composable
-internal fun DataSettingsGroup() {
-    PrefToggle(
-        Icons.Default.Vibration, R.string.settings_haptic_feedback,
-        R.string.settings_feel_the_game_with_vibrations, PreferencesHelper.KEY_HAPTIC_FEEDBACK,
+private fun NotificationsOffItem(access: NotificationAccess) {
+    if (access.enabled) return
+    SettingsItemV2(
+        title = stringResource(R.string.settings_notifications_off),
+        subtitle = stringResource(R.string.settings_notifications_off_detail),
+        trailing = SettingsTrailing.Action(stringResource(R.string.notifications_turn_on)),
+        onClick = access.turnOn,
     )
-    PrefToggle(
-        Icons.Default.MotionPhotosOff, R.string.settings_reduced_motion,
-        R.string.settings_use_simpler_transitions, PreferencesHelper.KEY_REDUCED_MOTION, default = false,
-    )
-    RefreshIntervalItem()
-    DiagnosticsItem()
-    ClearCacheItem()
+}
+
+/** How the app feels in the hand and moves. */
+@Composable
+internal fun FeelSettings() {
+    PrefToggle(R.string.more_vibration, rememberPref(PreferencesHelper.KEY_HAPTIC_FEEDBACK, default = true))
+    PrefToggle(R.string.settings_reduced_motion, rememberPref(PreferencesHelper.KEY_REDUCED_MOTION, default = false))
+}
+
+/** One saved switch. Shared by the rows that depend on it, so they grey the moment it goes off. */
+private class PrefState(val key: String, saved: Boolean) {
+    var on by mutableStateOf(saved)
+}
+
+@Composable
+private fun rememberPref(key: String, default: Boolean): PrefState {
+    val context = LocalContext.current
+    return remember(key) { PrefState(key, PreferencesHelper.getBoolean(context, key, default)) }
 }
 
 @Composable
 private fun PrefToggle(
-    icon: ImageVector,
     title: Int,
-    subtitle: Int,
-    key: String,
-    default: Boolean = true,
+    state: PrefState,
+    subtitle: Int? = null,
+    strong: Boolean = false,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
-    var on by remember { mutableStateOf(PreferencesHelper.getBoolean(context, key, default)) }
     SettingsItemV2(
-        icon = icon,
         title = stringResource(title),
-        subtitle = stringResource(subtitle),
-        trailing = SettingsTrailing.Toggle(on),
+        subtitle = subtitle?.let { stringResource(it) },
+        trailing = SettingsTrailing.Toggle(state.on),
+        strong = strong,
+        enabled = enabled,
         onClick = {
-            on = !on
-            PreferencesHelper.setBoolean(context, key, on)
-            onChange(on)
+            state.on = !state.on
+            PreferencesHelper.setBoolean(context, state.key, state.on)
+            onChange(state.on)
         },
-    )
-}
-
-@Composable
-private fun DiagnosticsItem() {
-    val context = LocalContext.current
-    var share by remember { mutableStateOf(Diagnostics.isEnabled(context)) }
-    SettingsItemV2(
-        icon = Icons.Default.BugReport,
-        title = stringResource(R.string.settings_share_diagnostics),
-        subtitle = stringResource(R.string.settings_share_diagnostics_detail),
-        trailing = SettingsTrailing.Toggle(share),
-        // What setEnabled reports, not what was asked for: a choice that could not be saved as
-        // "on" stays off, and the switch must say so.
-        onClick = { share = Diagnostics.setEnabled(context, !share) },
-    )
-}
-
-@Composable
-private fun ClearCacheItem() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var confirming by remember { mutableStateOf(false) }
-    SettingsItemV2(
-        icon = Icons.Default.Delete,
-        title = stringResource(R.string.settings_clear_app_cache),
-        subtitle = stringResource(R.string.settings_remove_cached_match_data),
-        trailing = SettingsTrailing.Navigation,
-        onClick = { confirming = true },
-    )
-    if (!confirming) return
-    AlertDialog(
-        onDismissRequest = { confirming = false },
-        title = { Text(stringResource(R.string.settings_clear_cache)) },
-        text = { Text(stringResource(R.string.settings_this_will_remove_all_cached_match)) },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    confirming = false
-                    scope.launch {
-                        withContext(Dispatchers.IO) { context.cacheDir.deleteRecursively() }
-                        MatchCacheService.clearCache()
-                        // The raw match-list response cache too, or stale fixtures stay for its TTL.
-                        MatchesResponseCache.shared.clear()
-                        Toast.makeText(context, R.string.settings_cache_cleared, Toast.LENGTH_SHORT).show()
-                    }
-                },
-            ) { Text(stringResource(R.string.settings_clear)) }
-        },
-        dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -243,8 +181,8 @@ private fun Context.openPromotedNotificationSettings() {
     }
 }
 
-/** The page column a group sits in, padded once for all of them. */
+/** The card a group's rows share. */
 @Composable
-internal fun SettingsColumn(content: @Composable () -> Unit) {
-    Column(Modifier.padding(horizontal = BouncerThemeV2.spacing.lg)) { content() }
+internal fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    BouncerCard(Modifier.fillMaxWidth().padding(horizontal = CARD_GAP), content = content)
 }

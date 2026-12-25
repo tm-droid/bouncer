@@ -1,10 +1,5 @@
 package com.tanush.bouncer.ui.screens
 
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.runtime.saveable.rememberSaveable
-import java.time.ZoneId
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.background
@@ -12,50 +7,58 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.tanush.bouncer.utils.formatEpochDateRange
-import com.tanush.bouncer.R
-import com.tanush.bouncer.viewmodels.SeriesListViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tanush.bouncer.R
+import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.Series
 import com.tanush.bouncer.ui.components.v2.BouncerTopBarV2
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
 import com.tanush.bouncer.ui.components.v2.DelayedSkeleton
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.components.v2.FailedState
-import com.tanush.bouncer.ui.components.v2.FailureKind
+import com.tanush.bouncer.ui.components.v2.LARGE_FONT_SCALE
+import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
 import com.tanush.bouncer.ui.components.v2.ScreenState
 import com.tanush.bouncer.ui.components.v2.StaleDataBanner
-import com.tanush.bouncer.ui.components.v2.screenStateOf
-import com.tanush.bouncer.ui.components.v2.TextTabBarV2
-import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
-import com.tanush.bouncer.ui.components.v2.ShimmerListItem
 import com.tanush.bouncer.ui.components.v2.TextMenuV2
+import com.tanush.bouncer.ui.components.v2.TextTabBarV2
+import com.tanush.bouncer.ui.components.v2.cardItems
+import com.tanush.bouncer.ui.components.v2.screenStateOf
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-
-private const val FILTER_ALL = "All"
-private val SERIES_FILTER_OPTIONS = listOf(FILTER_ALL, "International", "League", "Domestic", "Women")
+import com.tanush.bouncer.viewmodels.SeriesListViewModel
+import java.time.LocalDate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Screen showing a list of active cricket series/tournaments.
+ * The Series tab: what is on now, what is under way, and what is coming.
+ *
+ * [matches] is every match the app has fetched lately. A series' own page is not read for the list, so this
+ * is where "Renegades need 73 from 68" comes from; without it each row shows the series' dates.
  */
 @Composable
 fun SeriesListScreen(
@@ -64,70 +67,57 @@ fun SeriesListScreen(
     // Null on the Series tab, which has no back destination.
     onBackClick: (() -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
+    matches: StateFlow<List<CricketMatch>> = NO_MATCHES,
 ) {
-    val colors = BouncerThemeV2.colors
-
-    val allSeries by viewModel.series.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-    val failure by viewModel.failure.collectAsStateWithLifecycle()
     val mode by viewModel.mode.collectAsStateWithLifecycle()
     val selectedYear by viewModel.selectedYear.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     var selectedFilter by rememberSaveable { mutableStateOf(FILTER_ALL) }
 
-    val filteredSeries = filterSeries(allSeries, selectedFilter)
-
     Scaffold(
-        topBar = {
-            BouncerTopBarV2(
-                title = stringResource(R.string.series_series),
-                showBack = onBackClick != null,
-                onBack = onBackClick,
-                actions = {
-                    if (onSearchClick != null) {
-                        IconButton(onClick = onSearchClick) {
-                            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.cd_search))
-                        }
-                    }
-                },
-            )
-        },
-        containerColor = colors.background,
+        topBar = { SeriesTopBar(onBackClick, onSearchClick) },
+        containerColor = BouncerThemeV2.colors.background,
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-        SeriesModeBar(
-            mode = mode,
-            onModeSelected = viewModel::selectMode,
-            years = viewModel.archiveYears,
-            selectedYear = selectedYear,
-            onYearSelected = viewModel::selectYear,
-        )
-        PullRefreshWrapperV2(
-            isRefreshing = isLoading,
-            onRefresh = viewModel::retry,
-        ) {
-            SeriesListBody(
-                innerPadding = PaddingValues(),
-                emptySubtitle = if (mode == SeriesListViewModel.Mode.PAST) {
-                    stringResource(R.string.series_no_archived_series_for_year, selectedYear)
-                } else {
-                    stringResource(R.string.series_active_cricket_series_will_appear_here)
-                },
-                isLoading = isLoading,
-                failure = failure,
-                allSeries = allSeries,
-                filteredSeries = filteredSeries,
-                filterOptions = SERIES_FILTER_OPTIONS,
+            SeriesModeBar(
+                mode = mode,
+                onModeSelected = viewModel::selectMode,
+                years = viewModel.archiveYears,
+                selectedYear = selectedYear,
+                onYearSelected = viewModel::selectYear,
                 selectedFilter = selectedFilter,
                 onFilterSelected = { selectedFilter = it },
-                onSeriesClick = onSeriesClick,
-                onRetry = { viewModel.retry() },
             )
-        }
+            PullRefreshWrapperV2(isRefreshing = isLoading, onRefresh = viewModel::retry) {
+                SeriesListBody(
+                    viewModel = viewModel,
+                    matches = matches,
+                    selectedFilter = selectedFilter,
+                    onFilterSelected = { selectedFilter = it },
+                    onSeriesClick = onSeriesClick,
+                )
+            }
         }
     }
 }
 
-/** Current / Past, and — on Past — which year. */
+@Composable
+private fun SeriesTopBar(onBackClick: (() -> Unit)?, onSearchClick: (() -> Unit)?) {
+    BouncerTopBarV2(
+        title = stringResource(R.string.series_series),
+        showBack = onBackClick != null,
+        onBack = onBackClick,
+        actions = {
+            if (onSearchClick != null) {
+                IconButton(onClick = onSearchClick) {
+                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.cd_search))
+                }
+            }
+        },
+    )
+}
+
+/** Current / Past, with the kind of series, and on Past the year, as menus at the end of the row. */
 @Composable
 private fun SeriesModeBar(
     mode: SeriesListViewModel.Mode,
@@ -135,13 +125,13 @@ private fun SeriesModeBar(
     years: List<Int>,
     selectedYear: Int,
     onYearSelected: (Int) -> Unit,
+    selectedFilter: String,
+    onFilterSelected: (String) -> Unit,
 ) {
     val modes = SeriesListViewModel.Mode.entries
-    TextTabBarV2(
-        tabs = listOf(stringResource(R.string.series_current), stringResource(R.string.series_past)),
-        selectedIndex = modes.indexOf(mode),
-        onSelect = { onModeSelected(modes[it]) },
-    ) {
+    // Two menus at a large font leave the tabs no room, so they take a line of their own.
+    val menusBelow = LocalDensity.current.fontScale > LARGE_FONT_SCALE
+    val menus: @Composable () -> Unit = {
         if (mode == SeriesListViewModel.Mode.PAST) {
             TextMenuV2(
                 label = selectedYear.toString(),
@@ -151,24 +141,40 @@ private fun SeriesModeBar(
                 onSelect = onYearSelected,
             )
         }
+        TextMenuV2(
+            label = selectedFilter,
+            options = SERIES_FILTER_OPTIONS,
+            selected = selectedFilter,
+            optionLabel = { it },
+            onSelect = onFilterSelected,
+        )
+    }
+    TextTabBarV2(
+        tabs = listOf(stringResource(R.string.series_current), stringResource(R.string.series_past)),
+        selectedIndex = modes.indexOf(mode),
+        onSelect = { onModeSelected(modes[it]) },
+        trailing = { if (!menusBelow) menus() },
+    )
+    if (menusBelow) {
+        Row(
+            modifier = Modifier.fillMaxWidth().background(BouncerThemeV2.colors.topBar),
+            horizontalArrangement = Arrangement.End,
+        ) { menus() }
     }
 }
 
 @Composable
 private fun SeriesListBody(
-    innerPadding: PaddingValues,
-    emptySubtitle: String,
-    isLoading: Boolean,
-    failure: FailureKind?,
-    allSeries: List<Series>,
-    filteredSeries: List<Series>,
-    filterOptions: List<String>,
+    viewModel: SeriesListViewModel,
+    matches: StateFlow<List<CricketMatch>>,
     selectedFilter: String,
     onFilterSelected: (String) -> Unit,
     onSeriesClick: (String) -> Unit,
-    onRetry: () -> Unit,
 ) {
-    val spacing = BouncerThemeV2.spacing
+    val allSeries by viewModel.series.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    val failure by viewModel.failure.collectAsStateWithLifecycle()
+    val mode by viewModel.mode.collectAsStateWithLifecycle()
     // Fade between skeleton/error/empty/content instead of hard-swapping.
     // Opacity-only, so it stays on under reduced motion (shorter spec).
     Crossfade(
@@ -177,119 +183,105 @@ private fun SeriesListBody(
         label = "seriesListState",
     ) { state ->
         when (state) {
-        ScreenState.Loading -> DelayedSkeleton(isLoading) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                repeat(6) { ShimmerListItem() }
+            ScreenState.Loading -> DelayedSkeleton(isLoading) {
+                Column(Modifier.fillMaxSize()) { SeriesListSkeleton() }
             }
-        }
-        is ScreenState.Failed -> Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-            FailedState(state.kind, onRetry)
-        }
-        ScreenState.Empty -> {
-            Box(modifier = Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-                EmptyStateV2(
-                    title = stringResource(R.string.series_no_series_found),
-                    icon = Icons.Outlined.EmojiEvents,
-                    subtitle = emptySubtitle,
-                )
+            is ScreenState.Failed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                FailedState(state.kind, viewModel::retry)
             }
-        }
-        else -> Column(Modifier.fillMaxSize()) {
-            if (state is ScreenState.ContentWithBanner) StaleDataBanner(state.kind, state.savedAtMs, onRetry)
-            SeriesListContent(
-                innerPadding = innerPadding,
-                filteredSeries = filteredSeries,
-                filterOptions = filterOptions,
-                selectedFilter = selectedFilter,
-                onFilterSelected = onFilterSelected,
-                onSeriesClick = onSeriesClick,
-            )
-        }
+            ScreenState.Empty -> NoSeries(viewModel)
+            is ScreenState.Content, is ScreenState.ContentWithBanner -> Column(Modifier.fillMaxSize()) {
+                if (state is ScreenState.ContentWithBanner) StaleDataBanner(state.kind, state.savedAtMs, viewModel::retry)
+                SeriesCards(allSeries, mode, matches, selectedFilter, onFilterSelected, onSeriesClick)
+            }
         }
     }
 }
 
 @Composable
-private fun SeriesListContent(
-    innerPadding: PaddingValues,
-    filteredSeries: List<Series>,
-    filterOptions: List<String>,
+private fun SeriesCards(
+    allSeries: List<Series>,
+    mode: SeriesListViewModel.Mode,
+    matches: StateFlow<List<CricketMatch>>,
     selectedFilter: String,
     onFilterSelected: (String) -> Unit,
     onSeriesClick: (String) -> Unit,
 ) {
-    val spacing = BouncerThemeV2.spacing
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(innerPadding),
-        contentPadding = PaddingValues(vertical = spacing.sm),
-    ) {
-        item(key = "filters") {
-            // Text tabs, as Home filters: a chip row here read as a different app.
-            TextTabBarV2(
-                tabs = filterOptions,
-                selectedIndex = filterOptions.indexOf(selectedFilter).coerceAtLeast(0),
-                onSelect = { onFilterSelected(filterOptions[it]) },
+    val filtered = remember(allSeries, mode, selectedFilter) {
+        val placed = if (mode == SeriesListViewModel.Mode.PAST) allSeries else allSeries.map(::withKindFromName)
+        filterSeries(placed, selectedFilter)
+    }
+    when {
+        filtered.isEmpty() -> NoSeriesOfKind(selectedFilter, onShowAll = { onFilterSelected(FILTER_ALL) })
+        mode == SeriesListViewModel.Mode.PAST -> PastSeries(filtered, onSeriesClick)
+        else -> CurrentSeries(filtered, matches, onSeriesClick)
+    }
+}
+
+@Composable
+private fun PastSeries(series: List<Series>, onSeriesClick: (String) -> Unit) {
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = LIST_PADDING) {
+        cardItems(series, key = { _, item -> item.id }) { _, item ->
+            SeriesRow(item, status = null, onClick = { onSeriesClick(item.id) })
+        }
+    }
+}
+
+@Composable
+private fun CurrentSeries(series: List<Series>, matches: StateFlow<List<CricketMatch>>, onSeriesClick: (String) -> Unit) {
+    val latest by matches.collectAsStateWithLifecycle()
+    val statuses = remember(latest) {
+        val now = System.currentTimeMillis()
+        latest.filter { it.seriesId.isNotBlank() }.groupBy { it.seriesId }.mapValues { (_, own) -> seriesStatusOf(own, now) }
+    }
+    val sections = remember(series, statuses) {
+        val live = statuses.filterValues { it is SeriesStatus.Live || it is SeriesStatus.LiveLine }.keys
+        seriesSections(series, live, LocalDate.now())
+    }
+    val comingUp = stringResource(R.string.series_coming_up)
+    val row: @Composable (Series) -> Unit = { SeriesRow(it, statuses[it.id], onClick = { onSeriesClick(it.id) }) }
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = LIST_PADDING) {
+        cardItems(sections.live, key = { _, item -> item.id }, titleKey = "live") { _, item -> row(item) }
+        cardItems(sections.now, key = { _, item -> item.id }, titleKey = "now") { _, item -> row(item) }
+        cardItems(sections.next, key = { _, item -> item.id }, title = comingUp, titleKey = "next") { _, item -> row(item) }
+    }
+}
+
+/** The list has series, none of them of this kind. In a list so that a pull still refreshes. */
+@Composable
+private fun NoSeriesOfKind(filter: String, onShowAll: () -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "filter_empty") {
+            EmptyStateV2(
+                title = stringResource(R.string.series_no_series_found),
+                subtitle = stringResource(R.string.series_none_for_filter, filter),
+                icon = Icons.Outlined.EmojiEvents,
+                onRetry = onShowAll,
+                actionLabel = stringResource(R.string.home_show_all),
             )
-            Spacer(Modifier.height(spacing.sm))
         }
+    }
+}
 
-        items(filteredSeries, key = { it.id }) { series ->
-            SeriesCard(series = series, onClick = { onSeriesClick(series.id) })
-        }
-        // The list itself is not empty here, only this filter's share of it.
-        if (filteredSeries.isEmpty()) {
-            item(key = "filter_empty") {
-                EmptyStateV2(
-                    title = stringResource(R.string.series_no_series_found),
-                    subtitle = stringResource(R.string.series_none_for_filter, selectedFilter),
-                    icon = Icons.Outlined.EmojiEvents,
-                    onRetry = { onFilterSelected(FILTER_ALL) },
-                    actionLabel = stringResource(R.string.home_show_all),
-                )
-            }
-        }
-
-        item(key = "bottom") { Spacer(Modifier.height(80.dp)) }
+@Composable
+private fun NoSeries(viewModel: SeriesListViewModel) {
+    val mode by viewModel.mode.collectAsStateWithLifecycle()
+    val year by viewModel.selectedYear.collectAsStateWithLifecycle()
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        EmptyStateV2(
+            title = stringResource(R.string.series_no_series_found),
+            icon = Icons.Outlined.EmojiEvents,
+            subtitle = if (mode == SeriesListViewModel.Mode.PAST) {
+                stringResource(R.string.series_no_archived_series_for_year, year)
+            } else {
+                stringResource(R.string.series_active_cricket_series_will_appear_here)
+            },
+        )
     }
 }
 
 private fun stateFadeSpec(): FiniteAnimationSpec<Float> =
     if (BouncerMotion.reducedMotionEnabled) BouncerMotion.Specs.ReducedFadeIn else BouncerMotion.Specs.FadeIn
 
-internal fun filterSeries(allSeries: List<Series>, filter: String): List<Series> = when (filter) {
-    "International" -> allSeries.filter { it.category == Series.SeriesCategory.INTERNATIONAL }
-    "League" -> allSeries.filter { it.category == Series.SeriesCategory.LEAGUE }
-    "Domestic" -> allSeries.filter { it.category == Series.SeriesCategory.DOMESTIC }
-    // Independent of category, so a women's T20 league appears under both "League" and "Women".
-    "Women" -> allSeries.filter { it.isWomens }
-    else -> allSeries
-}
-
-/**
- * Card subtitle. Category and women's cricket are separate axes, so a women's T20 league reads
- * "League · Women" rather than having to pick one.
- */
-internal fun seriesLabelOf(series: Series): String {
-    val category = when (series.category) {
-        Series.SeriesCategory.INTERNATIONAL -> "International"
-        Series.SeriesCategory.LEAGUE -> "League"
-        Series.SeriesCategory.DOMESTIC -> "Domestic"
-    }
-    return if (series.isWomens) "$category · Women" else category
-}
-
-/**
- * "7 Aug – 20 Sep 2026" from the series' start and end.
- *
- * Cricbuzz sends both as epoch-millisecond strings, which the card used to print verbatim. A value
- * that is not a number is shown as it came, and a missing end shows the start alone.
- */
-internal fun seriesDatesOf(series: Series, zone: ZoneId = ZoneId.systemDefault()): String =
-    formatEpochDateRange(series.startDate, series.endDate, zone)
-
+private val NO_MATCHES: StateFlow<List<CricketMatch>> = MutableStateFlow(emptyList())
+private val LIST_PADDING = PaddingValues(top = CARD_GAP, bottom = 80.dp)

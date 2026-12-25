@@ -2,13 +2,13 @@ package com.tanush.bouncer.ui.screens.matchdetail.v2
 
 import com.tanush.bouncer.models.BatsmanStats
 import com.tanush.bouncer.models.BowlerStats
+import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.FallOfWicket
 import com.tanush.bouncer.models.Innings
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The current stand on Live, and the top performers on Summary, read off one innings. */
+/** The top performers on Summary, and how an innings is titled. */
 class LiveAndSummaryDerivationTest {
 
     private fun innings(
@@ -27,37 +27,6 @@ class LiveAndSummaryDerivationTest {
         extras = "",
         total = score,
     )
-
-    @Test
-    fun `the stand is runs and legal balls since the last wicket, extras included`() {
-        val inn = innings(fow = listOf(FallOfWicket("40", "5.2", "A", 1), FallOfWicket("98", "12.1", "B", 2)))
-        // 141 - 98 runs; 16.3 (99 balls) - 12.1 (73 balls).
-        assertEquals(43 to 26, currentPartnership(inn))
-    }
-
-    @Test
-    fun `a scorecard's own score form reads too`() {
-        val inn = innings(score = "156-4 f/o", overs = "54 Ov", fow = listOf(FallOfWicket("120", "40.2", "A", 4)))
-        assertEquals(36 to 82, currentPartnership(inn))
-    }
-
-    @Test
-    fun `the last wicket is the one at the highest score, numbered or not`() {
-        val inn = innings(fow = listOf(FallOfWicket("40", "5.2", "A"), FallOfWicket("98-2", "12.1", "B")))
-        assertEquals(43 to 26, currentPartnership(inn))
-    }
-
-    @Test
-    fun `with no wicket down the stand is the whole innings`() {
-        assertEquals(141 to 99, currentPartnership(innings()))
-    }
-
-    @Test
-    fun `a card behind its own total, or overs that are not overs, gives no stand`() {
-        assertNull(currentPartnership(innings(fow = listOf(FallOfWicket("150", "17.1", "A", 1)))))
-        assertNull(currentPartnership(innings(overs = "16.7")))
-        assertNull(currentPartnership(innings(score = "")))
-    }
 
     private fun bat(name: String, runs: String, balls: String) = BatsmanStats(name, "c X b Y", runs, balls, "0", "0", "0")
     private fun bowl(name: String, wickets: String, runs: String) = BowlerStats(name, "4", "0", runs, wickets, "0", "0", "0")
@@ -79,5 +48,20 @@ class LiveAndSummaryDerivationTest {
         val (batters, bowlers) = topPerformers(innings(batsmen = listOf(bat("D", "0", "3")), bowlers = listOf(bowl("S", "0", "10"))))
         assertEquals(emptyList<BatsmanStats>(), batters)
         assertEquals(emptyList<BowlerStats>(), bowlers)
+    }
+
+    @Test
+    fun `an innings is titled by its side in full, and by its number only when there are two`() {
+        val match = CricketMatch(
+            id = "1", seriesId = "", matchTitle = "", matchType = "TEST", status = "",
+            teams = listOf("New Zealand" to "NZ", "Australia" to "AUS").map { (name, code) ->
+                CricketMatch.Team(name = name, score = "", status = "", isBatting = false, logoUrl = null, acronym = code)
+            },
+            venue = "", date = "", matchTime = "", score = null, currentStatus = "", info = "",
+        )
+        assertEquals(InningsName("New Zealand", 1), inningsNameOf("NZ 1st Innings", match))
+        assertEquals(InningsName("Australia", 2), inningsNameOf("AUS 2nd Innings (f/o)", match))
+        assertEquals(InningsName("New Zealand", null), inningsNameOf("NZ", match))
+        assertEquals("a heading for neither side is kept", InningsName("Barbados", null), inningsNameOf("Barbados", match))
     }
 }

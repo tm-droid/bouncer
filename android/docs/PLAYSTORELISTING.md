@@ -11,6 +11,11 @@
 > Sentry as "shared"). Whenever a file cited below changes what leaves the device, update this
 > section and the Console form together.
 
+**What the Console holds, as far as is known (2026-12-24).** The form was last uploaded on 2026-10-08
+and cannot be read back through the API. It matches the table below except that **In-app search
+history** is missing. To fix it: export the form as CSV, add that type, upload it
+(`applications/{package}/dataSafety`, or the Console's Import from CSV).
+
 ### What leaves the device, and where (evidence)
 
 | What | Sent to | When | Evidence |
@@ -42,11 +47,10 @@ covered by that switch.
 (`https://sgp.cloud.appwrite.io/v1`, `local.properties.template`), Sentry (https DSN) and FCM are
 HTTPS-only, and the app (target SDK 36) does not enable cleartext traffic in its manifest.
 
-**Do you provide a way for users to request that their data is deleted?** No, as the app stands:
-there is no account, no in-app deletion request and no support address. (Play's account-deletion
-requirement does not apply, since no account can be created.) If you add a deletion contact (an
-email that can delete Sentry events by installation id and purge Appwrite execution logs), answer
-Yes and name it in the privacy policy.
+**Do you provide a way for users to request that their data is deleted?** No. The policy has a contact
+address, but no data here can be traced to the person writing: there is no account, and the app does
+not show its installation ids. (Play's account-deletion requirement does not apply, since no account
+can be created.) Answering Yes would promise something that cannot be done.
 
 **Shared with third parties:** No, for every type below. Appwrite, Sentry and Firebase process data
 on the developer's behalf (service providers), which Play counts as *collection*, not *sharing*.
@@ -76,7 +80,7 @@ Notes for the form and the privacy policy:
 
 ### Privacy Policy Disclosure Requirements
 
-The policy (`PRIVACY_POLICY_URL` in `ui/screens/AboutScreenV2.kt:161`, a GitHub gist) must say:
+The text is kept in `docs/privacy-policy.md`. The policy (`PRIVACY_POLICY_URL` in `ui/screens/AboutScreenV2.kt:161`, a GitHub gist) must say:
 
 1. **Sentry diagnostics, on by default with an in-app switch to turn them off** — crash logs, ANRs,
    performance traces, logs and metrics, breadcrumbs (HTTP URLs, player search text), session
@@ -90,25 +94,31 @@ The policy (`PRIVACY_POLICY_URL` in `ui/screens/AboutScreenV2.kt:161`, a GitHub 
    fallbacks) from match data only; no user data is sent to them.
 5. **Highlightly** — team names only, sent by the server for highlight lookup.
 6. **Third-party sites the device contacts directly** — cricbuzz.com, espncricinfo.com, YouTube.
-7. **Deletion** — how a user can ask for deletion, once a contact exists (see above).
+7. **Deletion** — what uninstalling removes, and why the rest cannot be traced to a person.
 
 ---
 
 ## Store Listing Content
 
+### Title
+**28 chars (limit: 30)**
+
+```
+Bouncer: Live Cricket Scores
+```
+
+The name alone does not say what the app is, and every rival names the sport ("Cricbuzz - Live
+Cricket Scores").
+
 ### Short Description
-**70 chars (limit: 80)**
+**73 chars (limit: 80)**
 
 ```
-It hits different. Live cricket scores, commentary and win probability
+Live scores, every ball described, win chances and alerts for your teams.
 ```
 
-Alternates:
-- `Live cricket scores, ball-by-ball commentary and win probability in one app` (75)
-- `Cricket that hits different — live scores, commentary, win probability` (70)
-
-"It hits different" is the tagline used on the closing beat of the ad and the
-Play Store showcase video. Keep store copy and video on the same line.
+"It hits different" is the tagline on the closing beat of the ad and the Play Store showcase video.
+It opens the full description, where it costs none of the 80 characters shown in search.
 
 **Promo video** (Play Console → Store listing → Promo video):
 `https://youtu.be/8hGBRcYCWzo` — rendered from `my-video/` (Remotion, see its README);
@@ -126,41 +136,40 @@ changes.
 ---
 
 ### Full Description
-**~2,000 chars (limit: 4,000) — paste into Play Console → Store listing → Full description**
+**1,437 chars (limit: 4,000)**
 
 ```
 It hits different.
 
-Bouncer follows the cricket, not the clutter. Live scores, ball-by-ball commentary, full scorecards and the numbers that actually explain a match — in one fast, quiet app.
+Open Bouncer and the score is right there: who's batting and what they need. No account to make, just the cricket.
 
-LIVE SCORES
-Live, upcoming and recent matches on a single screen, refreshed as the game moves. Tests, ODIs, T20s, The Hundred and domestic competitions — and a Test side's score shows both innings, not just the last one.
+Live scores
+Tests, ODIs, T20s, The Hundred and domestic cricket, all in one place. Your teams come first, and every match shows its score, its wickets and what's left to win.
 
-BALL-BY-BALL COMMENTARY
-Every delivery, in order, grouped by over, with wickets and boundaries called out as they happen.
+Every ball
+All the commentary on one page, grouped by over, newest first. Narrow it to just the wickets, or just the fours and sixes.
 
-WIN PROBABILITY
-Live win probability that updates as the match turns, plus a swing chart showing where the game actually changed.
+Who's winning
+A live win chance for each side, and a graph showing the moments that turned the match.
 
-FULL SCORECARDS
-Batting and bowling cards, extras, fall of wickets and partnerships, run rate, required rate and projected score.
+The full scorecard
+Batting, bowling, extras, partnerships and every wicket as it fell.
 
-HIGHLIGHTS AND NEWS
-Highlight clips from the matches you're following, plus cricket news in the app.
+Players and series
+Career numbers and recent form, two players side by side, plus fixtures, results and points tables.
 
-PLAYERS AND SERIES
-Player profiles with career numbers and recent form, side-by-side player comparison, series pages, fixtures and points tables.
+Alerts you choose
+Follow a match or a team and pick what you hear about: wickets, fours and sixes, milestones, the start or the result. Set a reminder so you don't miss the first ball.
 
-FOLLOW WHAT YOU CARE ABOUT
-Pick your favourite teams, set match reminders, and get notifications only for the matches you subscribe to.
+On your home screen
+Widgets for live scores and for counting down to the next match, and a live score in your notifications that you can glance at without opening the app.
 
-ON YOUR HOME SCREEN
-Home-screen and lock-screen widgets, a countdown widget for the next match, and an ongoing live-score notification you can pin.
+Highlights and news
+Video highlights and cricket news, inside the app.
 
-BUILT TO STAY OUT OF THE WAY
-Light and dark themes that both look right, offline caching so the last score is there when signal isn't, and no account to create. Open the app and the cricket is there.
+Light and dark themes, and your last scores saved for when the signal drops. Bouncer runs no ads of its own. Highlights play from YouTube, which may show some.
 
-No sign-up. No clutter. Just the match.
+Bouncer is an independent app. It isn't connected to any cricket board, team or league.
 ```
 
 **Claims discipline.** Every line above is backed by shipped code. Do not
@@ -168,7 +177,8 @@ reintroduce the copy this block replaced: "Powered by Llama 3.3 70B / Groq,
 Cerebras, SambaNova" (device keys removed 2026-08-04 — generation is server-side,
 and most stored commentary rows are raw Cricbuzz passthrough), "custom neural
 network ... 35 contextual features ... Monte Carlo fallback" (overstates the
-`bouncer-win-probability` function), and "GLASSMORPHISM DESIGN / Material You
+`bouncer-win-probability` function), "Android Auto support" (removed from the app on 2026-12-16; the live listing still claimed it on
+2026-12-24), and "GLASSMORPHISM DESIGN / Material You
 dynamic theming" (removed by the August 2026 restraint pass).
 
 ---
@@ -200,8 +210,10 @@ First release.
 | `FOREGROUND_SERVICE` | `LiveUpdateService` — the ongoing live-score notification for followed matches |
 | `FOREGROUND_SERVICE_DATA_SYNC` | Same service; it holds the Realtime connection that feeds that notification. See "Foreground service declaration" below |
 | `RECEIVE_BOOT_COMPLETED` | Restart polling workers after device reboot |
-| `SCHEDULE_EXACT_ALARM` | Match reminder alarms at exact scheduled time |
-| `USE_EXACT_ALARM` | Required companion to SCHEDULE_EXACT_ALARM |
+| `POST_PROMOTED_NOTIFICATIONS` | Lets the followed match's score be a Live Update on Android 16 |
+| `ACCESS_NETWORK_STATE` | Tells "you are offline" from "the server failed" |
+
+Exact-alarm permissions are deliberately not declared: match reminders may arrive a few minutes late.
 
 ---
 

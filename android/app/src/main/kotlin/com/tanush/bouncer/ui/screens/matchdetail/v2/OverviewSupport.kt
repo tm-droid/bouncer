@@ -4,41 +4,18 @@ import com.tanush.bouncer.R
 import com.tanush.bouncer.analysis.CricketConstants
 import com.tanush.bouncer.analysis.MatchProjections
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import com.tanush.bouncer.models.BatsmanStats
 import com.tanush.bouncer.models.CricketMatch
-import com.tanush.bouncer.models.ScrapedBatsman
 import com.tanush.bouncer.models.WinProbabilityPoint
 import com.tanush.bouncer.models.WinProbFactor
 import com.tanush.bouncer.ui.components.PredictionFactor
 import kotlin.math.roundToInt
 import com.tanush.bouncer.ui.components.MatchPredictionInfo
 import com.tanush.bouncer.ui.components.PredictionTrend
-import com.tanush.bouncer.ui.components.v2.AnimatedScoreText
-import com.tanush.bouncer.network.CricBuzzUrls
-import com.tanush.bouncer.ui.components.premium.playerLink
-import com.tanush.bouncer.ui.components.v2.PersonAvatar
-import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.getMatchPhase
 import java.util.Locale
 import com.tanush.bouncer.utils.MatchPhase as StatusPhase
 
-// Shared, pure helpers + player cards for OverviewTabV2 sections.
+// Pure helpers the match tabs share.
 
 /**
  * Bowler economy, preferring the scorecard's own figure.
@@ -94,8 +71,6 @@ internal fun predictionFactorsFor(
 
 private const val PERCENT = 100
 
-private val CreaseAvatarSize = 32.dp
-
 internal fun predictionInfoFor(
     match: CricketMatch,
     probabilityHistory: List<WinProbabilityPoint>,
@@ -129,110 +104,3 @@ private val pausedMessages = mapOf(
 @StringRes
 internal fun commentaryPausedMessage(status: String): Int = pausedMessages[getMatchPhase(status)]
     ?: if (status.contains("break", ignoreCase = true)) R.string.commentary_paused_break else R.string.commentary_waiting
-
-internal fun cleanCommentary(line: String): String =
-    line.replace(Regex("^\\[AI Fused\\]\\s*"), "").trimEnd('/').trim()
-
-/**
- * One batter at the crease, as a row — the caller groups them into a single container.
- *
- * This used to be a card per batter, so "At the crease" rendered as two floating tiles for what
- * is one two-line fact. Two people batting together belong in one box.
- */
-@Composable
-internal fun BatsmanCreaseRow(bat: ScrapedBatsman) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-    Row(
-        modifier = Modifier.playerLink(bat.name, "").padding(spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PersonAvatar(name = bat.name, size = CreaseAvatarSize, modifier = Modifier.clearAndSetSemantics {})
-        Spacer(Modifier.width(spacing.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = bat.name + if (bat.isStriker) " *" else "",
-                    style = typography.titleSmall,
-                    color = colors.onSurface,
-                    fontWeight = if (bat.isStriker) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                AnimatedScoreText(
-                    text = "${bat.runs} (${bat.balls})",
-                    style = typography.scoreMedium,
-                    color = colors.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    spokenText = stringResource(R.string.a11y_batter_runs_balls, bat.runs, bat.balls),
-                )
-            }
-            Spacer(Modifier.height(spacing.xs))
-            Text(
-                text = "SR ${bat.strikeRate} • 4s ${bat.fours} • 6s ${bat.sixes}",
-                style = typography.numericSmall,
-                color = colors.textSecondary,
-            )
-        }
-    }
-}
-
-/** Scorecard-sourced batter row, used when live crease data is unavailable. */
-@Composable
-internal fun FallbackBatsmanRow(bat: BatsmanStats) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-    Row(
-        modifier = Modifier.playerLink(bat.name, bat.profileUrl).padding(spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PersonAvatar(
-            name = bat.name,
-            size = CreaseAvatarSize,
-            id = CricBuzzUrls.profileIdOf(bat.profileUrl),
-            modifier = Modifier.clearAndSetSemantics {},
-        )
-        Spacer(Modifier.width(spacing.sm))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = bat.name,
-                    style = typography.titleSmall,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "${bat.runs} (${bat.balls})",
-                    style = typography.scoreMedium,
-                    color = colors.onSurface,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Spacer(Modifier.height(spacing.xs))
-            val details = buildString {
-                append("SR: ${bat.strikeRate}")
-                if (bat.fours != "0") append(" • 4s: ${bat.fours}")
-                if (bat.sixes != "0") append(" • 6s: ${bat.sixes}")
-                if (!bat.isNotOut) {
-                    append(" • ${bat.dismissal}")
-                }
-            }
-            Text(
-                text = details,
-                style = typography.numericSmall,
-                color = colors.textSecondary,
-            )
-        }
-    }
-}

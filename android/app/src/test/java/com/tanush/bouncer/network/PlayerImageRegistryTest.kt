@@ -108,4 +108,11 @@ class PlayerImageRegistryTest {
         assertEquals("https://example.com/new.jpg", restored.url(id = "8", name = "Old Name"))
         assertNull(restored.playerId("Old Name"))
     }
+
+    @Test
+    fun `a photo saved on the old host is read back on the one that serves it`() {
+        val registry = PlayerImageRegistry()
+        registry.decode("""[{"id":"1413","name":"Virat Kohli","url":"https://www.cricbuzz.com/a/img/v1/152x152/i1/c616517/player.jpg"}]""")
+        assertEquals(PlayerImageRegistry.headshotUrl("616517"), registry.url("1413", "Virat Kohli"))
+    }
 }

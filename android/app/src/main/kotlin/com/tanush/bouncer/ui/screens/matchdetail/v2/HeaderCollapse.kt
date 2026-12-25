@@ -1,17 +1,25 @@
 package com.tanush.bouncer.ui.screens.matchdetail.v2
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -59,6 +67,10 @@ internal class HeaderCollapseMath(range: Float = 0f) {
         offset = 0f
     }
 
+    fun collapse() {
+        offset = -range
+    }
+
     /**
      * Where the header should go once a fling has ended, or null to leave it. A fling that carried
      * on downward after the list hit its top has velocity left over: that is the reader pulling the
@@ -89,7 +101,8 @@ internal class HeaderCollapseMath(range: Float = 0f) {
  * Collapses a header as the list under it scrolls. Wire it as
  * `Modifier.nestedScroll(collapse.connection)` on the container, read `collapse.offsetPx` (a
  * graphicsLayer/offset translation) or `collapse.fraction`, call `setRange(headerHeightPx - pinnedPx)`
- * from the header's onSizeChanged, and call `expand()` on a tab change or tap.
+ * from the header's onSizeChanged, call `rest()` on a tab change and `expand()` on a tap. The header itself
+ * takes a drag through [pullsHeader].
  */
 @Stable
 internal class HeaderCollapseState(private val scope: CoroutineScope) {
@@ -101,12 +114,30 @@ internal class HeaderCollapseState(private val scope: CoroutineScope) {
     var fraction by mutableFloatStateOf(0f)
         private set
 
+    /** On a phone held sideways the open header leaves the page a strip, so it stays closed until it is pulled open. */
+    private var restsClosed = false
+    private var pulled = false
+
     fun setRange(rangePx: Float) {
         math.setRange(rangePx)
+        if (restsClosed && !pulled) math.collapse()
         publish()
     }
 
+    fun setRestsClosed(closed: Boolean) {
+        if (closed == restsClosed) return
+        restsClosed = closed
+        rest()
+    }
+
+    /** Back to how the header starts on a new page. */
+    fun rest() {
+        pulled = false
+        animateTo(if (restsClosed) -math.range else 0f)
+    }
+
     fun expand() {
+        pulled = true
         animateTo(0f)
     }
 
@@ -115,7 +146,10 @@ internal class HeaderCollapseState(private val scope: CoroutineScope) {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             // Horizontal pager drags and settles pass through here with y = 0; cancelling then killed the
             // expand() a page change had just started.
-            if (available.y != 0f) settleJob?.cancel()
+            if (available.y != 0f) {
+                settleJob?.cancel()
+                pulled = true
+            }
             return Offset(0f, math.consumePre(available.y).also { publish() })
         }
 
@@ -161,5 +195,20 @@ internal class HeaderCollapseState(private val scope: CoroutineScope) {
 @Composable
 internal fun rememberHeaderCollapse(): HeaderCollapseState {
     val scope = rememberCoroutineScope()
-    return remember { HeaderCollapseState(scope) }
+    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val short = height < SHORT_WINDOW
+    val state = remember { HeaderCollapseState(scope) }
+    SideEffect { state.setRestsClosed(short) }
+    return state
 }
+
+/**
+ * Lets the header be dragged like the page under it. It is not a list, so a finger that landed on it did
+ * nothing, and on a phone held sideways it is most of the screen. It moves nothing itself: the drag goes to
+ * [HeaderCollapseState.connection], which must be on this element or round it.
+ */
+@Composable
+internal fun Modifier.pullsHeader(): Modifier = scrollable(rememberScrollableState { 0f }, Orientation.Vertical)
+
+/** The Material 3 compact height: a phone in landscape. */
+private val SHORT_WINDOW = 480.dp

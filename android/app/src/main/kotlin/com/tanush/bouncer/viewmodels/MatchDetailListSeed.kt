@@ -44,6 +44,27 @@ internal fun listLeadsDetail(
 }
 
 /**
+ * [this], just taken from a detail row, unless that row is [DETAIL_STALE_MS] old and [listed] already has
+ * more runs on the board. [listLeadsDetail] runs only when the list next refreshes, so a row that landed
+ * after the list put an older score over it for up to a minute: 183/4 on a match Home had at 209/4. The
+ * runs are compared because the entry can be the older of the two, when it came from a saved list.
+ */
+internal fun MatchDetailViewModel.UiState.unlessBehind(
+    listed: CricketMatch,
+    detailUpdatedAtMs: Long?,
+    nowMs: Long = System.currentTimeMillis(),
+): MatchDetailViewModel.UiState {
+    val stale = detailUpdatedAtMs != null && nowMs - detailUpdatedAtMs > DETAIL_STALE_MS
+    val listedRuns = listed.teams.take(2).sumOf { runsIn(it.score) }
+    return if (stale && listedRuns > runsIn(liveTeam1Score) + runsIn(liveTeam2Score)) seededFrom(listed) else this
+}
+
+/** Every innings' runs in "312 & 145/3" added up: 457. Only ever grows while a match is played. */
+private fun runsIn(score: String): Int = INNINGS_RUNS.findAll(score).sumOf { it.groupValues[1].toIntOrNull() ?: 0 }
+
+private val INNINGS_RUNS = Regex("""(?:^|&)\s*(\d+)""")
+
+/**
  * Re-seed the live fields from a fresher matches-list entry.
  *
  * The mirror image of `UiState.merge`: there a frozen row must not overwrite the list, here the

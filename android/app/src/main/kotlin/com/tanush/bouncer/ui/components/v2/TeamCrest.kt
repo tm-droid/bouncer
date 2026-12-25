@@ -3,13 +3,13 @@ package com.tanush.bouncer.ui.components.v2
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,26 +18,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
-import coil.imageLoader
-import coil.memory.MemoryCache
-import com.tanush.bouncer.managers.LogoInk
-import com.tanush.bouncer.managers.TeamAcronymManager
+import coil.request.ImageRequest
 import com.tanush.bouncer.managers.TeamLogoManager
-import com.tanush.bouncer.network.PlayerImageRegistry
-import com.tanush.bouncer.network.PlayerImages
 import com.tanush.bouncer.ui.theme.TeamColorRegistry
 import com.tanush.bouncer.ui.theme.rememberTeamColors
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
@@ -49,6 +39,16 @@ import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
  * not know was a blank hole in the row. The crest is fitted, not cropped — Cricbuzz serves 4:3 flags
  * and shield crests, and a circle crop cut the edges off both.
  *
+ * [bare] is for a crest beside its team's name on a card: no plate and no inset, because at that size
+ * they left the crest itself too small to know. The team code keeps its plate, which is what makes a
+ * column of crests and codes line up.
+ *
+ * A side with no crest has its code in its own colour on a soft tint of it, when the registry knows one.
+ *
+ * A crest that is a coloured rectangle fills the disc with its own colour, and a flag is cut round ([CrestGrounds]).
+ *
+ * [plated] puts it on the near-white [CrestPlate] disc in both modes: the badges of the black header.
+ *
  * [ring] draws a 2dp ring in the team's colour, only for a side the registry knows.
  */
 @Composable
@@ -59,158 +59,102 @@ fun TeamCrest(
     size: Dp = 24.dp,
     ring: Boolean = false,
     acronym: String? = null,
+    bare: Boolean = false,
+    plated: Boolean = false,
 ) {
-    val colors = BouncerThemeV2.colors
+    val url = rememberCrestUrl(teamName, logoUrl, size)
+    var loaded by rememberImageLoaded(url)
+    var ground by remember(url) { mutableStateOf(CrestGrounds.of(url)) }
+    val lightPlate = plated || bare && needsLightPlate(teamName, ground)
+    val monogram = rememberMonogramPlate(teamName)
+    val look = crestLook(teamName, ground, discOf(ground, bare, lightPlate), size)
+    Box(
+        modifier = modifier
+            .size(size)
+            .crestDisc(if (loaded) look.disc else monogram.fill)
+            .crestRing(ringColorOf(teamName, ring)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!loaded) Monogram(crestMonogram(acronym ?: acronymOf(teamName), teamName), size, monogram.ink)
+        if (url == null) return@Box
+        CrestImage(url, teamName, look, lightPlate, shown = loaded) {
+            if (it is AsyncImagePainter.State.Success) ground = CrestGrounds.learn(url, it.result.drawable)
+            loaded = loadedAfter(it, loaded)
+        }
+    }
+}
+
+/** What shows round the picture (nothing for a bare crest, else a disc) and how the picture sits in it. */
+private class CrestLook(val disc: Color?, val scale: ContentScale, val picture: Modifier = Modifier)
+
+private fun crestLook(teamName: String, ground: CrestGround?, disc: Color?, size: Dp): CrestLook {
+    val inset = if (disc == null) 0.dp else size * CREST_INSET
+    return when {
+        ground is CrestGround.Coloured -> CrestLook(disc, ContentScale.Fit)
+        ground != CrestGround.Edgeless -> CrestLook(disc, ContentScale.Fit, Modifier.padding(inset))
+        isCountrySide(teamName) -> CrestLook(disc ?: CrestPlate, ContentScale.Crop)
+        // A logo that fills its picture: the whole of it, with its corners softened.
+        else -> CrestLook(
+            disc, ContentScale.Fit,
+            Modifier.padding(inset).aspectRatio(CREST_ASPECT_W / CREST_ASPECT_H.toFloat()).clip(RoundedCornerShape(LOGO_CORNER)),
+        )
+    }
+}
+
+/** A crest drawn for white paper, or on it, is lost or a white box on a dark card. */
+@Composable
+private fun needsLightPlate(teamName: String, ground: CrestGround?): Boolean =
+    BouncerThemeV2.isDark && (needsPlateOnDark(teamName) || ground == CrestGround.White)
+
+private fun Modifier.crestDisc(color: Color?): Modifier = if (color != null) clip(CircleShape).background(color) else this
+
+@Composable
+private fun rememberCrestUrl(teamName: String, logoUrl: String?, size: Dp): String? {
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val url = remember(teamName, logoUrl, px) {
+    return remember(teamName, logoUrl, px) {
         TeamLogoManager.getBestLogoUrl(teamName.ifBlank { null }, logoUrl, px, px * CREST_ASPECT_H / CREST_ASPECT_W)
     }
-    val ringColor = if (ring && TeamColorRegistry.isKnown(teamName)) rememberTeamColors(teamName).primary else null
-    var loaded by rememberImageLoaded(url)
-
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(colors.surfaceVariant)
-            .then(if (ringColor != null) Modifier.border(RING_WIDTH, ringColor, CircleShape) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!loaded) {
-            Monogram(
-                text = crestMonogram(acronym ?: teamName.takeIf { it.isNotBlank() }?.let(TeamAcronymManager::getAcronym), teamName),
-                size = size,
-            )
-        }
-        if (url != null) {
-            AsyncImage(
-                model = url,
-                contentDescription = teamName,
-                contentScale = ContentScale.Fit,
-                colorFilter = rememberCrestTint(url),
-                onState = { loaded = loadedAfter(it, loaded) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(size * CREST_INSET)
-                    .alpha(if (loaded) 1f else 0f),
-            )
-        }
-    }
 }
 
-/**
- * The reversal for the crest at [url] when it would vanish on this theme's plate: a single-ink crest
- * redrawn in `onSurface`, keeping its own shape and cut-outs (`SrcIn`). England's navy crest is white
- * on the dark plate, New Zealand's white fern black on the light one, and Scotland's is one colour on
- * both ([LogoInk.Both]); every other crest is untouched.
- */
 @Composable
-fun rememberCrestTint(url: String?): ColorFilter? {
-    val colors = BouncerThemeV2.colors
-    val ink = TeamLogoManager.logoInk(url)
-    return remember(ink, colors.isDark, colors.onSurface) {
-        val vanishes = ink == LogoInk.Both || (ink != null && (ink == LogoInk.Dark) == colors.isDark)
-        if (vanishes) ColorFilter.tint(colors.onSurface, BlendMode.SrcIn) else null
-    }
+private fun discOf(ground: CrestGround?, bare: Boolean, lightPlate: Boolean): Color? = when {
+    ground is CrestGround.Coloured -> ground.color
+    lightPlate -> CrestPlate
+    bare -> null
+    else -> BouncerThemeV2.colors.surfaceVariant
 }
 
-/**
- * A person's photo on a circular plate, or their initials when there is none or it fails to load.
- * Replaces the generic person glyph every player row used, which made a list of players a column of
- * identical silhouettes. With no [imageUrl] the photo is whatever [PlayerImages] learned for the
- * Cricbuzz [id] or the [name], so a scorecard row shows the face its squad carried. Decorative for
- * TalkBack: every caller shows the name beside it, which would otherwise be read twice.
- */
+private fun Modifier.crestRing(color: Color?): Modifier = if (color != null) border(RING_WIDTH, color, CircleShape) else this
+
+/** Drawn from the first frame but unseen until [shown], while the code stands in. */
 @Composable
-fun PersonAvatar(
-    name: String,
-    modifier: Modifier = Modifier,
-    imageUrl: String? = null,
-    size: Dp = 40.dp,
-    id: String? = null,
+private fun CrestImage(
+    url: String,
+    teamName: String,
+    look: CrestLook,
+    lightPlate: Boolean,
+    shown: Boolean,
+    onState: (AsyncImagePainter.State) -> Unit,
 ) {
-    val colors = BouncerThemeV2.colors
-    val imageUrl = imageUrl?.takeIf { it.isNotBlank() } ?: PlayerImages.url(id, name)
-    var loaded by rememberImageLoaded(imageUrl)
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(colors.surfaceVariant)
-            .clearAndSetSemantics {},
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!loaded) Monogram(text = personInitials(name), size = size)
-        if (!imageUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = imageUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onState = { loaded = loadedAfter(it, loaded) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .alpha(if (loaded) 1f else 0f),
-            )
-        }
-    }
-}
-
-/**
- * Whether the image at [url] is drawn yet, starting true when it is already decoded in memory. It
- * always started false, so every row scrolled back into view composed its monogram, measured it, and
- * threw it away a frame later.
- */
-@Composable
-private fun rememberImageLoaded(url: String?): MutableState<Boolean> {
-    val loader = LocalContext.current.imageLoader
-    return remember(url) {
-        mutableStateOf(!url.isNullOrBlank() && loader.memoryCache?.get(MemoryCache.Key(url)) != null)
-    }
-}
-
-/** Loading says nothing new: a crest found in memory passes through it on the way to Success. */
-private fun loadedAfter(state: AsyncImagePainter.State, loaded: Boolean): Boolean = when (state) {
-    is AsyncImagePainter.State.Success -> true
-    is AsyncImagePainter.State.Error -> false
-    else -> loaded
-}
-
-@Composable
-private fun Monogram(text: String, size: Dp) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    // Scaled with the plate: a fixed label size overflows a 20dp crest and is lost in a 72dp one.
-    val fontSize = (size.value * if (text.length > 2) MONOGRAM_SCALE_WIDE else MONOGRAM_SCALE).sp
-    Text(
-        text = text,
-        style = typography.labelMedium.copy(fontSize = fontSize, lineHeight = fontSize),
-        fontWeight = FontWeight.Bold,
-        color = colors.textSecondary,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
+    val context = LocalContext.current
+    // A hardware bitmap's pixels cannot be read, and CrestGrounds reads some.
+    val request = remember(url) { ImageRequest.Builder(context).data(url).allowHardware(false).build() }
+    AsyncImage(
+        model = request,
+        contentDescription = teamName,
+        contentScale = look.scale,
+        colorFilter = rememberCrestTint(url, lightPlate),
+        onState = onState,
+        modifier = look.picture.fillMaxSize().alpha(if (shown) 1f else 0f),
     )
 }
 
-/** Up to three characters of the team's code; the name's first letter when there is no code. */
-internal fun crestMonogram(acronym: String?, teamName: String): String {
-    val code = acronym?.filter { it.isLetterOrDigit() }?.take(MAX_CREST_CHARS)?.uppercase().orEmpty()
-    return code.ifEmpty { teamName.trim().take(1).uppercase() }
-}
-
-/** "Virat Kohli" -> "VK", "Rashid Khan Arman" -> "RA", "Shakib" -> "S". */
-internal fun personInitials(name: String): String {
-    val words = PlayerImageRegistry.withoutRoleTags(name).split(Regex("\\s+")).filter { w -> w.firstOrNull()?.isLetter() == true }
-    return when {
-        words.isEmpty() -> ""
-        words.size == 1 -> words[0].take(1).uppercase()
-        else -> "${words.first().first()}${words.last().first()}".uppercase()
-    }
-}
+@Composable
+private fun ringColorOf(teamName: String, ring: Boolean): Color? =
+    if (ring && TeamColorRegistry.isKnown(teamName)) rememberTeamColors(teamName).primary else null
 
 private val RING_WIDTH = 2.dp
 private const val CREST_INSET = 0.12f
+private const val LOGO_CORNER = 18
 private const val CREST_ASPECT_W = 4
 private const val CREST_ASPECT_H = 3
-private const val MAX_CREST_CHARS = 3
-private const val MONOGRAM_SCALE = 0.38f
-private const val MONOGRAM_SCALE_WIDE = 0.3f

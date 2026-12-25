@@ -15,7 +15,9 @@ import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -143,15 +145,15 @@ fun BouncerAppContent(
     // when that page is backed out of. Keyed on the back-stack entry, so leaving it any other way (a
     // bottom tab) never matches again and the match stays closed.
     var overlayReturn by remember { mutableStateOf<Pair<String, CricketMatch>?>(null) }
+    // The tab and the place a match was left at, for coming back to it from a player or a team.
+    val matchPlaces = rememberSaveableStateHolder()
     // Off while a match closes into another page: its crests must not fly back into a Home sliding away.
     var crestMorph by remember { mutableStateOf(true) }
 
     BouncerThemeV2(themeMode = themeMode) {
         MatchShareHost(openMatchId = currentMatch?.id, morph = crestMorph) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(BouncerThemeV2.colors.background)
+                modifier = Modifier.fillMaxSize().background(BouncerThemeV2.colors.background)
             ) {
                 // The app stays composed under an open match. It used to be swapped out for the match
                 // screen, which disposed the NavHost and its back stack: closing a match opened from a
@@ -160,20 +162,22 @@ fun BouncerAppContent(
                     navController = navController,
                     onMatchClick = {
                         crestMorph = true
+                        // Opened afresh, unlike a return: it starts at its first tab.
+                        matchPlaces.removeState(it.id)
                         currentMatch = it
                     },
                     isCovered = currentMatch != null,
+                    onCloseMatch = {
+                        crestMorph = false
+                        currentMatch = null
+                    },
                     externalDeepLinkUri = externalDeepLinkUri,
                     onDeepLinkConsumed = onDeepLinkConsumed,
                     themeMode = themeMode,
                     onThemeModeChanged = {
                         themeMode = it
-                        PreferencesHelper.setString(
-                            context,
-                            PreferencesHelper.KEY_THEME_VARIANT,
-                            it.name,
-                        )
-                    }
+                        PreferencesHelper.setString(context, PreferencesHelper.KEY_THEME_VARIANT, it.name)
+                    },
                 )
                 // Composed after the NavHost, so its back callback outranks the NavHost's own.
                 BackHandler(enabled = overlayReturn != null && backStackEntry?.id == overlayReturn?.first) {
@@ -185,6 +189,7 @@ fun BouncerAppContent(
                 }
                 MatchOverlay(
                     match = currentMatch,
+                    places = matchPlaces,
                     onClose = { currentMatch = null },
                     onOpenRoute = { route ->
                         val from = currentMatch
@@ -214,6 +219,7 @@ private fun MatchShareHost(openMatchId: String?, morph: Boolean, content: @Compo
 @Composable
 private fun MatchOverlay(
     match: CricketMatch?,
+    places: SaveableStateHolder,
     onClose: () -> Unit,
     onOpenRoute: (String) -> Unit,
 ) {
@@ -233,7 +239,7 @@ private fun MatchOverlay(
                 .fillMaxSize()
                 .background(BouncerThemeV2.colors.background)
         ) {
-            key(visibleMatch.id) {
+            places.SaveableStateProvider(visibleMatch.id) {
                 CompositionLocalProvider(
                     LocalOpenRoute provides onOpenRoute,
                     LocalMatchOverlayScope provides overlayScope,
@@ -277,6 +283,8 @@ fun MainAppContainer(
     onMatchClick: (CricketMatch) -> Unit,
     /** A match is open over the app; the list poll slows while the list cannot be seen. */
     isCovered: Boolean = false,
+    /** Closes that match: a link to a page of the app would otherwise open it underneath, unseen. */
+    onCloseMatch: () -> Unit = {},
     externalDeepLinkUri: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
     themeMode: ThemeModeV2 = ThemeModeV2.System,
@@ -294,7 +302,7 @@ fun MainAppContainer(
 
     PollWhileStarted(viewModel, liveListVisible = !isCovered && currentRoute in LIVE_LIST_ROUTES)
 
-    HandleDeepLink(externalDeepLinkUri, viewModel, navController, onMatchClick, onDeepLinkConsumed)
+    HandleDeepLink(externalDeepLinkUri, viewModel, navController, onMatchClick, onCloseMatch, onDeepLinkConsumed)
 
     // The tab the current page belongs to; a page opened from any tab (a player, a team, search,
     // Alerts) keeps the one it was opened from.

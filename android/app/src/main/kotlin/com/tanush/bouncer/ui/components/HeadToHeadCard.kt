@@ -1,596 +1,177 @@
 package com.tanush.bouncer.ui.components
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CompareArrows
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.*
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.models.CricketMatch
-import com.tanush.bouncer.ui.theme.*
-import com.tanush.bouncer.ui.theme.GoldPrimary
+import com.tanush.bouncer.data.remote.H2HPair
+import com.tanush.bouncer.ui.components.v2.BouncerCard
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
+import com.tanush.bouncer.ui.components.v2.CardHairline
+import com.tanush.bouncer.ui.components.v2.CardTitle
+import com.tanush.bouncer.ui.components.v2.LINE_CREST
+import com.tanush.bouncer.ui.components.v2.LineRow
 import com.tanush.bouncer.ui.components.v2.TeamCrest
+import com.tanush.bouncer.ui.components.v2.teamShortName
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
-/**
- * Head-to-Head statistics data
- */
+/** Two sides' record against each other in one format, in the caller's team order. */
 data class HeadToHeadStats(
     val totalMatches: Int,
     val team1Wins: Int,
     val team2Wins: Int,
     val draws: Int,
-    val team1HomeWins: Int,
-    val team2HomeWins: Int,
-    val lastFiveResults: List<String>, // "W1", "W2", "D" for team1 win, team2 win, draw
-    val team1HighestScore: String,
-    val team2HighestScore: String,
-    val team1LowestScore: String,
-    val team2LowestScore: String,
+    /** "W1", "W2" or "D" for a meeting nobody won, newest first. */
+    val lastFiveResults: List<String>,
     val lastWinner: String?,
     val noResults: Int = 0,
     val ties: Int = 0,
+    val format: String = "",
+)
+
+/** What stands behind the record: the last meetings, and the same record in every format they have played. */
+data class HeadToHeadHistory(
+    val team1Name: String,
+    val team2Name: String,
+    val recentMatches: List<HistoricalMatch> = emptyList(),
+    val formatStats: Map<String, FormatStats> = emptyMap(),
+)
+
+data class HistoricalMatch(
+    val date: String,
+    /** Null when nobody won. */
+    val winner: String?,
+    val format: String,
+    val margin: String? = null,
+)
+
+data class FormatStats(
+    val format: String,
+    val totalMatches: Int,
+    val team1Wins: Int,
+    val team2Wins: Int,
 )
 
 /**
- * Premium Head-to-Head comparison card
+ * Two sides against each other: who has won more, first in the format being played and then in the others,
+ * and how the last few went.
  */
 @Composable
-fun HeadToHeadCard(
-    match: CricketMatch,
-    stats: HeadToHeadStats,
-    team1Color: Color = GoldPrimary,
-    team2Color: Color = BouncerDesignSystem.colors.statusInfo,
-    modifier: Modifier = Modifier
-) {
-    val colors = BouncerThemeV2.colors
-    val team1 = match.teams.firstOrNull()
-    val team2 = match.teams.getOrNull(1)
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        shape = BouncerThemeV2.shapes.medium,
-        border = BorderStroke(1.dp, colors.divider)
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp)
-        ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.CompareArrows,
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    stringResource(R.string.common_head_to_head),
-                    style = BouncerThemeV2.typography.titleSmall,
-                    color = colors.onSurface
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Team logos and win comparison
-            TeamWinsComparison(
-                team1 = team1,
-                team2 = team2,
-                team1Wins = stats.team1Wins,
-                team2Wins = stats.team2Wins,
-                totalMatches = stats.totalMatches,
-            )
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Win bar
-            WinPercentageBar(
-                team1Wins = stats.team1Wins,
-                team2Wins = stats.team2Wins,
-                draws = stats.draws,
-                team1Color = team1Color,
-                team2Color = team2Color
-            )
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(color = colors.divider)
-            Spacer(modifier = Modifier.height(20.dp))
-            
-            // Match stats grid
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                StatColumn(
-                    label = stringResource(R.string.h2h_total),
-                    value = stats.totalMatches.toString(),
-                    icon = Icons.Default.SportsCricket
-                )
-                StatColumn(
-                    label = stringResource(R.string.h2h_draws),
-                    value = stats.draws.toString(),
-                    icon = Icons.Default.Remove
-                )
-                TiesColumn(stats.ties)
-                StatColumn(
-                    label = stringResource(R.string.h2h_no_result),
-                    value = stats.noResults.toString(),
-                    icon = Icons.Default.Cloud
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(24.dp))
-            HorizontalDivider(color = colors.divider)
-            Spacer(modifier = Modifier.height(20.dp))
-            
-            // Last 5 matches
-            Text(
-                stringResource(R.string.h2h_last_five),
-                color = colors.textSecondary,
-                style = BouncerThemeV2.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-            
-            LastFiveResults(
-                results = stats.lastFiveResults,
-                team1Name = team1?.acronym ?: team1?.name?.take(3)?.uppercase() ?: "T1",
-                team2Name = team2?.acronym ?: team2?.name?.take(3)?.uppercase() ?: "T2",
-                team1Color = team1Color,
-                team2Color = team2Color
-            )
-            
-            OptionalScoreRecords(
-                stats = stats,
-                team1Name = team1?.acronym ?: team1?.name?.take(3)?.uppercase() ?: "T1",
-                team2Name = team2?.acronym ?: team2?.name?.take(3)?.uppercase() ?: "T2",
-                team1Color = team1Color,
-                team2Color = team2Color,
-            )
+fun HeadToHeadCard(pair: H2HPair, modifier: Modifier = Modifier) {
+    val history = pair.history
+    val stats = pair.stats
+    val teams = teamShortName(history.team1Name) to teamShortName(history.team2Name)
+    BouncerCard(modifier.fillMaxWidth()) {
+        CardTitle(stringResource(R.string.common_head_to_head))
+        SideNames(history.team1Name, history.team2Name)
+        ComparisonRow(
+            first = pluralStringResource(R.plurals.h2h_team_wins, stats.team1Wins, stats.team1Wins),
+            label = meetingsText(stats.format, stats.totalMatches),
+            second = pluralStringResource(R.plurals.h2h_team_wins, stats.team2Wins, stats.team2Wins),
+            teams = teams,
+        )
+        unwonText(stats)?.let { Unwon(it) }
+        history.formatStats.values.filter { it.format != stats.format }.forEach { other ->
+            CardHairline()
+            ComparisonRow("${other.team1Wins}", meetingsText(other.format, other.totalMatches), "${other.team2Wins}", teams)
+        }
+        if (history.recentMatches.isNotEmpty()) {
+            CardHairline()
+            CardTitle(stringResource(R.string.historical_recent_meetings))
+            history.recentMatches.forEach { MeetingRow(it) }
+            Spacer(Modifier.height(6.dp))
         }
     }
 }
 
-/** A column for ties, which only limited-overs pairs have; nothing at zero. */
+/** "T20, 30 matches". */
 @Composable
-private fun TiesColumn(ties: Int) {
-    if (ties > 0) StatColumn(label = stringResource(R.string.h2h_ties), value = ties.toString(), icon = Icons.Default.Remove)
+private fun meetingsText(format: String, matches: Int): String =
+    listOf(format, pluralStringResource(R.plurals.h2h_match_count, matches, matches)).filter { it.isNotBlank() }.joinToString(", ")
+
+/** Whose each end of the rows below is. */
+@Composable
+internal fun SideNames(first: String, second: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SideName(first, Modifier.weight(1f), Alignment.Start)
+        SideName(second, Modifier.weight(1f), Alignment.End)
+    }
 }
 
-/** The score records under a divider; nothing when the source (Cricsheet's pair files) has no scores. */
 @Composable
-private fun OptionalScoreRecords(
-    stats: HeadToHeadStats,
-    team1Name: String,
-    team2Name: String,
-    team1Color: Color,
-    team2Color: Color,
-) {
-    val records = listOf(stats.team1HighestScore, stats.team2HighestScore, stats.team1LowestScore, stats.team2LowestScore)
-    if (records.none { it.isNotBlank() }) return
-    Spacer(modifier = Modifier.height(24.dp))
-    HorizontalDivider(color = BouncerThemeV2.colors.divider)
-    Spacer(modifier = Modifier.height(20.dp))
-    ScoreRecords(
-        team1Name = team1Name,
-        team2Name = team2Name,
-        team1Highest = stats.team1HighestScore,
-        team2Highest = stats.team2HighestScore,
-        team1Lowest = stats.team1LowestScore,
-        team2Lowest = stats.team2LowestScore,
-        team1Color = team1Color,
-        team2Color = team2Color,
+private fun SideName(name: String, modifier: Modifier, end: Alignment.Horizontal) {
+    Column(modifier, horizontalAlignment = end, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TeamCrest(teamName = name, size = 34.dp, bare = true)
+        Text(
+            text = teamShortName(name),
+            style = BouncerThemeV2.typography.bodySmall,
+            color = BouncerThemeV2.colors.textSecondary,
+            textAlign = if (end == Alignment.End) TextAlign.End else TextAlign.Start,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun Unwon(text: String) {
+    Text(
+        text = text,
+        style = BouncerThemeV2.typography.bodySmall,
+        color = BouncerThemeV2.colors.textSecondary,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(start = CARD_INSET, end = CARD_INSET, bottom = 12.dp),
     )
 }
 
+/** "13 drawn, 1 no result", or null when every meeting had a winner. */
 @Composable
-private fun TeamWinsComparison(
-    team1: CricketMatch.Team?,
-    team2: CricketMatch.Team?,
-    team1Wins: Int,
-    team2Wins: Int,
-    totalMatches: Int,
-) {
-    val colors = BouncerThemeV2.colors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Team 1
-        TeamWinColumn(
-            team = team1,
-            wins = team1Wins,
-            alignment = Alignment.Start
-        )
-        
-        // VS Badge
-        Box(
-            modifier = Modifier
-                .background(colors.surfaceVariant, CircleShape)
-                .border(1.dp, colors.divider, CircleShape)
-                .padding(16.dp)
-        ) {
-            Text(
-                stringResource(R.string.hero_vs),
-                color = colors.textSecondary,
-                style = BouncerThemeV2.typography.bodySmall,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        
-        // Team 2
-        TeamWinColumn(
-            team = team2,
-            wins = team2Wins,
-            alignment = Alignment.End
-        )
-    }
-}
+private fun unwonText(stats: HeadToHeadStats): String? = listOf(
+    R.string.h2h_drawn to stats.draws,
+    R.string.h2h_tied to stats.ties,
+    R.string.h2h_without_result to stats.noResults,
+).filter { it.second > 0 }.map { (label, count) -> stringResource(label, count) }.takeIf { it.isNotEmpty() }?.joinToString(", ")
 
+/** "India won" with their crest, over "by 5 wickets, 8 Nov 2025". */
 @Composable
-private fun TeamWinColumn(
-    team: CricketMatch.Team?,
-    wins: Int,
-    alignment: Alignment.Horizontal
-) {
-    val colors = BouncerThemeV2.colors
-    Column(
-        horizontalAlignment = alignment,
-        modifier = Modifier.width(100.dp)
-    ) {
-        TeamCrest(teamName = team?.name.orEmpty(), logoUrl = team?.logoUrl, size = 56.dp, ring = true, acronym = team?.acronym)
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        // Team name
-        Text(
-            team?.acronym ?: team?.name?.take(3)?.uppercase() ?: "TM",
-            color = colors.onSurface,
-            style = BouncerThemeV2.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        
-        Spacer(modifier = Modifier.height(4.dp))
-        
-        // Wins
-        Text(
-            pluralStringResource(R.plurals.h2h_team_wins, wins, wins),
-            color = colors.onSurface,
-            style = BouncerThemeV2.typography.titleLarge,
-            fontWeight = FontWeight.Black
-        )
-    }
-}
-
-@Composable
-private fun WinPercentageBar(
-    team1Wins: Int,
-    team2Wins: Int,
-    draws: Int,
-    team1Color: Color,
-    team2Color: Color
-) {
-    val colors = BouncerThemeV2.colors
-    val total = (team1Wins + team2Wins + draws).coerceAtLeast(1)
-    val team1Percent = team1Wins.toFloat() / total
-    val team2Percent = team2Wins.toFloat() / total
-    
-    // Animated values
-    val animatedTeam1 by animateFloatAsState(
-        targetValue = team1Percent,
-        animationSpec = tween(1000, easing = FastOutSlowInEasing),
-        label = "team1Bar"
+private fun MeetingRow(match: HistoricalMatch) {
+    val winner = match.winner
+    val margin = match.margin
+    val date = remember(match.date) { meetingDate(match.date) }
+    val how = if (winner != null) margin?.let { stringResource(R.string.match_line_by, it) } else null
+    LineRow(
+        title = when {
+            winner != null -> stringResource(R.string.h2h_won, teamShortName(winner))
+            else -> margin?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.h2h_no_winner)
+        },
+        detail = listOfNotNull(how, date.takeIf { it.isNotBlank() }).joinToString(", "),
+        leading = {
+            if (winner != null) TeamCrest(teamName = winner, size = LINE_CREST, bare = true) else Spacer(Modifier.size(LINE_CREST))
+        },
     )
-    val animatedTeam2 by animateFloatAsState(
-        targetValue = team2Percent,
-        animationSpec = tween(1000, easing = FastOutSlowInEasing),
-        label = "team2Bar"
-    )
-
-    Column {
-        // Percentages
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                "${(team1Percent * 100).toInt()}%",
-                color = team1Color,
-                style = BouncerThemeV2.typography.bodyMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "${(team2Percent * 100).toInt()}%",
-                color = team2Color,
-                style = BouncerThemeV2.typography.bodyMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        // Bar
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(5.dp))
-        ) {
-            val barHeight = size.height
-            
-            // Background
-            drawRoundRect(
-                color = colors.surfaceVariant,
-                size = size,
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
-            )
-            
-            // Team 1 bar
-            if (animatedTeam1 > 0) {
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            team1Color,
-                            team1Color.copy(alpha = 0.7f)
-                        )
-                    ),
-                    size = Size(size.width * animatedTeam1, barHeight),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
-                )
-            }
-            
-            // Team 2 bar (from right)
-            if (animatedTeam2 > 0) {
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            team2Color.copy(alpha = 0.7f),
-                            team2Color
-                        )
-                    ),
-                    topLeft = Offset(size.width * (1 - animatedTeam2), 0f),
-                    size = Size(size.width * animatedTeam2, barHeight),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
-                )
-            }
-        }
-    }
 }
 
-@Composable
-private fun StatColumn(
-    label: String,
-    value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector
-) {
-    val colors = BouncerThemeV2.colors
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = colors.textSecondary,
-            modifier = Modifier.size(18.dp)
-        )
-        Text(
-            value,
-            color = colors.onSurface,
-            style = BouncerThemeV2.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            label,
-            color = colors.textSecondary,
-            style = BouncerThemeV2.typography.labelMedium,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Composable
-private fun LastFiveResults(
-    results: List<String>,
-    team1Name: String,
-    team2Name: String,
-    team1Color: Color,
-    team2Color: Color
-) {
-    val colors = BouncerThemeV2.colors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        results.take(5).forEach { result ->
-            val (color, text) = when (result) {
-                "W1" -> team1Color to team1Name
-                "W2" -> team2Color to team2Name
-                else -> colors.textSecondary to "D"
-            }
-            
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(color.copy(alpha = 0.15f), BouncerThemeV2.shapes.medium)
-                    .border(1.dp, color.copy(alpha = 0.3f), BouncerThemeV2.shapes.medium),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text,
-                    color = color,
-                    style = BouncerThemeV2.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-        
-        // Fill remaining slots if less than 5
-        repeat(5 - results.size.coerceAtMost(5)) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(colors.surfaceVariant, BouncerThemeV2.shapes.medium)
-                    .border(0.5.dp, colors.divider, BouncerThemeV2.shapes.medium),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "-",
-                    color = colors.textSecondary,
-                    style = BouncerThemeV2.typography.labelMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScoreRecords(
-    team1Name: String,
-    team2Name: String,
-    team1Highest: String,
-    team2Highest: String,
-    team1Lowest: String,
-    team2Lowest: String,
-    team1Color: Color,
-    team2Color: Color
-) {
-    val colors = BouncerThemeV2.colors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        // Highest scores
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
-            Text(
-                stringResource(R.string.h2h_highest_score),
-                color = colors.textSecondary,
-                style = BouncerThemeV2.typography.bodySmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(team1Name, color = team1Color, style = BouncerThemeV2.typography.bodySmall, fontWeight = FontWeight.Bold)
-                Text(": ", color = colors.textSecondary, style = BouncerThemeV2.typography.bodySmall)
-                Text(team1Highest, color = colors.onSurface, style = BouncerThemeV2.typography.bodyMedium, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(team2Name, color = team2Color, style = BouncerThemeV2.typography.bodySmall, fontWeight = FontWeight.Bold)
-                Text(": ", color = colors.textSecondary, style = BouncerThemeV2.typography.bodySmall)
-                Text(team2Highest, color = colors.onSurface, style = BouncerThemeV2.typography.bodyMedium, fontWeight = FontWeight.Bold)
-            }
-        }
-        
-        // Divider
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(60.dp)
-                .background(colors.divider)
-        )
-        
-        // Lowest scores
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.End
-        ) {
-            Text(
-                stringResource(R.string.h2h_lowest_score),
-                color = colors.textSecondary,
-                style = BouncerThemeV2.typography.bodySmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(team1Lowest, color = colors.onSurface, style = BouncerThemeV2.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                Text(" :", color = colors.textSecondary, style = BouncerThemeV2.typography.bodySmall)
-                Text(team1Name, color = team1Color, style = BouncerThemeV2.typography.bodySmall, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(team2Lowest, color = colors.onSurface, style = BouncerThemeV2.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                Text(" :", color = colors.textSecondary, style = BouncerThemeV2.typography.bodySmall)
-                Text(team2Name, color = team2Color, style = BouncerThemeV2.typography.bodySmall, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-/**
- * Compact Head-to-Head summary for match cards
- */
-@Composable
-fun HeadToHeadChip(
-    team1Wins: Int,
-    team2Wins: Int,
-    team1Abbrev: String,
-    team2Abbrev: String,
-    modifier: Modifier = Modifier
-) {
-    val colors = BouncerThemeV2.colors
-    Surface(
-        modifier = modifier,
-        color = BouncerThemeV2.colors.surfaceVariant,
-        shape = BouncerThemeV2.shapes.small,
-        border = BorderStroke(0.5.dp, colors.divider)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.CompareArrows,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                "$team1Abbrev $team1Wins-$team2Wins $team2Abbrev",
-                color = colors.textSecondary,
-                style = BouncerThemeV2.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-    }
-}
+/** "8 Nov 2025" from the pair file's "2025-11-08"; anything else as it came. */
+internal fun meetingDate(iso: String): String =
+    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("d MMM yyyy")) }.getOrDefault(iso)

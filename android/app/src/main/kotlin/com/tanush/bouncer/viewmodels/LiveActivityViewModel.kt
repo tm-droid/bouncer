@@ -338,12 +338,16 @@ class LiveActivityViewModel(
     fun setAndFetchMatches(status: String) {
         breadcrumb("user.action", "Status changed to: $status")
         _selectedStatus.value = status
-        matchesForStatus(cachedMatches, status)?.let { filterAndEmitMatches(it) }
+        val held = matchesForStatus(cachedMatches, status)
+        // Emptied too when there is nothing yet: the last tab's matches stood in for this one's.
+        filterAndEmitMatches(held.orEmpty())
 
         val missing = statusesToFetch(status).filterNot(freshStatuses::contains)
         if (missing.isNotEmpty()) {
+            if (held == null) _isLoading.value = true
             viewModelScope.launch(bouncerExceptionHandler) {
                 showFailures(updateAll(missing))
+                if (_selectedStatus.value == status) _isLoading.value = false
             }
         }
 

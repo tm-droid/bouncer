@@ -60,6 +60,15 @@ class HeaderCollapseTest {
     }
 
     @Test
+    fun `collapse closes it, and a pull down opens it again`() {
+        val math = HeaderCollapseMath(range = 100f)
+        math.collapse()
+        assertEquals(1f, math.fraction, 0f)
+        math.consumePost(40f)
+        assertEquals(-60f, math.offset, 0f)
+    }
+
+    @Test
     fun `a slow release settles to the nearer end`() {
         val m = math()
         m.consumePre(-30f)

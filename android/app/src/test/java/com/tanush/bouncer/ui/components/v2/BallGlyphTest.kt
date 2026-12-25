@@ -49,4 +49,19 @@ class BallGlyphTest {
         assertEquals(BallGlyphKind.RUNS, ballGlyphKindOf("1"))
         assertEquals(BallGlyphKind.RUNS, ballGlyphKindOf("3"))
     }
+
+    @Test
+    fun `runs off a delivery follow Cricbuzz's notation`() {
+        val runs = listOf("0", ".", "4", "W", "W1", "Wd", "Wd3", "Nb", "N1", "B2", "L1").associateWith(::glyphRuns)
+        assertEquals(
+            mapOf(
+                "0" to 0, "." to 0, "4" to 4, "W" to 0, "W1" to 1, "Wd" to 1, "Wd3" to 3, "Nb" to 1,
+                // The figure is off the bat; the no-ball itself is the other run.
+                "N1" to 2,
+                "B2" to 2, "L1" to 1,
+            ),
+            runs,
+        )
+        assertEquals("an unnamed ball is unknown, not a dot", null, glyphRuns("\u2013"))
+    }
 }

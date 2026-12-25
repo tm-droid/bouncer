@@ -92,8 +92,9 @@ object TeamColorRegistry {
      * True when [teamName] has a real colour here — curated or crest-derived — rather than the
      * neutral fallback.
      *
-     * Fuzzy matching is by whole words and needs a key of [MIN_FUZZY_KEY] characters: substring
-     * matching let "oman" claim "romania", and a two-letter code like "LL" claim Royal Challengers.
+     * Beyond an exact name, only a side of a known team matches ("India A", "Pakistan U19"), by whole
+     * words and from [MIN_FUZZY_KEY] characters: looser rules let "oman" claim "romania", a code like
+     * "LL" claim Royal Challengers, and "Punjab" wear Punjab Kings' red.
      */
     fun isKnown(teamName: String?): Boolean = !teamName.isNullOrBlank() && resolve(teamName) != null
 
@@ -117,15 +118,7 @@ object TeamColorRegistry {
         CURATED_TEAM_COLORS[key]?.let { return it }
         extracted[key]?.let { return it }
         if (key.length < MIN_FUZZY_KEY) return null
-        return fuzzy(CURATED_TEAM_COLORS, key) ?: fuzzy(extracted, key)
-    }
-
-    /** "India A" and "England Lions" take their parent's colours; "Romania" does not take Oman's. */
-    private fun fuzzy(table: Map<String, Pair<Color, Color>>, key: String): Pair<Color, Color>? {
-        val padded = " $key "
-        return table.entries.firstOrNull { (name, _) ->
-            padded.contains(" $name ") || " $name ".contains(padded)
-        }?.value
+        return parentSideColours(CURATED_TEAM_COLORS, key) ?: parentSideColours(extracted, key)
     }
 
     private fun buildTeamColors(primaryRaw: Color, secondaryRaw: Color, ground: Ground): TeamColors {

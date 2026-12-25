@@ -138,10 +138,11 @@ internal fun cricsheetH2H(json: String, team1: String, team2: String, matchType:
 
     val meetings = (root["m"] as? JsonArray).orEmpty().mapNotNull { meetingOf(it, sides, swapped, team1, team2) }
         .filter { it.first == format }
-    return pairOf(chosen, counters, meetings, team1, team2)
+    return pairOf(format, chosen, counters, meetings, team1, team2)
 }
 
 private fun pairOf(
+    format: String,
     chosen: Counters,
     counters: Map<String, Counters>,
     meetings: List<Triple<String, HistoricalMatch, String>>,
@@ -154,25 +155,15 @@ private fun pairOf(
         team1Wins = chosen.wins1,
         team2Wins = chosen.wins2,
         draws = chosen.draws,
-        team1HomeWins = 0,
-        team2HomeWins = 0,
         lastFiveResults = meetings.take(LAST_MEETINGS).map { it.third },
-        // Pair files carry no scores, so these stay blank and the card leaves the records out.
-        team1HighestScore = "",
-        team2HighestScore = "",
-        team1LowestScore = "",
-        team2LowestScore = "",
         lastWinner = recent.firstOrNull()?.winner,
         noResults = chosen.noResults,
         ties = chosen.ties,
+        format = format,
     )
     val history = HeadToHeadHistory(
         team1Name = team1,
         team2Name = team2,
-        totalMatches = chosen.played,
-        team1Wins = chosen.wins1,
-        team2Wins = chosen.wins2,
-        noResults = chosen.noResults,
         recentMatches = recent,
         formatStats = counters.mapValues { (f, c) -> FormatStats(f, c.played, c.wins1, c.wins2) },
     )
@@ -195,10 +186,7 @@ private fun meetingOf(
     val name = listOf(team1, team2).getOrNull(side)
     val chip = HistoricalMatch(
         date = (cells.getOrNull(1) as? JsonPrimitive)?.content.orEmpty(),
-        venue = "",
         winner = name,
-        team1Score = "-",
-        team2Score = "-",
         format = format,
         margin = (cells.getOrNull(4) as? JsonPrimitive)?.takeIf { it.isString }?.content,
     )

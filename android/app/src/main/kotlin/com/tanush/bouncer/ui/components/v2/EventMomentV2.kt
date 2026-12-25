@@ -40,8 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.theme.BouncerMotion
+import com.tanush.bouncer.ui.theme.v2.BouncerColorsV2
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.ui.theme.v2.CricketEventColors
 import kotlinx.coroutines.delay
 
 /** The balls that earn a moment. Everything else is a score tick only. */
@@ -65,11 +65,14 @@ fun ballEventOf(ball: String): BallEvent? {
 fun newBallEvent(prev: List<String>?, current: List<String>): BallEvent? =
     if (prev != null && current.isNotEmpty() && current != prev) ballEventOf(current.last()) else null
 
-fun CricketEventColors.colorFor(event: BallEvent): Color = when (event) {
-    BallEvent.Four -> four
-    BallEvent.Six -> six
-    BallEvent.Wicket -> wicket
+private fun kindOf(event: BallEvent): BallGlyphKind = when (event) {
+    BallEvent.Four -> BallGlyphKind.FOUR
+    BallEvent.Six -> BallGlyphKind.SIX
+    BallEvent.Wicket -> BallGlyphKind.WICKET
 }
+
+/** The chip's colour, which the header's tint shares. */
+internal fun eventFill(event: BallEvent, colors: BouncerColorsV2): Color = ballLook(kindOf(event), colors).fill
 
 private val GLYPH_SIZE = 22.dp
 private const val SIX_ARC_LIFT = 0.15f
@@ -77,8 +80,8 @@ private const val BAIL_LIFT = 0.25f
 private const val BAIL_TILT_DEGREES = 35f
 
 /**
- * The peak of a live ball, drawn over the score header: a large ball chip (event colour, as on the
- * over strip) with a small glyph of what happened — the six's arc out of frame, the four running to
+ * The peak of a live ball, drawn over the score header: a large ball chip (coloured as [BallChip]
+ * colours it) with a small glyph of what happened — the six's arc out of frame, the four running to
  * the rope, the bails coming off. One event, one motion, built from the three motion durations and
  * the critically damped spring, never overshooting. Under reduced motion the chip appears and
  * leaves without moving, so the event still reads. The header owns how long it stays.
@@ -102,7 +105,6 @@ fun EventMomentV2(moment: EventMoment?, modifier: Modifier = Modifier) {
 
 @Composable
 private fun EventChip(moment: EventMoment, animate: Boolean) {
-    val cricket = BouncerThemeV2.colors.cricket
     val spacing = BouncerThemeV2.spacing
     val progress = remember(moment.id) { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(moment.id) {
@@ -110,9 +112,9 @@ private fun EventChip(moment: EventMoment, animate: Boolean) {
         delay(BouncerMotion.Duration.Brisk.toLong())
         progress.animateTo(1f, tween(BouncerMotion.Duration.Measured, easing = FastOutSlowInEasing))
     }
-    val fill = cricket.colorFor(moment.event)
-    // Same ink rule as the over strip's chips, so a bright fill (dark mode's green) gets dark text.
-    val ink = ballChipInk(fill)
+    val look = ballLook(kindOf(moment.event), BouncerThemeV2.colors)
+    val fill = look.fill
+    val ink = look.ink
     Row(
         // The header's live region already announces the new score; the chip is not read twice.
         modifier = Modifier

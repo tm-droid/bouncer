@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.AlertDialog
@@ -158,7 +157,7 @@ fun NotificationsOffNotice(access: NotificationAccess, modifier: Modifier = Modi
         modifier = modifier
             .fillMaxWidth()
             .background(colors.surfaceVariant, BouncerThemeV2.shapes.medium)
-            .padding(start = spacing.md, end = spacing.xs, top = spacing.xs, bottom = spacing.xs),
+            .padding(start = spacing.lg, end = spacing.xs, top = spacing.xs, bottom = spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

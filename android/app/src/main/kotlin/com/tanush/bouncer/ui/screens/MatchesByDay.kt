@@ -20,11 +20,13 @@ internal fun groupByDay(matches: List<CricketMatch>, zone: ZoneId): List<Pair<Lo
         .groupBy { Instant.ofEpochMilli(it.startDateMs!!).atZone(zone).toLocalDate() }
         .toList()
 
-/** "Today", "Tomorrow", "Yesterday", or a short date, with the year when it is not this one. */
+/** "Today", "Tomorrow", "Yesterday", "Sunday" for the week ahead, or a short date, with the year when it is not this one. */
 internal fun dayLabel(day: LocalDate, today: LocalDate, locale: Locale = Locale.getDefault()): String = when (day) {
     today -> "Today"
     today.plusDays(1) -> "Tomorrow"
     today.minusDays(1) -> "Yesterday"
+    // Short of a full week, so a weekday is never two different days.
+    in today..today.plusDays(DAYS_NAMED_AHEAD) -> day.format(DateTimeFormatter.ofPattern("EEEE", locale))
     else -> day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "EEE d MMM" else "EEE d MMM yyyy", locale))
 }
 
@@ -37,3 +39,5 @@ internal fun todayOffset(matches: List<CricketMatch>, zone: ZoneId, today: Local
     val target = days.indexOfFirst { !it.first.isBefore(today) }.let { if (it == -1) days.lastIndex else it }
     return days.take(target.coerceAtLeast(0)).sumOf { 1 + it.second.size }
 }
+
+private const val DAYS_NAMED_AHEAD = 6L

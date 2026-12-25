@@ -481,7 +481,7 @@ class MatchDetailViewModel(
         } finally {
             _uiState.update { it.copy(scorecardLoading = false) }
         }
-        _uiState.loadPastOvers(match, pastSource)
+        _uiState.loadPastOvers(match, pastSource, liveSource)
     }
 
     private suspend fun loadCommentaryFeed() {
@@ -600,7 +600,9 @@ class MatchDetailViewModel(
         // Judged from the state BEFORE this payload, so the update that finishes the match still
         // lands and only the re-reads of that frozen row afterwards are ignored. See [UiState.merge].
         val alreadyOver = isMatchOver(match, _uiState.value.liveStatus)
-        _uiState.update { st -> st.merge(p, alreadyOver).withScoreStamp(st, System.currentTimeMillis()) }
+        _uiState.update { st ->
+            st.merge(p, alreadyOver).unlessBehind(match, detailUpdatedAtMs).withScoreStamp(st, System.currentTimeMillis())
+        }
         if (alreadyOver) return
         p.batsmen.forEach { handleBatsmanMilestone(it, announce = !opening) }
     }
@@ -778,7 +780,7 @@ private fun milestoneTypeFor(runs: Int): MilestoneType? = when {
  * Top-level rather than a method so the ViewModel stays under detekt's TooManyFunctions
  * threshold, which is also why the heartbeat loop itself is inlined in `init`.
  */
-private fun isMatchOver(match: CricketMatch, liveStatus: String?): Boolean =
+internal fun isMatchOver(match: CricketMatch, liveStatus: String?): Boolean =
     match.isCompleted || MatchStatusClassifier.classify(liveStatus) == StatusSignal.TERMINAL
 
 /**

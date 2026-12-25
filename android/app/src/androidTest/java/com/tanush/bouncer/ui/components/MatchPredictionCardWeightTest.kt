@@ -10,7 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Pins the impact bar in `PredictionFactorRow` against the three impacts that used to crash it.
+ * Pins the factor rows against the three impacts that used to crash them, when each had a bar.
  *
  * The bar was two `Modifier.weight` children splitting `impact` against `1f - impact`, and Compose
  * requires every weight to be strictly positive. The producer at the time (a run-rate factor, since

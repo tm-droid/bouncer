@@ -25,13 +25,13 @@ class MatchTabsTest {
     }
 
     @Test
-    fun `a match in play opens on Live and keeps Scorecard and Commentary before anything arrives`() {
+    fun `a match in play opens on Live and keeps Scorecard before anything arrives`() {
         assertEquals(
-            listOf(LIVE, SCORECARD, COMMENTARY, GRAPHS, SQUADS, INFO, HIGHLIGHTS),
+            listOf(LIVE, SCORECARD, GRAPHS, SQUADS, INFO, HIGHLIGHTS),
             matchTabsFor(MatchPhase.IN_PLAY, everything),
         )
         // Scorecard's empty state is where the retry is, so it stays.
-        assertEquals(listOf(LIVE, SCORECARD, COMMENTARY, INFO), matchTabsFor(MatchPhase.IN_PLAY, nothing))
+        assertEquals(listOf(LIVE, SCORECARD, INFO), matchTabsFor(MatchPhase.IN_PLAY, nothing))
     }
 
     @Test
@@ -65,6 +65,12 @@ class MatchTabsTest {
     fun `the Live tab becomes Summary when the match ends under it`() {
         val finished = matchTabsFor(MatchPhase.FINISHED, everything)
         assertEquals(finished.indexOf(SUMMARY), pageFor(finished, LIVE))
+    }
+
+    @Test
+    fun `Commentary becomes Live when play starts under it`() {
+        val playing = matchTabsFor(MatchPhase.IN_PLAY, everything)
+        assertEquals(playing.indexOf(LIVE), pageFor(playing, COMMENTARY))
     }
 
     @Test

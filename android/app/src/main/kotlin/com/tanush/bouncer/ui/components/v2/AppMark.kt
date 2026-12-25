@@ -18,8 +18,8 @@ import com.tanush.bouncer.R
 /**
  * The app's own mark — the launcher icon's two layers, as the home screen draws them.
  *
- * The foreground is a black mark on a transparent canvas, so it needs its background layer under it
- * or it reads as a black blot in dark mode. Adaptive-icon layers are 108dp with the visible 72dp in
+ * The foreground is a gold mark on a transparent canvas, so it needs its background layer under it
+ * or it is lost on a white page. Adaptive-icon layers are 108dp with the visible 72dp in
  * the middle, so both are drawn at 1.5x the tile and clipped to it. This replaces the stock Material
  * cricket glyph About and Update used for a logo.
  */

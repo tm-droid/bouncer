@@ -6,60 +6,62 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Complete light + dark color palettes for Bouncer V2.
- * Accent: gold, for things you can tap and for the wordmark. Data — scores, names, statuses — is
- * always neutral ink.
+ * Black, white and gold. White cards on a pale grey page (or charcoal on black), text in two inks, and a
+ * black match header in both modes ([OnBlack]) where the score is gold. Gold is Bouncer's own colour: the
+ * name, the score being added to, the bat, a six, and the line under the selected tab. What you can tap is
+ * drawn in the text colour ([BouncerColorsV2.primary]).
  *
  * Contrast is a hard requirement, not a preference: every foreground/background pair defined here
- * is asserted against WCAG in `LightModeContrastTest`. The light palette used to fail badly —
- * `primary` (#E0B74F) measures 1.74:1 against white, so gold text and icons were invisible — which
- * is why [BouncerColorsV2.primaryText] exists as a separate role.
+ * is asserted against WCAG in `LightModeContrastTest`.
  */
 
 // ─── Raw palette ──────────────────────────────────────────
 
 // Gold accent
-val Gold700 = Color(0xFFE0B74F)
-val Gold800 = Color(0xFFAF8327)
-val Gold300 = Color(0xFFF3DB93)
-val GoldContainer = Color(0xFFFDF3C0)
-val GoldContainerDark = Color(0xFF34270D)
+val Gold300 = Color(0xFFF0C65A)
+
+/** Gold as a fill: a six, a progress bar, the line under the selected tab. Always under [Ink]. */
+val GoldFill = Color(0xFFEDBB3A)
+
+/** Gold as a mark or a large word on a light surface: the wordmark, the bat, a chart line. 3:1 and over. */
+val GoldMark = Color(0xFFA87400)
 
 /**
  * Foreground-safe gold. 5.34:1 on [White] and 5.12:1 on [Gray50] — AA for body text.
  *
- * [Gold700] is a *fill* colour: it pairs with a dark ink at 10.6:1 and is correct behind text, but
- * as ink itself on a light surface it is unreadable. Light mode uses this wherever gold is the ink.
+ * The bright gold of the app icon is unreadable as ink on a light surface; light mode uses this
+ * wherever gold is text.
  */
 val GoldText = Color(0xFF8A6516)
 
-// Neutrals — light
+/** Near-black: light mode's text and accent, and the text on every bright fill. */
+val Ink = Color(0xFF17171A)
+
+// Neutrals — light. The page is a cool grey so that white cards stand on it without a border.
 val White = Color(0xFFFFFFFF)
-val Gray50 = Color(0xFFFAFAFA)
-val Gray100 = Color(0xFFF5F5F5)
-val Gray200 = Color(0xFFE5E7EB)
-val Gray300 = Color(0xFFD1D5DB)
-val Gray400 = Color(0xFF9CA3AF)
-val Gray500 = Color(0xFF6B7280)
-val Gray600 = Color(0xFF4B5563)
-val Gray900 = Color(0xFF1A1A1A)
+val Gray50 = Color(0xFFEFF0F2)
+val Gray100 = Color(0xFFEDEEF1)
+val Gray200 = Color(0xFFE6E7EA)
+val Gray300 = Color(0xFFD2D4D9)
+val Gray400 = Color(0xFF9FA1A8)
+val Gray500 = Color(0xFF63656D)
+val Gray600 = Color(0xFF5F6168)
+val Gray900 = Ink
 
 // Neutrals — dark
-val DarkBg = Color(0xFF0C1015)
-val DarkSurface = Color(0xFF161C26)
-val DarkSurfaceVariant = Color(0xFF202834)
-val DarkBorder = Color(0xFF2B3442)
-// Neutral greys. These were a cream #FCF7ED and a tan #C1B08D, which tinted every line of text in
-// dark mode toward the gold accent — a warm-cream palette reads as a default, not a choice, and it
-// left gold with nothing to stand apart from.
-val DarkTextPrimary = Color(0xFFECEEF1)
-val DarkTextSecondary = Color(0xFFA0A7B2)
+val DarkBg = Color(0xFF0A0A0B)
+val DarkSurface = Color(0xFF18181A)
+val DarkSurfaceVariant = Color(0xFF2A2A2E)
+val DarkBorder = Color(0xFF404045)
+val DarkTextPrimary = Color(0xFFF5F5F6)
+val DarkTextSecondary = Color(0xFFB7B8BD)
 
 // Semantic
-val LiveRed = Color(0xFFDC2626)
-val LiveRedDark = Color(0xFFEF4444)
+val LiveRed = Color(0xFFD7152A)
+val LiveRedDark = Color(0xFFFF5C68)
 val WinGreen = Color(0xFF16A34A)
-val WinGreenDark = Color(0xFF22C55E)
-val WinGreenText = Color(0xFF15803D)
+val WinGreenDark = Color(0xFF4CC588)
+val WinGreenText = Color(0xFF12753F)
 val ScheduledGray = Color(0xFF9CA3AF)
 
 // Extras
@@ -94,7 +96,7 @@ data class CricketEventColors(
 val LightCricketEventColors = CricketEventColors(
     wicket = LiveRed,
     four = WinGreenText,
-    six = Color(0xFF6D28D9),
+    six = GoldText,
     wide = Color(0xFFB45309),
     noBall = Color(0xFFC2410C),
     maiden = Color(0xFF0F766E),
@@ -107,8 +109,8 @@ val LightCricketEventColors = CricketEventColors(
 
 val DarkCricketEventColors = CricketEventColors(
     wicket = LiveRedDark,
-    four = WinGreenDark,
-    six = Color(0xFF8B5CF6),
+    four = Color(0xFF2FA566),
+    six = Gold300,
     wide = Color(0xFFFBBF24),
     noBall = Color(0xFFFB923C),
     maiden = Color(0xFF2DD4BF),
@@ -124,16 +126,24 @@ data class BouncerColorsV2(
     /** True for [DarkColors]. Read it instead of comparing palette identity — a `.copy()` breaks that. */
     val isDark: Boolean,
 
-    // Brand
+    /** Gold as a mark: the wordmark, the bat beside whoever is at the crease, a chart line. */
+    val batting: Color,
+    /** Gold as a fill, for [Ink] to sit on: a six, a progress bar, the line under the selected tab. */
+    val gold: Color,
+
+    // Selection and action
     val primary: Color,
     val primaryDark: Color,
     val primaryContainer: Color,
     val onPrimary: Color,
 
-    /**
-     * Gold as *ink* — accent text, icons, hairlines. Distinct from [primary], which is a fill.
-     * On light surfaces the two must differ or the accent is unreadable.
-     */
+    /** The ball that took a wicket: one red in both modes, dark enough for a white W. */
+    val wicketBall: Color = LiveRed,
+
+    /** A switch that is off, and anything else that must be seen without being read. */
+    val track: Color,
+
+    /** The accent as text: links, the selected tab, action labels. */
     val primaryText: Color,
 
     // Backgrounds & surfaces
@@ -149,9 +159,13 @@ data class BouncerColorsV2(
     // Borders & dividers
     val border: Color,
     val divider: Color,
+    /** Between rows inside one card, where [divider] would cut the card up. */
+    val hairline: Color,
 
     // Semantic
     val live: Color,
+    /** Play is held up: rain, bad light. Words only, and only then. */
+    val delayed: Color,
     val win: Color,
     val scheduled: Color,
     val error: Color,
@@ -184,11 +198,15 @@ data class BouncerColorsV2(
 val LightColors = BouncerColorsV2(
     isDark = false,
 
-    primary = Gold700,
-    primaryDark = Gold800,
-    primaryContainer = GoldContainer,
-    onPrimary = DarkBg,
-    primaryText = GoldText,
+    batting = GoldMark,
+    gold = GoldFill,
+
+    primary = Ink,
+    primaryDark = Ink,
+    primaryContainer = Gray200,
+    onPrimary = White,
+    track = Color(0xFF8E9098),
+    primaryText = Ink,
 
     background = Gray50,
     surface = White,
@@ -201,16 +219,17 @@ val LightColors = BouncerColorsV2(
     // Was Gray200/DividerLight. A #F0F0F0 divider on a #FAFAFA page is 1.09:1 — it did not render.
     border = Gray400,
     divider = Gray300,
+    hairline = Color(0xFFE6E7EA),
 
     live = LiveRed,
+    delayed = Color(0xFFB45309),
     win = WinGreenText,
     scheduled = ScheduledGray,
     error = LiveRed,
 
-    // The bar is the page, not a brand slab. It was GoldText (#8A6516), which painted a mustard band
-    // across the top of every screen; the wordmark now carries the gold on its own.
-    topBar = White,
-    onTopBar = GoldText,
+    // The page's own colour: a plain title bar is not a card.
+    topBar = Gray50,
+    onTopBar = Ink,
     onTopBarMuted = Gray600,
 
     scrim = ScrimDark,
@@ -226,11 +245,15 @@ val LightColors = BouncerColorsV2(
 val DarkColors = BouncerColorsV2(
     isDark = true,
 
-    primary = Gold300,
-    primaryDark = Gold700,
-    primaryContainer = GoldContainerDark,
-    onPrimary = Gray900,
-    primaryText = Gold300,
+    batting = Gold300,
+    gold = Gold300,
+
+    primary = DarkTextPrimary,
+    primaryDark = DarkTextPrimary,
+    primaryContainer = DarkSurfaceVariant,
+    onPrimary = Ink,
+    track = Color(0xFF6B6C73),
+    primaryText = DarkTextPrimary,
 
     background = DarkBg,
     surface = DarkSurface,
@@ -242,17 +265,16 @@ val DarkColors = BouncerColorsV2(
 
     border = DarkBorder,
     divider = DarkSurfaceVariant,
+    hairline = Color(0xFF2D2D31),
 
     live = LiveRedDark,
+    delayed = Color(0xFFF5B84B),
     win = WinGreenDark,
     scheduled = ScheduledGray,
     error = LiveRedDark,
 
-    // Same as the background: a separately tinted bar made one more band above the content.
     topBar = DarkBg,
-    // Gold title on near-black is the shipped dark bar; onTopBar carries it so the component does
-    // not have to branch on mode.
-    onTopBar = Gold300,
+    onTopBar = DarkTextPrimary,
     onTopBarMuted = DarkTextSecondary,
 
     scrim = ScrimDark,
@@ -263,6 +285,27 @@ val DarkColors = BouncerColorsV2(
     shimmerHighlight = DarkBorder,
 
     cricket = DarkCricketEventColors,
+)
+
+/**
+ * The black the match header, and Home's leading match, are drawn on in both modes. The dark palette, a
+ * shade warmer and with its own hairline, so everything drawn on it follows without knowing. In dark mode
+ * the header is the cards' own charcoal instead: two near-blacks on one screen read as a mistake.
+ */
+val BlackColors = DarkColors.copy(
+    background = Color(0xFF151514),
+    surface = Color(0xFF151514),
+    surfaceVariant = Color(0xFF30302D),
+    onBackground = White,
+    onSurface = White,
+    primary = White,
+    primaryText = White,
+    textSecondary = Color(0xFFB9B9B6),
+    hairline = Color(0xFF33332F),
+    divider = Color(0xFF33332F),
+    topBar = Color(0xFF151514),
+    onTopBar = White,
+    onTopBarMuted = White,
 )
 
 val LocalBouncerColorsV2 = staticCompositionLocalOf { LightColors }

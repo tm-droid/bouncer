@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bold cut of the variable file, for the share card, which draws on a plain Canvas. -->
+<font-family xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font
+        app:font="@font/nunito"
+        app:fontStyle="normal"
+        app:fontVariationSettings="'wght' 800"
+        app:fontWeight="800" />
+</font-family>

@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
@@ -26,14 +25,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
- * Text tabs on the header colour with a hairline under them — the shape Home's status tabs use, so
- * a screen that switches between views of one list reads the same everywhere. Gold marks only the
- * selected tab. [trailing] sits at the end of the row, for a menu that narrows the selected view.
+ * Text tabs on the page itself — the shape Home's status tabs use, so
+ * a screen that switches between views of one list reads the same everywhere. The selected
+ * tab is in full ink. [trailing] sits at the end of the row, for a menu that narrows the selected view.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,13 +55,10 @@ fun TextTabBarV2(
                 modifier = Modifier.weight(1f),
                 containerColor = colors.topBar,
                 contentColor = colors.onSurface,
-                edgePadding = BouncerThemeV2.spacing.xs,
+                edgePadding = TAB_EDGE,
+                minTabWidth = 0.dp,
                 indicator = {
-                    TabRowDefaults.PrimaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = true),
-                        width = Dp.Unspecified,
-                        color = colors.primaryText,
-                    )
+                    TabUnderline(Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = true))
                 },
                 divider = {},
             ) {
@@ -66,7 +66,7 @@ fun TextTabBarV2(
                     Tab(
                         selected = index == selectedIndex,
                         onClick = { onSelect(index) },
-                        text = { Text(tab, style = BouncerThemeV2.typography.labelLarge) },
+                        text = { TabLabel(tab, selected = index == selectedIndex) },
                         selectedContentColor = colors.primaryText,
                         unselectedContentColor = colors.textSecondary,
                     )
@@ -74,13 +74,42 @@ fun TextTabBarV2(
             }
             trailing()
         }
-        HorizontalDivider(color = colors.divider)
     }
 }
 
 /**
- * A one-of-many picker shown as its current value and a caret: "2025 ▾", "Most runs ▾". The label is
- * gold because tapping it is the affordance; the options are neutral except the selected one.
+ * A tab's word. It always takes the width of its bold self, so the tabs after it do not shift when it is
+ * chosen.
+ */
+@Composable
+internal fun TabLabel(text: String, selected: Boolean) {
+    val style = BouncerThemeV2.typography.titleSmall
+    Box {
+        Text(text, style = style, fontWeight = FontWeight.ExtraBold, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
+        Text(
+            text = text,
+            style = style,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Normal,
+            color = if (selected) BouncerThemeV2.colors.onSurface else BouncerThemeV2.colors.textSecondary,
+        )
+    }
+}
+
+/** The gold line under the chosen tab. */
+@Composable
+internal fun TabUnderline(modifier: Modifier) {
+    TabRowDefaults.PrimaryIndicator(
+        modifier = modifier,
+        width = Dp.Unspecified,
+        height = 3.dp,
+        color = BouncerThemeV2.colors.batting,
+        shape = RoundedCornerShape(2.dp),
+    )
+}
+
+/**
+ * A one-of-many picker shown as its current value and a caret: "2025 ▾", "Most runs ▾". The caret
+ * is the affordance; the chosen option carries a tick.
  */
 @Composable
 fun <T> TextMenuV2(
@@ -143,3 +172,6 @@ private fun <T> MenuOptions(
         )
     }
 }
+
+/** The first tab's word starts where the cards' text does: a tab already pads itself by 16dp. */
+internal val TAB_EDGE = 8.dp

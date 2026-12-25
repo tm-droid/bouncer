@@ -11,13 +11,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -25,26 +23,32 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanush.bouncer.R
 import com.tanush.bouncer.models.NewsArticleData
 import com.tanush.bouncer.ui.components.v2.BouncerTopBarV2
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
 import com.tanush.bouncer.ui.components.v2.DelayedSkeleton
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.components.v2.NewsImage
 import com.tanush.bouncer.ui.components.v2.ShimmerBox
+import com.tanush.bouncer.ui.components.v2.cardPart
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.openLink
 import com.tanush.bouncer.utils.shareText
 import com.tanush.bouncer.viewmodels.NewsViewModel
 
 /**
- * One article: its photograph and credit, what kind of story it is, the headline, who published it
- * and when, then the text in one reading style.
+ * One article, as one card: its photograph and credit, the headline, what kind of story it is and who
+ * published it when, then the text in one reading style. The bar names the series or match it is about.
  */
 @Composable
 fun NewsDetailScreenV2(
@@ -55,12 +59,11 @@ fun NewsDetailScreenV2(
     val articleBody by viewModel.articleBody.collectAsStateWithLifecycle()
     val isLoadingArticle by viewModel.isLoadingArticle.collectAsStateWithLifecycle()
     val articleBodyError by viewModel.articleBodyError.collectAsStateWithLifecycle()
-    val spacing = BouncerThemeV2.spacing
 
     Scaffold(
         topBar = {
             BouncerTopBarV2(
-                title = stringResource(R.string.news_article),
+                title = article?.context?.takeIf { it.isNotBlank() } ?: stringResource(R.string.news_news),
                 showBack = true,
                 onBack = {
                     viewModel.clearSelectedArticle()
@@ -75,7 +78,7 @@ fun NewsDetailScreenV2(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = spacing.xxl),
+            contentPadding = PaddingValues(top = CARD_GAP, bottom = 32.dp),
         ) {
             val shown = article
             if (shown == null) {
@@ -93,6 +96,7 @@ fun NewsDetailScreenV2(
                 body = ArticleBodyState(articleBody, isLoadingArticle, articleBodyError),
                 onRetry = viewModel::retryArticleBody,
             )
+            item(key = "end") { Spacer(Modifier.cardPart(first = false, last = true).height(CARD_FOOT)) }
         }
     }
 }
@@ -113,63 +117,56 @@ private fun Context.shareArticle(article: NewsArticleData) =
     shareText("${article.headline}\n${article.articleUrl}", subject = article.headline)
 
 private fun LazyListScope.articleHeader(article: NewsArticleData) {
-    if (article.imageUrl != null) {
-        item(key = "hero_image") { ArticlePhoto(article) }
+    val hasPhoto = article.imageUrl != null
+    if (hasPhoto) {
+        item(key = "hero_image") { ArticlePhoto(article, Modifier.cardPart(first = true, last = false)) }
     }
-    item(key = "headline") { ArticleHeadline(article) }
-    item(key = "divider") {
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = BouncerThemeV2.spacing.lg),
-            color = BouncerThemeV2.colors.divider,
-        )
-    }
+    item(key = "headline") { ArticleHeadline(article, Modifier.cardPart(first = !hasPhoto, last = false)) }
     if (article.intro.isNotBlank()) {
-        item(key = "intro") { Paragraph(article.intro, FontWeight.Medium) }
+        item(key = "intro") { Paragraph(article.intro, FontWeight.Bold) }
     }
 }
 
 @Composable
-private fun ArticlePhoto(article: NewsArticleData) {
-    val spacing = BouncerThemeV2.spacing
-    Column(modifier = Modifier.padding(start = spacing.lg, end = spacing.lg, top = spacing.lg)) {
+private fun ArticlePhoto(article: NewsArticleData, modifier: Modifier) {
+    Column(modifier) {
         NewsImage(
             url = article.imageUrlAt(HERO_PX_WIDTH, HERO_PX_HEIGHT),
             modifier = Modifier.fillMaxWidth().aspectRatio(HERO_ASPECT),
+            shape = RectangleShape,
         )
-        // The caption and the credit were parsed off every story and never shown.
-        val credit = listOfNotNull(article.imageCaption, article.imageCredit).joinToString(" · ")
-        if (credit.isNotBlank()) {
-            Spacer(Modifier.height(spacing.xs))
+        val credit = listOfNotNull(article.imageCaption, article.imageCredit).filter { it.isNotBlank() }.joinToString(", ")
+        if (credit.isNotEmpty()) {
             Text(
                 text = credit,
-                style = BouncerThemeV2.typography.bodySmall,
+                style = BouncerThemeV2.typography.labelMedium,
                 color = BouncerThemeV2.colors.textSecondary,
+                modifier = Modifier.padding(start = CARD_INSET, end = CARD_INSET, top = 8.dp),
             )
         }
     }
 }
 
 @Composable
-private fun ArticleHeadline(article: NewsArticleData) {
+private fun ArticleHeadline(article: NewsArticleData, modifier: Modifier) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-
-    Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.lg)) {
-        // What kind of story it is, and the series or match it belongs to.
-        val kicker = listOfNotNull(article.storyType.takeIf { it.isNotBlank() }, article.context)
-            .joinToString(" · ")
-        if (kicker.isNotBlank()) {
-            Text(text = kicker, style = typography.labelMedium, color = colors.textSecondary)
-            Spacer(Modifier.height(spacing.xs))
-        }
-        Text(text = article.headline, style = typography.headlineLarge, color = colors.onBackground)
-        // The date as well as the age: "2w ago" is all a fortnight-old story used to say.
-        val published = listOfNotNull(article.byline.takeIf { it.isNotBlank() }, article.publishedDate())
-            .joinToString(" · ")
-        if (published.isNotBlank()) {
-            Spacer(Modifier.height(spacing.sm))
-            Text(text = published, style = typography.bodyMedium, color = colors.textSecondary)
+    Column(modifier.padding(start = CARD_INSET, end = CARD_INSET, top = 14.dp, bottom = 8.dp)) {
+        Text(
+            text = article.headline,
+            style = typography.headlineMedium,
+            color = colors.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        // distinct: a story with no time gives its source as its age.
+        val about = listOf(article.storyType, article.source, newsAgeText(article)).filter { it.isNotBlank() }.distinct()
+        if (about.isNotEmpty()) {
+            Text(
+                text = about.joinToString(", "),
+                style = typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
     }
 }
@@ -181,12 +178,10 @@ private fun LazyListScope.articleBody(body: ArticleBodyState, onRetry: () -> Uni
     if (body.isLoading) {
         item(key = "body_shimmer") {
             DelayedSkeleton(isLoading = true) {
-                Column {
+                Column(Modifier.cardPart(first = false, last = false).padding(horizontal = CARD_INSET)) {
                     repeat(BODY_SKELETON_LINES) {
                         ShimmerBox(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = BouncerThemeV2.spacing.lg, vertical = BouncerThemeV2.spacing.xs),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
                             height = 16.dp,
                         )
                     }
@@ -203,6 +198,7 @@ private fun LazyListScope.articleBody(body: ArticleBodyState, onRetry: () -> Uni
                 title = stringResource(R.string.news_couldn_t_load_the_full_story),
                 subtitle = body.error,
                 onRetry = onRetry,
+                modifier = Modifier.cardPart(first = false, last = false),
             )
         }
     }
@@ -215,14 +211,16 @@ private fun LazyListScope.articleBody(body: ArticleBodyState, onRetry: () -> Uni
 /** One paragraph. The standfirst and the body share a size; the standfirst is a weight heavier. */
 @Composable
 private fun Paragraph(text: String, weight: FontWeight? = null) {
-    val spacing = BouncerThemeV2.spacing
     Text(
         text = text,
         style = BouncerThemeV2.typography.bodyLarge,
         fontWeight = weight,
-        color = BouncerThemeV2.colors.onBackground,
-        modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm),
+        color = BouncerThemeV2.colors.onSurface,
+        modifier = Modifier.cardPart(first = false, last = false).padding(horizontal = CARD_INSET, vertical = 8.dp),
     )
 }
 
 private const val BODY_SKELETON_LINES = 5
+
+/** The empty foot of the card. Any shorter than the corner radius and the corners are drawn tighter. */
+private val CARD_FOOT = 22.dp

@@ -56,9 +56,9 @@ rejects the filter). Every filtered run must name a concrete variant task — `t
 - `MatchStartTimeTest` — status-line start time, list-timestamp fallback
 
 **UI logic tests** (pure logic behind the screens, no Compose rule)
-- `MatchHeroLogicTest` — chase and Test hero lines, collapsed summary
+- `MatchHeroLogicTest`, `BoardFactsTest` — the chase line, and what the scoreboard says under the score
 - `HeaderCollapseTest` — header collapse maths and fling re-expand
-- `SummaryResultTest` — result card winner and margin
+- `SummaryPerformersTest` — who Summary says did best, and for whom
 - `ScreenStatesTest` — loading, failed, stale selection
 - `FreshnessTest` — "updated Ns ago" thresholds
 - `HomeFeaturedTest` — which match gets Home's top card

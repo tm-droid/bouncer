@@ -173,4 +173,25 @@ class OverStripTest {
 
         assertEquals(49, buildOverStrip(commentary, emptyList(), null)?.overNumber)
     }
+
+    @Test
+    fun `a wide costs a run but not a ball`() {
+        val strip = buildOverStrip(emptyList(), listOf("1", "Wd", "4", "N1"), 12)
+        assertEquals(8, strip?.runs)
+        assertEquals(4, strip?.toCome)
+    }
+
+    @Test
+    fun `the feed's own over counts the same way`() {
+        val strip = buildOverStrip(overInProgress(), emptyList(), null)
+        assertEquals(5, strip?.runs)
+        assertEquals(2, strip?.toCome)
+    }
+
+    @Test
+    fun `an unknown delivery leaves the over's runs unsaid, and a format without overs has none to come`() {
+        val strip = buildOverStrip(emptyList(), listOf("1", UNKNOWN_BALL_GLYPH), null)
+        assertNull(strip?.runs)
+        assertEquals(0, strip?.toCome)
+    }
 }

@@ -8,9 +8,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.tanush.bouncer.ui.theme.LocalBouncerColors
@@ -61,7 +62,7 @@ fun BouncerThemeV2(
         LocalBouncerElevationV2 provides elevation,
         LocalThemeModeV2 provides themeMode,
         LocalBouncerColors provides legacyColorsFor(isDark),
-        LocalColorHierarchy provides colorHierarchyFor(colors, isDark),
+        LocalColorHierarchy provides colorHierarchyFor(colors),
     ) {
         MaterialTheme(
             colorScheme = materialColorScheme,
@@ -86,7 +87,7 @@ private fun materialLight(colors: BouncerColorsV2) = lightColorScheme(
     onPrimary = colors.onPrimary,
     primaryContainer = colors.primaryContainer,
     onPrimaryContainer = Gray900,
-    inversePrimary = Gold300,
+    inversePrimary = DarkTextPrimary,
 
     secondary = Gray600,
     onSecondary = White,
@@ -95,7 +96,7 @@ private fun materialLight(colors: BouncerColorsV2) = lightColorScheme(
 
     tertiary = colors.primaryText,
     onTertiary = White,
-    tertiaryContainer = GoldContainer,
+    tertiaryContainer = Gray200,
     onTertiaryContainer = Gray900,
 
     background = colors.background,
@@ -127,22 +128,22 @@ private fun materialLight(colors: BouncerColorsV2) = lightColorScheme(
     scrim = colors.scrim,
 )
 
-private fun materialDark(colors: BouncerColorsV2) = darkColorScheme(
+internal fun materialDark(colors: BouncerColorsV2) = darkColorScheme(
     primary = colors.primary,
     onPrimary = colors.onPrimary,
     primaryContainer = colors.primaryContainer,
-    onPrimaryContainer = Gold300,
-    inversePrimary = GoldText,
+    onPrimaryContainer = DarkTextPrimary,
+    inversePrimary = Ink,
 
     secondary = DarkTextSecondary,
     onSecondary = Gray900,
     secondaryContainer = DarkSurfaceVariant,
     onSecondaryContainer = DarkTextPrimary,
 
-    tertiary = Gold300,
+    tertiary = DarkTextPrimary,
     onTertiary = Gray900,
-    tertiaryContainer = GoldContainerDark,
-    onTertiaryContainer = Gold300,
+    tertiaryContainer = DarkSurfaceVariant,
+    onTertiaryContainer = DarkTextPrimary,
 
     background = colors.background,
     onBackground = colors.onBackground,
@@ -155,7 +156,7 @@ private fun materialDark(colors: BouncerColorsV2) = darkColorScheme(
     surfaceBright = DarkSurfaceVariant,
     surfaceDim = DarkBg,
     surfaceContainerLowest = DarkBg,
-    surfaceContainerLow = Color(0xFF131923),
+    surfaceContainerLow = Color(0xFF111113),
     surfaceContainer = DarkSurface,
     surfaceContainerHigh = DarkSurfaceVariant,
     surfaceContainerHighest = DarkBorder,
@@ -182,15 +183,20 @@ private fun materialDark(colors: BouncerColorsV2) = darkColorScheme(
  * to be right. Bar *colour* is deliberately not set: those setters are deprecated and ignored.
  */
 @Composable
-private fun SystemBarIconContrast(isDark: Boolean) {
+private fun SystemBarIconContrast(darkPage: Boolean) {
+    // Read here and not in the theme: there, opening a match in light mode redrew every screen.
+    val darkTop = darkPage || BlackHeaders.shown > 0
     val view = LocalView.current
     if (view.isInEditMode) return
-    SideEffect {
+    // Edge to edge puts its own icon colours back on every rotation, so this has to run again after one.
+    val configuration = LocalConfiguration.current
+    DisposableEffect(darkTop, darkPage, configuration, view) {
         val window = (view.context as Activity).window
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !isDark
-            isAppearanceLightNavigationBars = !isDark
+            isAppearanceLightStatusBars = !darkTop
+            isAppearanceLightNavigationBars = !darkPage
         }
+        onDispose { }
     }
 }
 

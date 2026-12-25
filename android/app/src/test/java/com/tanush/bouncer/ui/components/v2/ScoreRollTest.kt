@@ -2,8 +2,6 @@ package com.tanush.bouncer.ui.components.v2
 
 import com.tanush.bouncer.R
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScoreRollTest {
@@ -59,20 +57,5 @@ class ScoreRollTest {
             ScoreSentenceSpec(R.string.a11y_score_for_no_overs, listOf("India", "0", "0")),
             scoreSentenceSpec("India", 0, 0, " "),
         )
-    }
-
-    @Test
-    fun `a delivery appended or slid in is an arrival`() {
-        assertTrue(ballArrived(listOf("1", "0"), listOf("1", "0", "4")))
-        val full = List(12) { "1" }
-        assertTrue(ballArrived(full, full.drop(1) + "W"))
-        assertTrue(ballArrived(List(6) { "1" }, listOf("0")))
-    }
-
-    @Test
-    fun `opening, repeats and corrections are not arrivals`() {
-        assertFalse(ballArrived(listOf("1", "0"), listOf("1", "0")))
-        assertFalse(ballArrived(emptyList(), emptyList()))
-        assertFalse(ballArrived(listOf("1", "0"), listOf("1", "4")))
     }
 }

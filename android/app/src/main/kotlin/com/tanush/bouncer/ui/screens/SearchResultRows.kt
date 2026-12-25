@@ -1,61 +1,50 @@
 package com.tanush.bouncer.ui.screens
 
-import androidx.compose.material.icons.outlined.SearchOff
-import com.tanush.bouncer.ui.components.v2.EmptyStateV2
-import androidx.compose.material.icons.outlined.EmojiEvents
-import com.tanush.bouncer.utils.formatEpochDateRange
-import com.tanush.bouncer.ui.theme.rememberTeamInk
-import com.tanush.bouncer.ui.components.v2.PersonAvatar
-import com.tanush.bouncer.ui.components.v2.TeamCrest
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanush.bouncer.R
+import com.tanush.bouncer.managers.FavouriteTeamsManager
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
+import com.tanush.bouncer.ui.components.v2.EmptyStateV2
+import com.tanush.bouncer.ui.components.v2.LineRow
+import com.tanush.bouncer.ui.components.v2.PersonAvatar
+import com.tanush.bouncer.ui.components.v2.RowArrow
+import com.tanush.bouncer.ui.components.v2.TeamCrest
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
+import com.tanush.bouncer.utils.formatEpochDateRange
 import com.tanush.bouncer.utils.matchRanges
+import java.util.Locale
 
 /**
  * [text] with the parts that match [query] set in a heavier weight.
@@ -129,113 +118,8 @@ internal fun PlayerLookupRow(text: String) {
         color = colors.textSecondary,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = spacing.lg, vertical = spacing.sm),
+            .padding(horizontal = CARD_INSET, vertical = spacing.md),
     )
-}
-
-@Composable
-internal fun SearchBarHeader(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClear: () -> Unit,
-    onBack: () -> Unit,
-    onSearch: () -> Unit,
-    focusRequester: FocusRequester,
-) {
-    val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.topBar)
-            .padding(horizontal = spacing.sm, vertical = spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.cd_back),
-                tint = colors.textSecondary,
-            )
-        }
-
-        SearchQueryField(
-            query = query,
-            onQueryChange = onQueryChange,
-            onClear = onClear,
-            onSearch = onSearch,
-            focusRequester = focusRequester,
-            modifier = Modifier.weight(1f),
-        )
-
-        Spacer(Modifier.width(spacing.sm))
-    }
-}
-
-@Composable
-private fun SearchQueryField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClear: () -> Unit,
-    onSearch: () -> Unit,
-    focusRequester: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-
-    Box(
-        modifier = modifier
-            .clip(BouncerThemeV2.shapes.medium)
-            .background(colors.surfaceVariant)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(spacing.sm))
-            Box(modifier = Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        stringResource(R.string.search_placeholder),
-                        style = typography.bodyMedium,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    textStyle = typography.bodyMedium.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester),
-                )
-            }
-            AnimatedVisibility(visible = query.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                // 48dp touch target overflowing the 24dp layout slot (keeps bar height).
-                IconButton(onClick = onClear, modifier = Modifier.size(24.dp).requiredSize(48.dp)) {
-                    Icon(
-                        Icons.Default.Clear,
-                        contentDescription = stringResource(R.string.cd_clear),
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
 }
 
 /** A recent or live suggestion. [onRemove] adds a trailing remove button (recents only). */
@@ -255,7 +139,7 @@ internal fun SearchSuggestionRow(
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
             .clickable(onClickLabel = stringResource(R.string.search_suggestion_click_label, text), onClick = onClick)
-            .padding(start = spacing.lg, end = spacing.sm)
+            .padding(start = CARD_INSET, end = if (onRemove == null) CARD_INSET else 0.dp)
             .height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -282,42 +166,38 @@ internal fun SearchSuggestionRow(
     }
 }
 
+/** A team found: its league when the matches found with it say which, and a star when the reader follows it. */
 @Composable
-internal fun TeamSearchRow(
-    teamName: String,
-    acronym: String,
-    logoUrl: String?,
-    fixtureCount: Int,
-    query: String,
-    onClick: () -> Unit,
-) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = spacing.lg, vertical = spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TeamCrest(teamName = teamName, logoUrl = logoUrl, size = AVATAR, acronym = acronym.ifBlank { null })
-        Spacer(Modifier.width(spacing.md))
-        Column {
-            Text(
-                rememberHighlighted(teamName, query),
-                style = typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = rememberTeamInk(teamName),
+internal fun TeamSearchRow(teamName: String, acronym: String, logoUrl: String?, league: String?, onClick: () -> Unit) {
+    val favourites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
+    val followed = teamName in favourites
+    LineRow(
+        title = teamName,
+        detail = league.orEmpty(),
+        onClick = onClick,
+        leading = {
+            TeamCrest(
+                teamName = teamName,
+                logoUrl = logoUrl,
+                size = CREST,
+                acronym = acronym.ifBlank { null },
+                bare = true,
+                modifier = Modifier.clearAndSetSemantics { },
             )
-            val subtitle = if (fixtureCount > 0) {
-                pluralStringResource(R.plurals.search_team_fixtures, fixtureCount, acronym, fixtureCount)
-            } else acronym
-            Text(rememberHighlighted(subtitle, query), style = typography.bodySmall, color = colors.textSecondary)
-        }
-    }
-    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = INSET_DIVIDER_START))
+        },
+        trailing = {
+            if (followed) {
+                Icon(
+                    Icons.Default.Star,
+                    contentDescription = stringResource(R.string.match_following),
+                    tint = BouncerThemeV2.colors.batting,
+                    modifier = Modifier.size(22.dp),
+                )
+            } else {
+                RowArrow()
+            }
+        },
+    )
 }
 
 @Composable
@@ -337,7 +217,7 @@ internal fun PlayerSearchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = spacing.lg, vertical = spacing.md),
+            .padding(horizontal = CARD_INSET, vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PersonAvatar(name = playerName, imageUrl = imageUrl, size = AVATAR)
@@ -346,14 +226,13 @@ internal fun PlayerSearchRow(
             Text(
                 rememberHighlighted(playerName, query),
                 style = typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
                 color = colors.onSurface,
             )
-            val subtitle = listOf(teamName, role).filter { it.isNotEmpty() }.joinToString(" · ")
+            val subtitle = listOf(teamName, role).filter { it.isNotEmpty() }.joinToString(", ")
             if (subtitle.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (teamName.isNotEmpty()) {
-                        TeamCrest(teamName = teamName, size = 14.dp)
+                        TeamCrest(teamName = teamName, size = 14.dp, bare = true)
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(subtitle, style = typography.bodySmall, color = colors.textSecondary)
@@ -361,7 +240,6 @@ internal fun PlayerSearchRow(
             }
         }
     }
-    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = INSET_DIVIDER_START))
 }
 
 @Composable
@@ -379,7 +257,7 @@ internal fun NewsSearchRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = spacing.lg, vertical = spacing.sm),
+            .padding(horizontal = CARD_INSET, vertical = spacing.md),
     ) {
         Text(
             rememberHighlighted(title, query),
@@ -390,7 +268,6 @@ internal fun NewsSearchRow(
         )
         Spacer(Modifier.height(2.dp))
         Text(source, style = typography.bodySmall, color = colors.textSecondary)
-        HorizontalDivider(color = colors.divider, modifier = Modifier.padding(top = spacing.sm))
     }
 }
 
@@ -407,41 +284,33 @@ internal fun SeriesSearchRow(
     val typography = BouncerThemeV2.typography
     val spacing = BouncerThemeV2.spacing
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = spacing.lg, vertical = spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = 48.dp)
+            .padding(horizontal = CARD_INSET, vertical = spacing.md),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(AVATAR)
-                .clip(BouncerThemeV2.shapes.small)
-                .background(colors.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        Text(
+            rememberHighlighted(name, query),
+            style = typography.bodyMedium,
+            color = colors.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val subtitle = remember(category, startDate, endDate) {
+            // The category is stored as the enum's name ("INTERNATIONAL"), and Cricbuzz's dates as
+            // epoch-millisecond strings.
+            val kind = category.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
+            listOf(kind, formatEpochDateRange(startDate, endDate)).filter { it.isNotEmpty() }.joinToString(", ")
         }
-        Spacer(Modifier.width(spacing.md))
-        Column {
-            Text(
-                rememberHighlighted(name, query),
-                style = typography.bodyMedium,
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // Cricbuzz's dates are epoch-millisecond strings, which this printed as they came.
-            val dates = remember(startDate, endDate) { formatEpochDateRange(startDate, endDate) }
-            val subtitle = listOf(category, dates).filter { it.isNotEmpty() }.joinToString(" · ")
+        if (subtitle.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
             Text(subtitle, style = typography.bodySmall, color = colors.textSecondary)
         }
     }
-    HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = INSET_DIVIDER_START))
 }
 
-/** A hairline starting at the text, not the avatar, so the avatars read as a column. */
-private val INSET_DIVIDER_START = 16.dp + 40.dp + 12.dp
-
 private val AVATAR = 40.dp
+private val CREST = 36.dp

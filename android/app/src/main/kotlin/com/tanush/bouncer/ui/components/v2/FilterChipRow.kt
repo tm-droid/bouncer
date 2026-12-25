@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
@@ -12,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.HapticsPreference
 
@@ -36,7 +38,7 @@ fun FilterChipRowV2(
     Row(
         modifier = modifier
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = spacing.lg),
+            .padding(horizontal = CARD_GAP),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         items.forEach { item ->
@@ -59,23 +61,19 @@ fun FilterChipRowV2(
                         style = typography.labelLarge,
                     )
                 },
-                // Selection reads as gold border + gold label rather than a filled
-                // gold block, so gold mass stays reserved for the hero/primary CTA
-                // (Von Restorff — the isolate only pops if it is rare).
+                // White on the page like the cards; the chosen one is solid ink. No outlines.
+                shape = RoundedCornerShape(CHIP_RADIUS),
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = colors.surfaceVariant,
-                    selectedLabelColor = colors.primaryText,
-                    containerColor = colors.surfaceVariant,
+                    selectedContainerColor = colors.primary,
+                    selectedLabelColor = colors.onPrimary,
+                    containerColor = colors.surface,
                     labelColor = colors.onSurface,
                 ),
-                border = FilterChipDefaults.filterChipBorder(
-                    borderColor = colors.border,
-                    selectedBorderColor = colors.primaryText,
-                    enabled = true,
-                    selected = isSelected,
-                ),
+                border = null,
             )
         }
         trailingContent?.invoke()
     }
 }
+
+private val CHIP_RADIUS = 10.dp

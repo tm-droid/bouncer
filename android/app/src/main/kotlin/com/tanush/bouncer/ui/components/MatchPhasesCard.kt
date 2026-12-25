@@ -1,37 +1,28 @@
 package com.tanush.bouncer.ui.components
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.Balance
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.ui.components.v2.BouncerCard
-import com.tanush.bouncer.ui.components.v2.MatchStatusType
-import com.tanush.bouncer.ui.components.v2.StatusBadgeV2
+import com.tanush.bouncer.ui.components.premium.ChartCard
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
+import com.tanush.bouncer.ui.components.v2.CardHairline
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
@@ -57,227 +48,111 @@ enum class MomentumShift {
     BALANCED
 }
 
-/**
- * The innings in phases (powerplay, middle, death) with which side had the better of each.
- *
- * Drawn on the V2 tokens. It was a legacy glass card whose inactive phases were white at 8% and
- * whose dots were white, both of which vanish on a light page, under an all-caps "MATCH PHASES".
- */
+/** What each side made of the start, the middle and the end of its innings, side by side. */
 @Composable
-fun MatchPhasesCard(
-    phases: List<MatchPhaseData>,
-    team1Name: String,
-    team2Name: String,
-    team1Color: Color,
-    team2Color: Color,
-    modifier: Modifier = Modifier,
-) {
-    val spacing = BouncerThemeV2.spacing
-    val sides = PhaseSides(team1Name, team2Name, team1Color, team2Color)
-    BouncerCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(spacing.lg)) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.match_phases_title),
-                    style = BouncerThemeV2.typography.titleMedium,
-                    color = BouncerThemeV2.colors.onSurface,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-                    TeamIndicator(name = team1Name, color = team1Color)
-                    TeamIndicator(name = team2Name, color = team2Color)
-                }
-            }
-            Spacer(modifier = Modifier.height(spacing.lg))
-            phases.forEachIndexed { index, phase ->
-                PhaseRow(phase = phase, sides = sides, isLast = index == phases.lastIndex)
-            }
-            val tally = phaseTally(phases)
-            if (tally.total > 0) {
-                Spacer(modifier = Modifier.height(spacing.lg))
-                MomentumSummary(tally = tally, sides = sides)
-            }
-        }
-    }
-}
-
-/** The two sides as the card names and colours them. */
-internal class PhaseSides(val team1Name: String, val team2Name: String, val team1Color: Color, val team2Color: Color)
-
-@Composable
-private fun TeamIndicator(name: String, color: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(BouncerThemeV2.spacing.xs),
-    ) {
-        Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
-        Text(
-            text = name,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = BouncerThemeV2.typography.labelMedium,
-            color = BouncerThemeV2.colors.textSecondary,
-        )
-    }
-}
-
-@Composable
-private fun phaseColor(phase: MatchPhaseData, sides: PhaseSides): Color = when (phase.momentumShift) {
-    MomentumShift.TEAM1_STRONG -> sides.team1Color
-    MomentumShift.TEAM2_STRONG -> sides.team2Color
-    else -> BouncerThemeV2.colors.textSecondary
-}
-
-@Composable
-private fun PhaseRow(phase: MatchPhaseData, sides: PhaseSides, isLast: Boolean) {
-    val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
-    val phaseColor = phaseColor(phase, sides)
-    Row(modifier = Modifier.fillMaxWidth()) {
-        PhaseMarker(isActive = phase.isActive, color = phaseColor, isLast = isLast)
-        Surface(
-            shape = BouncerThemeV2.shapes.medium,
-            color = if (phase.isActive) phaseColor.copy(alpha = ACTIVE_FILL_ALPHA) else colors.surfaceVariant,
-            border = BorderStroke(1.dp, if (phase.isActive) phaseColor.copy(alpha = ACTIVE_BORDER_ALPHA) else colors.divider),
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = spacing.sm, bottom = if (isLast) 0.dp else spacing.md),
-        ) {
-            Column(modifier = Modifier.padding(spacing.md)) {
-                PhaseHeader(phase, sides)
-                Spacer(modifier = Modifier.height(spacing.sm))
-                PhaseScores(phase, sides)
-                phase.keyEvent?.let { event ->
-                    Spacer(modifier = Modifier.height(spacing.sm))
-                    Text(
-                        text = event,
-                        style = BouncerThemeV2.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurface,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** The timeline's dot and the line to the next phase. No glow: motion and light report state only. */
-@Composable
-private fun PhaseMarker(isActive: Boolean, color: Color, isLast: Boolean) {
-    val colors = BouncerThemeV2.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(MARKER_COLUMN)) {
-        Surface(
-            shape = CircleShape,
-            color = if (isActive) color else colors.surfaceVariant,
-            border = BorderStroke(2.dp, color),
-            modifier = Modifier.size(if (isActive) 16.dp else 12.dp),
-        ) {
-            if (isActive) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(modifier = Modifier.size(6.dp).background(colors.surface, CircleShape))
-                }
-            }
-        }
-        if (!isLast) {
-            Box(
-                modifier = Modifier
-                    .width(2.dp)
-                    .height(CONNECTOR_HEIGHT)
-                    .background(color.copy(alpha = CONNECTOR_ALPHA)),
-            )
+internal fun MatchPhasesCard(phases: List<MatchPhaseData>, first: String, second: String, modifier: Modifier = Modifier) {
+    val both = phases.any { it.team2Runs != null }
+    ChartCard(stringResource(R.string.graphs_phases_title), phaseFactText(phaseFactOf(phases), first, second), modifier) {
+        PhaseHeads(first, second.takeIf { both })
+        phases.forEach { phase ->
+            CardHairline()
+            PhaseRow(phase, first, second.takeIf { both })
         }
     }
 }
 
 @Composable
-private fun PhaseHeader(phase: MatchPhaseData, sides: PhaseSides) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            FlowRow(
-                itemVerticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(BouncerThemeV2.spacing.sm),
-            ) {
-                Text(text = phase.phaseName, style = typography.titleSmall, color = colors.onSurface)
-                // Red is for live, and an active phase is the live one.
-                if (phase.isActive) StatusBadgeV2(MatchStatusType.Live, label = stringResource(R.string.tab_live))
-            }
+private fun PhaseHeads(first: String, second: String?) {
+    Row(Modifier.fillMaxWidth().padding(start = CARD_INSET, end = CARD_INSET, bottom = 8.dp).clearAndSetSemantics {}) {
+        Spacer(Modifier.weight(NAME))
+        listOfNotNull(first, second).forEach { name ->
             Text(
-                text = stringResource(R.string.match_phase_overs, phase.overs),
-                style = typography.bodySmall,
-                color = colors.textSecondary,
+                text = name,
+                style = BouncerThemeV2.typography.labelMedium,
+                color = BouncerThemeV2.colors.textSecondary,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 6.dp),
             )
         }
-        phase.momentumShift?.let { MomentumIndicator(shift = it, sides = sides) }
     }
 }
 
 @Composable
-private fun PhaseScores(phase: MatchPhaseData, sides: PhaseSides) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
+private fun PhaseRow(phase: MatchPhaseData, first: String, second: String?) {
+    val name = phaseNameText(phase)
+    val playing = if (phase.isActive) stringResource(R.string.graphs_phases_now) else null
+    val spoken = listOfNotNull(
+        name,
+        playing,
+        "$first ${spokenFigure(phase.team1Runs, phase.team1Wickets)}",
+        second?.let { "$it ${spokenFigure(phase.team2Runs, phase.team2Wickets)}" },
+    ).joinToString(", ")
+    // Against a par score there is no faster side.
+    val faster = phase.momentumShift.takeIf { phase.team1Runs != null && phase.team2Runs != null }
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics { contentDescription = spoken }
+            .heightIn(min = 52.dp)
+            .padding(horizontal = CARD_INSET, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ScoreBox(teamName = sides.team1Name, runs = phase.team1Runs, wickets = phase.team1Wickets, color = sides.team1Color)
-        Text(text = stringResource(R.string.hero_vs), style = typography.bodySmall, color = colors.textSecondary)
-        if (phase.team2Runs != null || phase.team2Batted) {
-            ScoreBox(teamName = sides.team2Name, runs = phase.team2Runs, wickets = phase.team2Wickets, color = sides.team2Color)
-        } else {
-            Text(
-                text = stringResource(R.string.match_yet_to_bat),
-                style = typography.bodySmall,
-                color = colors.textSecondary,
-            )
+        Column(Modifier.weight(NAME)) {
+            Text(name, style = BouncerThemeV2.typography.bodyMedium, color = BouncerThemeV2.colors.onSurface)
+            if (playing != null) {
+                Text(playing, style = BouncerThemeV2.typography.bodySmall, color = BouncerThemeV2.colors.textSecondary)
+            }
         }
+        Figure(phase.team1Runs, phase.team1Wickets, faster == MomentumShift.TEAM1_STRONG)
+        if (second != null) Figure(phase.team2Runs, phase.team2Wickets, faster == MomentumShift.TEAM2_STRONG)
     }
 }
 
 @Composable
-private fun ScoreBox(teamName: String, runs: Int?, wickets: Int?, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = teamName,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = BouncerThemeV2.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            color = color,
-        )
-        Text(
-            text = if (runs == null) "–" else "$runs/${wickets ?: 0}",
-            style = BouncerThemeV2.typography.numeric,
-            fontWeight = FontWeight.Bold,
-            color = BouncerThemeV2.colors.onSurface,
-        )
+private fun RowScope.Figure(runs: Int?, wickets: Int?, faster: Boolean) {
+    Text(
+        text = if (runs == null) "–" else listOfNotNull(runs, wickets).joinToString("/"),
+        style = BouncerThemeV2.typography.numeric,
+        fontWeight = if (faster) FontWeight.ExtraBold else FontWeight.Medium,
+        color = if (runs == null) BouncerThemeV2.colors.textSecondary else BouncerThemeV2.colors.onSurface,
+        textAlign = TextAlign.End,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.weight(1f),
+    )
+}
+
+@Composable
+private fun spokenFigure(runs: Int?, wickets: Int?): String {
+    if (runs == null) return stringResource(R.string.graphs_phases_no_figure)
+    val made = pluralStringResource(R.plurals.scorecard_wagon_runs, runs, runs)
+    return if (wickets == null) made else "$made ${pluralStringResource(R.plurals.feed_wickets, wickets, wickets)}"
+}
+
+@Composable
+private fun phaseNameText(phase: MatchPhaseData): String {
+    val overs = phaseRange(phase.overs) ?: return phase.phaseName
+    return when {
+        overs.first == overs.last -> stringResource(R.string.winprob_over_label, overs.first.toString())
+        overs.first == 1 -> stringResource(R.string.graphs_phases_first, overs.last)
+        else -> stringResource(R.string.graphs_overs_range, overs.first, overs.last)
     }
 }
 
 @Composable
-private fun MomentumIndicator(shift: MomentumShift, sides: PhaseSides) {
-    val (icon, color) = when (shift) {
-        MomentumShift.TEAM1_STRONG -> Icons.AutoMirrored.Filled.TrendingUp to sides.team1Color
-        MomentumShift.TEAM2_STRONG -> Icons.AutoMirrored.Filled.TrendingUp to sides.team2Color
-        MomentumShift.BALANCED -> Icons.Default.Balance to BouncerThemeV2.colors.textSecondary
-    }
-    Surface(shape = BouncerThemeV2.shapes.small, color = color.copy(alpha = INDICATOR_FILL_ALPHA)) {
-        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.padding(4.dp).size(14.dp))
+private fun phaseFactText(fact: PhaseFact, first: String, second: String): String {
+    val side = { isFirst: Boolean -> if (isFirst) first else second }
+    return when (fact) {
+        is PhaseFact.SoFar -> stringResource(R.string.graphs_phases_so_far, side(fact.first))
+        is PhaseFact.Every -> stringResource(R.string.graphs_phases_every, side(fact.first))
+        is PhaseFact.Most -> stringResource(R.string.graphs_phases_most, side(fact.first), fact.won, fact.of)
+        is PhaseFact.Shared -> pluralStringResource(R.plurals.graphs_phases_shared, fact.each, fact.each)
+        PhaseFact.Level -> stringResource(R.string.graphs_phases_level)
+        PhaseFact.Figures -> stringResource(R.string.graphs_phases_figures)
     }
 }
 
-private const val ACTIVE_FILL_ALPHA = 0.1f
-private const val ACTIVE_BORDER_ALPHA = 0.5f
-private const val CONNECTOR_ALPHA = 0.5f
-private const val INDICATOR_FILL_ALPHA = 0.15f
-private val MARKER_COLUMN = 40.dp
-private val CONNECTOR_HEIGHT = 60.dp
+/** The name of a part takes half as much again as a figure. */
+private const val NAME = 1.5f

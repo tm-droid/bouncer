@@ -1,185 +1,237 @@
 package com.tanush.bouncer.ui.components.premium
 
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.models.WinProbabilityPoint
-import com.tanush.bouncer.ui.components.matchOverText
-import com.tanush.bouncer.ui.components.v2.BouncerCard
-import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
+import kotlin.math.roundToInt
 
-/**
- * How the win probability moved over the match.
- *
- * The hero directly above already states the current split, so this card is only the history: one
- * line, the area above 50% washed in the first side's colour and below it in the second's, with the
- * sides named at the ends of the axis they lead toward. It used to repeat the hero's percentages and
- * split bar, and wear a glow stroke, a black plate (a grey slab in light mode) and tracked caps.
- */
+/** One recorded chance of 0 to 1, [overs] into the innings. */
+internal data class WinReading(val overs: Float, val chance: Float)
+
+/** What happened at one of the line's big moves, as far as the match's own record says. */
+internal sealed interface MomentWords {
+    /** [names] is empty when the record counts the wickets without saying whose. */
+    data class Out(val names: List<String>, val count: Int) : MomentWords
+    data class Runs(val runs: Int, val overs: Int) : MomentWords
+    /** An over the side batting got little from. */
+    data class Quiet(val runs: Int) : MomentWords
+    data class Over(val number: Int) : MomentWords
+}
+
+/** The move from reading [from] to reading [at]. */
+internal data class WinMoment(val from: Int, val at: Int, val words: MomentWords, val up: Boolean)
+
+/** The heading: whose chance the line is, and how it stands or ended. */
+internal sealed interface WinTitle {
+    data class Now(val name: String, val percent: Int) : WinTitle
+    data class Won(val name: String) : WinTitle
+    data class NobodyWon(val name: String) : WinTitle
+}
+
+/** The one other figure worth knowing: where the line came from, or how close the winners came to losing. */
+internal sealed interface WinFact {
+    data class ChaseBegan(val percent: Int) : WinFact
+    data class AfterOver(val percent: Int, val over: Int) : WinFact
+    data class LineStart(val percent: Int) : WinFact
+    data class LowestAtStart(val percent: Int) : WinFact
+    data class LowestAfter(val percent: Int, val over: Int) : WinFact
+}
+
+internal data class WinChart(
+    val title: WinTitle,
+    val fact: WinFact,
+    val readings: List<WinReading>,
+    val moments: List<WinMoment>,
+    val live: Boolean,
+    /** The readings know their over in the innings. Without it only the last can be labelled. */
+    val placed: Boolean,
+)
+
+/** One side's chance of winning through the innings, with the overs that moved it most named on the line. */
 @Composable
-fun WinProbabilityChartCard(
-    team1Name: String,
-    team2Name: String,
-    team1Color: Color,
-    team2Color: Color,
-    probabilityHistory: List<WinProbabilityPoint>,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(probabilityHistory) {
-        progress.animateTo(1f, tween(durationMillis = 900, easing = FastOutSlowInEasing))
+internal fun WinProbabilityChartCard(chart: WinChart, modifier: Modifier = Modifier) {
+    val words = chart.moments.map { momentText(it.words) }
+    ChartCard(winTitleText(chart.title), winFactText(chart.fact), modifier) {
+        WinPlot(chart, words)
     }
+}
 
-    BouncerCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(spacing.lg)) {
-            Text(
-                text = stringResource(R.string.common_win_probability),
-                style = typography.titleMedium,
-                color = colors.onSurface,
-            )
-            Spacer(Modifier.height(spacing.md))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(CHART_HEIGHT)
-                    .clip(BouncerThemeV2.shapes.small)
-                    .background(colors.surfaceVariant),
-            ) {
-                val midline = colors.textSecondary
-                val line = colors.onSurface
-                // The 50% label has its own strip: laid over the plot, it hid the latest reading.
-                Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    val plot = Modifier.weight(1f).fillMaxHeight()
-                    Canvas(modifier = plot.padding(start = spacing.sm, top = spacing.md, bottom = spacing.md)) {
-                        drawMidline(midline)
-                        if (probabilityHistory.size >= 2) {
-                            drawProbability(probabilityHistory, team1Color, team2Color, line, progress.value)
-                        }
-                    }
-                    AxisLabel("50%", colors.textSecondary, Modifier)
-                }
-                AxisLabel(team1Name, team1Color, Modifier.align(Alignment.TopStart))
-                AxisLabel(team2Name, team2Color, Modifier.align(Alignment.BottomStart))
-            }
-            OverAxis(probabilityHistory)
+@Composable
+private fun WinPlot(chart: WinChart, words: List<String>) {
+    val inks = rememberChartInks()
+    val text = rememberChartText()
+    val marks = winMarks(chart, stringResource(R.string.graphs_axis_start), stringResource(R.string.graphs_axis_now))
+    val spoken = chart.moments.zip(words) { moment, said ->
+        val percent = (chart.readings[moment.at].chance * PERCENT).roundToInt()
+        stringResource(if (moment.up) R.string.graphs_win_spoken_up else R.string.graphs_win_spoken_down, said, percent)
+    }.joinToString(" ")
+    Spacer(
+        Modifier
+            .padding(start = CARD_INSET, end = CARD_INSET, bottom = CARD_INSET)
+            .fillMaxWidth()
+            .height(PLOT_TOP + PLOT_HEIGHT + AXIS_TOP + text.axisHeight())
+            .semantics { if (spoken.isNotEmpty()) contentDescription = spoken }
+            .drawWithCache {
+                val layout = layoutWin(chart, words, marks, text)
+                onDrawBehind { drawWin(layout, inks) }
+            },
+    )
+}
+
+/** Start and Now in words, whole overs between them. */
+internal fun winMarks(chart: WinChart, start: String, now: String): List<AxisMark> {
+    val first = chart.readings.first().overs
+    val last = chart.readings.last().overs
+    val end = if (chart.live) AxisMark(last, now) else AxisMark(last, last.roundToInt().toString()).takeIf { chart.placed }
+    if (!chart.placed) return listOfNotNull(end)
+    val opening = if (first == 0f) AxisMark(0f, start) else null
+    val between = overTicks(last).filter { it >= first }.map { AxisMark(it.toFloat(), it.toString()) }
+    return listOfNotNull(opening) + between + listOfNotNull(end)
+}
+
+private class WinLayout(
+    val points: List<Offset>,
+    val rings: List<Offset>,
+    val labels: List<PlacedText>,
+    val grid: List<PlacedText>,
+    val gridEnd: Float,
+    val axis: List<PlacedText>,
+)
+
+private fun CacheDrawScope.layoutWin(chart: WinChart, words: List<String>, marks: List<AxisMark>, text: ChartText): WinLayout {
+    val top = PLOT_TOP.toPx()
+    val height = PLOT_HEIGHT.toPx()
+    val percents = GRID.map { text.axis("$it%") }
+    val gridEnd = size.width - percents.maxOf { it.size.width } - GRID_GAP.toPx()
+    val left = PLOT_START.toPx()
+    val room = (gridEnd - PLOT_END.toPx() - left).coerceAtLeast(1f)
+    val first = chart.readings.first().overs
+    val span = (chart.readings.last().overs - first).coerceAtLeast(SHORTEST_SPAN)
+    val x = { overs: Float -> left + (overs - first) / span * room }
+    val points = chart.readings.map { Offset(x(it.overs), chanceY(it.chance, top, height)) }
+    val bounds = Rect(0f, 0f, gridEnd, top + height)
+    val placed = placeMoments(chart.moments, points, words.map(text::label), bounds)
+    return WinLayout(
+        points = points,
+        rings = chart.moments.map { it.at }.filter { it != points.lastIndex }.map { points[it] },
+        labels = placed,
+        grid = percents.mapIndexed { i, label ->
+            PlacedText(label, Offset(size.width - label.size.width, chanceY(GRID[i] / PERCENT, top, height) - label.size.height / 2f))
+        },
+        gridEnd = gridEnd,
+        axis = axisRow(marks, text, top + height + AXIS_TOP.toPx(), x),
+    )
+}
+
+/** A fall is named under its ring and a rise over it, unless the line or another name is in the way. */
+private fun Density.placeMoments(
+    moments: List<WinMoment>,
+    points: List<Offset>,
+    labels: List<TextLayoutResult>,
+    bounds: Rect,
+): List<PlacedText> {
+    val line = samplesAlong(points, SAMPLE.toPx())
+    val taken = mutableListOf<Rect>()
+    val gap = LABEL_GAP.toPx()
+    return moments.zip(labels).mapNotNull { (moment, label) ->
+        val ring = points[moment.at]
+        val middle = points[(moment.from + moment.at + 1) / 2]
+        val width = label.size.width.toFloat()
+        val height = label.size.height.toFloat()
+        val above = boxAbove(ring.x, ring.y, width, height, gap)
+        val below = boxBelow(ring.x, ring.y, width, height, gap)
+        val beside = Rect(Offset(middle.x + gap / 2, middle.y + gap), above.size)
+        // The line comes down to a fall from the left and leaves a rise to the right: the other side is clear.
+        val clear = above.translate(if (moment.up) -width / 2 else width / 2, 0f)
+        val options = if (moment.up) listOf(above, clear, beside, below) else listOf(below, clear, above, beside)
+        placeLabel(options, line, taken, bounds)?.let { box ->
+            taken += box
+            PlacedText(label, box.topLeft)
         }
     }
 }
 
-@Composable
-private fun AxisLabel(text: String, color: Color, modifier: Modifier) {
-    Text(
-        text = text,
-        style = BouncerThemeV2.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = color,
-        modifier = modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-    )
+private fun DrawScope.drawWin(layout: WinLayout, inks: ChartInks) {
+    GRID.forEach { percent ->
+        val y = chanceY(percent / PERCENT, PLOT_TOP.toPx(), PLOT_HEIGHT.toPx())
+        val dashes = if (percent == HALF) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 5.dp.toPx())) else null
+        drawLine(inks.grid, Offset(0f, y), Offset(layout.gridEnd, y), GRID_LINE.toPx(), pathEffect = dashes)
+    }
+    (layout.grid + layout.axis).forEach { drawPlaced(it, inks.quiet) }
+    layout.labels.forEach { drawPlaced(it, inks.ink, halo = inks.card) }
+    drawChartLine(layout.points, inks.lead)
+    layout.rings.forEach { at ->
+        drawCircle(inks.card, RING.toPx(), at)
+        drawCircle(inks.lead, RING.toPx(), at, style = Stroke(RING_LINE.toPx()))
+    }
+    layout.points.lastOrNull()?.let { drawCircle(inks.lead, END_DOT.toPx(), it) }
 }
 
 @Composable
-private fun OverAxis(points: List<WinProbabilityPoint>) {
-    if (points.size < 2) return
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        Text(
-            text = matchOverText(points.first().over, points.first().innings, points.first().inningsOver),
-            style = typography.numericSmall,
-            color = colors.textSecondary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = matchOverText(points.last().over, points.last().innings, points.last().inningsOver),
-            style = typography.numericSmall,
-            color = colors.textSecondary,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
-        )
-    }
+private fun winTitleText(title: WinTitle): String = when (title) {
+    is WinTitle.Now -> stringResource(R.string.board_chance_named, title.name, title.percent)
+    is WinTitle.Won -> stringResource(R.string.graphs_win_title_won, title.name)
+    is WinTitle.NobodyWon -> stringResource(R.string.graphs_win_title_nobody, title.name)
 }
 
-private fun DrawScope.drawMidline(color: Color) {
-    drawLine(
-        color = color.copy(alpha = 0.5f),
-        start = Offset(0f, size.height / 2),
-        end = Offset(size.width, size.height / 2),
-        strokeWidth = 1.dp.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f),
-    )
+@Composable
+private fun winFactText(fact: WinFact): String = when (fact) {
+    is WinFact.ChaseBegan -> stringResource(R.string.graphs_win_from_chase, fact.percent)
+    is WinFact.AfterOver -> stringResource(R.string.graphs_win_from_over, fact.percent, fact.over)
+    is WinFact.LineStart -> stringResource(R.string.graphs_win_from_start, fact.percent)
+    is WinFact.LowestAtStart -> stringResource(R.string.graphs_win_lowest_start, fact.percent)
+    is WinFact.LowestAfter -> stringResource(R.string.graphs_win_lowest_over, fact.percent, fact.over)
 }
 
-private fun DrawScope.drawProbability(
-    points: List<WinProbabilityPoint>,
-    team1Color: Color,
-    team2Color: Color,
-    lineColor: Color,
-    progress: Float,
-) {
-    val first = points.first().over
-    val span = (points.last().over - first).coerceAtLeast(0.1f)
-    fun x(over: Float) = ((over - first) / span) * size.width * progress
-    fun y(probability: Float) = probabilityY(probability, size.height)
-
-    val line = Path()
-    points.forEachIndexed { index, p ->
-        if (index == 0) line.moveTo(x(p.over), y(p.team1Probability)) else line.lineTo(x(p.over), y(p.team1Probability))
-    }
-    // The area between the line and 50%, closed along the midline.
-    val area = Path().apply {
-        addPath(line)
-        lineTo(x(points.last().over), size.height / 2)
-        lineTo(x(first), size.height / 2)
-        close()
-    }
-    clipRect(bottom = size.height / 2) { drawPath(area, team1Color.copy(alpha = FILL_ALPHA)) }
-    clipRect(top = size.height / 2) { drawPath(area, team2Color.copy(alpha = FILL_ALPHA)) }
-    drawPath(line, lineColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
-
-    points.filter { it.keyEvent != null }.forEach { p ->
-        drawCircle(color = lineColor, radius = 4.dp.toPx(), center = Offset(x(p.over), y(p.team1Probability)))
-    }
+@Composable
+private fun momentText(words: MomentWords): String = when (words) {
+    is MomentWords.Out -> outText(words)
+    is MomentWords.Runs ->
+        stringResource(if (words.overs == 1) R.string.graphs_moment_runs else R.string.graphs_moment_runs_two, words.runs)
+    is MomentWords.Quiet ->
+        if (words.runs == 0) stringResource(R.string.graphs_moment_none) else stringResource(R.string.graphs_moment_quiet, words.runs)
+    is MomentWords.Over -> stringResource(R.string.winprob_over_label, words.number.toString())
 }
 
-/**
- * Where a reading sits on the chart. The history holds probabilities from 0 to 1; this clamped them
- * to 0..100 and divided by 100, so every line was drawn in the bottom one per cent of the chart.
- */
-internal fun probabilityY(probability: Float, height: Float): Float = height - probability.coerceIn(0f, 1f) * height
+@Composable
+private fun outText(out: MomentWords.Out): String = when (out.names.size) {
+    1 -> stringResource(R.string.graphs_moment_out, out.names[0])
+    2 -> stringResource(R.string.graphs_moment_two_out, out.names[0], out.names[1])
+    else -> pluralStringResource(R.plurals.feed_wickets, out.count, out.count)
+}
 
-private val CHART_HEIGHT = 180.dp
-private const val FILL_ALPHA = 0.22f
+private val PLOT_TOP = 8.dp
+private val PLOT_HEIGHT = 125.dp
+private val PLOT_START = 9.dp
+private val PLOT_END = 14.dp
+private val AXIS_TOP = 12.dp
+private val GRID_GAP = 10.dp
+private val GRID_LINE = 1.5.dp
+private val LABEL_GAP = 12.dp
+private val SAMPLE = 3.dp
+private val RING = 6.dp
+private val RING_LINE = 3.5.dp
+private val END_DOT = 9.dp
+private val GRID = listOf(100, 50, 0)
+private const val HALF = 50
+private const val PERCENT = 100f
+private const val SHORTEST_SPAN = 0.01f

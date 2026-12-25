@@ -35,11 +35,6 @@ class CommentaryFilterEmptyTest {
     }
 
     @Test
-    fun `a milestone filter over a quiet page has no blocks to draw`() {
-        assertTrue(buildCommentaryFeed(quietPage, CommentaryFilter.MILESTONES).blocks.isEmpty())
-    }
-
-    @Test
     fun `the same page under All is not empty`() {
         // The empty state is about the FILTER, never about the feed: rendering it for a feed that
         // has lines would hide them.

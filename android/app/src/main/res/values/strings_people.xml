@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Players, teams, comparing, alerts, favourites and first-run setup, and the shared notices and form letters. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Shared -->
+    <!-- %1$s is what went wrong and %2$s why: "Couldn't refresh. You're offline" -->
+    <string name="state_notice">%1$s. %2$s</string>
+    <string name="status_live">Live</string>
+    <string name="status_upcoming">Upcoming</string>
+    <string name="status_result">Result</string>
+    <string name="form_won">Won</string>
+    <string name="form_lost">Lost</string>
+    <string name="form_drawn">Drawn</string>
+    <string name="form_tied">Tied</string>
+    <string name="form_no_result">No result</string>
+    <!-- "Fifty for Virat Kohli, 52 off 40 balls" -->
+    <string name="milestone_spoken" tools:ignore="PluralsCandidate">%1$s for %2$s, %3$d off %4$d balls</string>
+    <string name="reminder_sheet_title">Remind me about %1$s</string>
+
+    <!-- Figures. The number arrives already written out, so 13,906 keeps its comma. -->
+    <plurals name="people_runs">
+        <item quantity="one">%1$s run</item>
+        <item quantity="other">%1$s runs</item>
+    </plurals>
+    <plurals name="people_matches">
+        <item quantity="one">%1$s match</item>
+        <item quantity="other">%1$s matches</item>
+    </plurals>
+    <plurals name="people_hundreds">
+        <item quantity="one">%1$s hundred</item>
+        <item quantity="other">%1$s hundreds</item>
+    </plurals>
+    <plurals name="people_fifties">
+        <item quantity="one">%1$s fifty</item>
+        <item quantity="other">%1$s fifties</item>
+    </plurals>
+    <plurals name="people_fours">
+        <item quantity="one">%1$s four</item>
+        <item quantity="other">%1$s fours</item>
+    </plurals>
+    <plurals name="people_sixes">
+        <item quantity="one">%1$s six</item>
+        <item quantity="other">%1$s sixes</item>
+    </plurals>
+    <plurals name="people_catches">
+        <item quantity="one">%1$s catch</item>
+        <item quantity="other">%1$s catches</item>
+    </plurals>
+    <plurals name="people_five_wickets">
+        <item quantity="one">%1$s five-wicket haul</item>
+        <item quantity="other">%1$s five-wicket hauls</item>
+    </plurals>
+    <plurals name="people_points">
+        <item quantity="one">%1$d point</item>
+        <item quantity="other">%1$d points</item>
+    </plurals>
+    <string name="people_average">average</string>
+    <string name="people_strike_rate">strike rate</string>
+    <string name="people_highest">highest</string>
+    <string name="people_wickets">wickets</string>
+    <string name="people_economy">economy</string>
+    <string name="people_bowling_average">bowling average</string>
+    <string name="people_best_bowling">best %1$s</string>
+    <!-- "13,906 runs in 295 matches" -->
+    <string name="people_in_matches">%1$s in %2$s</string>
+
+    <!-- Player -->
+    <string name="people_role_batter">Batter</string>
+    <string name="people_role_keeper">Wicketkeeper</string>
+    <string name="people_role_bowler">Bowler</string>
+    <string name="people_role_all_rounder">All-rounder</string>
+    <string name="people_role_batting_all_rounder">Batting all-rounder</string>
+    <string name="people_role_bowling_all_rounder">Bowling all-rounder</string>
+    <string name="people_batting_now">Batting now</string>
+    <string name="people_batting_for">for %1$s v %2$s</string>
+    <string name="people_batting_in">in %1$s v %2$s</string>
+    <string-array name="people_last_innings">
+        <item>Last innings</item>
+        <item>Last two innings</item>
+        <item>Last three innings</item>
+        <item>Last four innings</item>
+        <item>Last five innings</item>
+        <item>Last six innings</item>
+        <item>Last seven innings</item>
+        <item>Last eight innings</item>
+        <item>Last nine innings</item>
+        <item>Last ten innings</item>
+    </string-array>
+    <string name="people_last_innings_many" tools:ignore="PluralsCandidate">Last %1$d innings</string>
+    <string name="people_every_match">Every match on record</string>
+    <string name="people_bats">Bats</string>
+    <string name="people_bowls">Bowls</string>
+    <string name="people_played_for">Played for</string>
+    <string name="people_player_not_loaded">Couldn\'t load this player</string>
+    <string name="people_player_not_loaded_cause">Check your connection and try again.</string>
+
+    <!-- Team -->
+    <plurals name="people_team_next">
+        <item quantity="one">Next match</item>
+        <item quantity="other">Coming up</item>
+    </plurals>
+    <string name="people_team_no_matches">%1$s have no live, upcoming or recent matches.</string>
+    <!-- Beside a large "5th" -->
+    <string name="people_team_in_table">in the table</string>
+    <!-- "Won 1 of 2, 2 points" -->
+    <string name="people_team_table_line">Won %1$d of %2$d, %3$s</string>
+    <string name="people_team_records">All-time record</string>
+    <!-- "Won 60 of 120, lost 50" -->
+    <string name="people_team_record">Won %1$d of %2$d, lost %3$d</string>
+    <string name="people_team_record_tied">tied %1$d</string>
+    <string name="people_team_record_drawn">drawn %1$d</string>
+
+    <!-- Compare -->
+    <string name="people_compare_first">Pick a player</string>
+    <string name="people_compare_second">Pick another</string>
+    <string name="people_compare_loading">Loading</string>
+    <string name="people_compare_search">Search players</string>
+    <string name="people_compare_runs">runs</string>
+    <string name="people_compare_hundreds">hundreds</string>
+    <string name="people_compare_fifties">fifties</string>
+    <string name="people_compare_matches">matches</string>
+    <string name="people_compare_innings">innings</string>
+    <!-- "average: Virat Kohli 58.7, Joe Root 49.1" -->
+    <string name="people_compare_spoken">%1$s: %2$s %3$s, %4$s %5$s</string>
+    <string name="people_search_failed">Couldn\'t search</string>
+    <string name="people_search_nothing">Check the spelling, or try a surname.</string>
+
+    <!-- Alerts -->
+    <string name="people_alerts_none">No alerts yet</string>
+    <string name="people_alerts_none_cause">Tap the bell on a match to hear about it here.</string>
+    <string name="people_alert_new">New</string>
+    <string name="people_followed_old">An older match</string>
+    <string name="people_followed_old_cause">No longer in the lists. Open it to stop following.</string>
+    <!-- "Tomorrow, 7:30 PM. Starts in 15 minutes" -->
+    <string name="people_reminder_line">%1$s, %2$s. %3$s</string>
+
+    <!-- Favourites -->
+    <string name="people_favourites">Favourite teams</string>
+    <string name="people_favourites_add">Add a team</string>
+    <string name="people_favourites_none">No favourite teams yet</string>
+    <string name="people_favourites_none_cause">Their matches come first on Home.</string>
+    <string name="people_favourites_reorder">Drag a team by its handle to move it.</string>
+    <string name="people_team_search">Search teams</string>
+    <string name="people_teams_all_followed">You already follow every team listed here.</string>
+
+    <!-- First-run setup -->
+    <string name="people_onboarding_welcome">Cricket, live and ball by ball.</string>
+    <string name="people_onboarding_balls">Every ball as it happens</string>
+    <string name="people_onboarding_balls_detail">Live scores with commentary for each delivery.</string>
+    <string name="people_onboarding_chance">Who is likely to win</string>
+    <string name="people_onboarding_chance_detail">Each side\'s chance, as the match turns.</string>
+    <string name="people_onboarding_yours">Your teams first</string>
+    <string name="people_onboarding_yours_detail">Their matches lead Home, and you hear when they play.</string>
+    <string name="people_onboarding_teams_title">Your cricket</string>
+    <string name="people_onboarding_teams">Tap the teams you follow. You can change them at any time.</string>
+    <string name="people_onboarding_matches">Matches on Home</string>
+    <string name="people_onboarding_alerts_title">Match alerts</string>
+    <plurals name="people_onboarding_alerts">
+        <item quantity="one">Only for the %1$d team you follow, and any match you choose.</item>
+        <item quantity="other">Only for the %1$d teams you follow, and any match you choose.</item>
+    </plurals>
+    <string name="people_onboarding_alerts_none">Only for the teams and matches you choose to follow.</string>
+    <string name="people_onboarding_starts">Starts and results</string>
+    <string name="people_onboarding_starts_detail">When a match goes live, and how it ends.</string>
+    <string name="people_onboarding_wickets">Wickets</string>
+    <string name="people_onboarding_wickets_detail">Who is out, and the score.</string>
+    <string name="people_onboarding_milestones">Milestones</string>
+    <string name="people_onboarding_milestones_detail">Fifties and hundreds.</string>
+    <string name="people_onboarding_allow">Allow notifications</string>
+    <string name="people_onboarding_ready_title">All set</string>
+    <string name="people_onboarding_ready">Hold down a match on Home to follow it or set a reminder.</string>
+    <!-- %1$s is a kind of cricket: International, League, Domestic -->
+    <string name="people_onboarding_ready_category">Home will show %1$s matches. Change that there at any time.</string>
+    <string name="people_onboarding_teams_later">Add some from any team\'s page.</string>
+    <string name="people_onboarding_start">Start</string>
+    <string name="people_onboarding_widget">Add the home screen widget</string>
+</resources>

@@ -3,7 +3,7 @@
     <!-- Background -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#FF0F1115" />
+            <solid android:color="#FF18181A" />
             <corners android:radius="16dp" />
         </shape>
     </item>
@@ -12,7 +12,7 @@
     <item android:gravity="center">
         <shape android:shape="oval">
             <size android:width="40dp" android:height="40dp" />
-            <solid android:color="#FFD4AF37" />
+            <solid android:color="#FFEDBB3A" />
         </shape>
     </item>
 </layer-list>

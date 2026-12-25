@@ -5,22 +5,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -29,67 +18,59 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.tanush.bouncer.R
 import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
-import com.tanush.bouncer.models.MatchStatus
 import com.tanush.bouncer.ui.components.v2.BallEvent
+import com.tanush.bouncer.ui.components.v2.BlackHeader
+import com.tanush.bouncer.ui.components.v2.BlackHeaderBar
+import com.tanush.bouncer.ui.components.v2.BoardLines
 import com.tanush.bouncer.ui.components.v2.EventMoment
 import com.tanush.bouncer.ui.components.v2.EventMomentV2
-import com.tanush.bouncer.ui.components.v2.HeroLine
-import com.tanush.bouncer.ui.components.v2.HeroSize
-import com.tanush.bouncer.ui.components.v2.MatchHeroV2
+import com.tanush.bouncer.ui.components.v2.FreshnessLabel
 import com.tanush.bouncer.ui.components.v2.MatchStatusType
-import com.tanush.bouncer.ui.components.v2.RecentBallsStripV2
-import com.tanush.bouncer.ui.components.v2.StatusBadgeV2
-import com.tanush.bouncer.ui.components.v2.WinProbabilityBarV2
-import com.tanush.bouncer.ui.components.v2.chaseLineFor
-import com.tanush.bouncer.ui.components.v2.collapsedSummary
-import com.tanush.bouncer.ui.components.v2.colorFor
-import com.tanush.bouncer.ui.components.v2.isTestMatch
+import com.tanush.bouncer.ui.components.v2.ResultBoard
+import com.tanush.bouncer.ui.components.v2.VersusBoard
+import com.tanush.bouncer.ui.components.v2.eventFill
+import com.tanush.bouncer.ui.components.v2.determineMatchStatus
+import com.tanush.bouncer.ui.components.v2.featuredSideOf
 import com.tanush.bouncer.ui.components.v2.newBallEvent
-import com.tanush.bouncer.ui.components.v2.teamScoreSentence
-import com.tanush.bouncer.ui.components.v2.testHeroLine
+import com.tanush.bouncer.ui.components.v2.rememberFreshness
 import com.tanush.bouncer.ui.navigation.LocalOpenRoute
 import com.tanush.bouncer.ui.screens.matchdetail.v2.HeaderCollapseState
+import com.tanush.bouncer.ui.screens.matchdetail.v2.pullsHeader
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.HapticEvent
 import com.tanush.bouncer.utils.PreferencesHelper
 import com.tanush.bouncer.utils.rememberHapticFeedback
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private const val EVENT_FLASH_MILLIS = 1500L
-private const val EVENT_FLASH_ALPHA = 0.15f
+private const val EVENT_FLASH_ALPHA = 0.2f
 
-/** Past halfway the bar is what the reader sees, so it takes taps; before that the hero keeps them. */
+/** Past halfway the bar is what the reader sees, so it takes taps; before that the board keeps them. */
 private const val BAR_TOUCH_FRACTION = 0.5f
-private val COLLAPSED_BAR_HEIGHT = 56.dp
+
+/** Where a badge sits across the board, from the centre out: over it, the chip hides no figure. */
+private const val BADGE_BIAS = 0.78f
 
 /**
- * The fixed score header above the tabs: the hero, the result or status, the win probability, the
- * over, and a slim bar it collapses into as a tab scrolls. The visible height shrinks by
- * [collapse]'s offset and clips, so the tabs under it stay pinned rather than being overlapped.
+ * The black top of the match screen: the bar, the scoreboard, and [tabs] at its foot. As a tab scrolls
+ * the board shrinks away by [collapse]'s offset and the score moves into the bar, so the tabs stay put
+ * under it rather than being overlapped.
  */
 @Composable
 internal fun MatchDetailHeader(
@@ -98,58 +79,87 @@ internal fun MatchDetailHeader(
     lastUpdatedMs: Long?,
     recentBalls: List<String>,
     collapse: HeaderCollapseState,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    tabs: @Composable () -> Unit,
 ) {
-    val colors = BouncerThemeV2.colors
-    val barPx = with(LocalDensity.current) { COLLAPSED_BAR_HEIGHT.toPx() }
-    val moment = rememberEventMoment(recentBalls)
-    val flashOverlay = eventTint(moment)
-    val resultJustDecided = rememberResultJustDecided(match)
-    val showBar by remember(collapse) { derivedStateOf { collapse.fraction > 0f } }
-    // Only an expanded header owns the crests: a collapsed one clips and fades the hero.
-    val expanded by remember(collapse) { derivedStateOf { collapse.fraction == 0f } }
-    val barTouchable by remember(collapse) { derivedStateOf { collapse.fraction > BAR_TOUCH_FRACTION } }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.surface)
-            .background(flashOverlay)
-            .clipToBounds()
-            .collapsedBy(collapse),
-    ) {
-        ExpandedHeader(
-            match = match,
-            situation = situation,
-            lastUpdatedMs = lastUpdatedMs,
-            recentBalls = recentBalls,
-            shareCrests = expanded,
-            resultJustDecided = resultJustDecided,
-            modifier = Modifier
-                .then(if (barTouchable) Modifier.clearAndSetSemantics {} else Modifier)
-                .graphicsLayer { alpha = 1f - collapse.fraction }
-                .onSizeChanged { collapse.setRange(it.height - barPx) },
-        )
-        if (showBar) {
-            CollapsedScoreBar(
+    val barScore = remember(collapse) { derivedStateOf { collapse.fraction > 0f } }
+    val barTouchable = remember(collapse) { derivedStateOf { collapse.fraction > BAR_TOUCH_FRACTION } }
+    BlackHeader(Modifier.pullsHeader()) {
+        BlackHeaderBar(onBack = onBack, actions = actions) {
+            BarContent(match, situation, collapse, showScore = barScore.value, touchable = barTouchable.value)
+        }
+        BoardArea(match, situation, collapse, rememberEventMoment(recentBalls), barScore.value) {
+            ScoreBoard(
                 match = match,
-                touchable = barTouchable,
-                onExpand = collapse::expand,
+                situation = situation,
+                lastUpdatedMs = lastUpdatedMs,
+                collapse = collapse,
                 modifier = Modifier
-                    .then(if (barTouchable) Modifier else Modifier.clearAndSetSemantics {})
-                    .graphicsLayer { alpha = collapse.fraction },
+                    .silentWhen(barTouchable.value)
+                    .graphicsLayer { alpha = 1f - collapse.fraction }
+                    .onSizeChanged { collapse.setRange(it.height.toFloat()) },
             )
         }
-        // Glyphs are too small to read on the collapsed bar; there the tint alone marks the ball.
-        if (!showBar) {
-            EventMomentV2(
-                moment = moment,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(horizontal = BouncerThemeV2.spacing.lg, vertical = BouncerThemeV2.spacing.md),
+        tabs()
+    }
+}
+
+/** The bar's two readings, one fading into the other: which match it is, and its score. */
+@Composable
+private fun BarContent(
+    match: CricketMatch,
+    situation: LiveSituation?,
+    collapse: HeaderCollapseState,
+    showScore: Boolean,
+    touchable: Boolean,
+) {
+    Box(contentAlignment = Alignment.CenterStart) {
+        MatchBarTitle(
+            match = match,
+            enabled = !touchable,
+            modifier = Modifier.graphicsLayer { alpha = 1f - collapse.fraction }.silentWhen(touchable),
+        )
+        if (showScore) {
+            CollapsedScore(
+                match = match,
+                situation = situation,
+                touchable = touchable,
+                onExpand = collapse::expand,
+                modifier = Modifier.silentWhen(!touchable).graphicsLayer { alpha = collapse.fraction },
             )
         }
     }
-    HorizontalDivider(color = colors.divider)
 }
+
+/** The [board], shrinking as the page scrolls, with the last ball's tint and chip over it. */
+@Composable
+private fun BoardArea(
+    match: CricketMatch,
+    situation: LiveSituation?,
+    collapse: HeaderCollapseState,
+    moment: EventMoment?,
+    shutting: Boolean,
+    board: @Composable () -> Unit,
+) {
+    val flash = eventTint(moment)
+    Box(
+        Modifier.fillMaxWidth().clipToBounds().collapsedBy(collapse).drawWithContent {
+            drawContent()
+            drawRect(flash)
+        },
+    ) {
+        board()
+        // Too small to read once the board is shutting; there the tint alone marks the ball.
+        if (!shutting) {
+            val bias = if (featuredSideOf(match, situation) == 1) BADGE_BIAS else -BADGE_BIAS
+            EventMomentV2(moment, Modifier.align(BiasAlignment(bias, -1f)))
+        }
+    }
+}
+
+/** The half of the header that has faded out is not read aloud either. */
+private fun Modifier.silentWhen(hidden: Boolean): Modifier = if (hidden) clearAndSetSemantics {} else this
 
 /** Measures the content at its full height but reports only what the collapse leaves visible. */
 private fun Modifier.collapsedBy(collapse: HeaderCollapseState): Modifier = layout { measurable, constraints ->
@@ -159,127 +169,42 @@ private fun Modifier.collapsedBy(collapse: HeaderCollapseState): Modifier = layo
 }
 
 @Composable
-private fun ExpandedHeader(
+private fun ScoreBoard(
     match: CricketMatch,
     situation: LiveSituation?,
     lastUpdatedMs: Long?,
-    recentBalls: List<String>,
-    shareCrests: Boolean,
-    resultJustDecided: Boolean,
+    collapse: HeaderCollapseState,
     modifier: Modifier = Modifier,
 ) {
-    val spacing = BouncerThemeV2.spacing
     val openRoute = LocalOpenRoute.current
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = spacing.lg, vertical = spacing.md)) {
-        MatchContextLine(
-            match = match,
-            onSeriesClick = openRoute?.let { open -> { id: String -> open(seriesRoute(id)) } },
-        )
-        MatchHeroV2(
-            match = match,
-            situation = situation,
-            lastUpdatedMs = lastUpdatedMs,
-            size = HeroSize.Large,
-            shareCrests = shareCrests,
-            onTeamClick = openRoute?.let { open -> { team: CricketMatch.Team -> teamRoute(team.name)?.let(open) } },
-        )
-        HeaderStatus(match, situation, resultJustDecided)
-        if (match.winProbability != null && !match.isCompleted) {
-            Spacer(Modifier.height(spacing.md))
-            WinProbabilityBarV2(match)
-        }
-        if (recentBalls.isNotEmpty()) {
-            Spacer(Modifier.height(spacing.md))
-            RecentBallsStripV2(balls = recentBalls)
-        }
-    }
-}
-
-/**
- * The result when decided; otherwise Cricbuzz's status line, but only where the hero is not already
- * drawing the requirement. A live hero states "X need N off M" itself, so the sentence appears once.
- */
-@Composable
-private fun HeaderStatus(match: CricketMatch, situation: LiveSituation?, resultJustDecided: Boolean) {
-    if (match.currentStatus.isBlank()) return
-    val spacing = BouncerThemeV2.spacing
-    if (match.matchStatus == MatchStatus.Completed) {
-        Spacer(Modifier.height(spacing.md))
-        // A match opened already decided shows its result at once; one decided while open enters.
-        val visible = remember { MutableTransitionState(!resultJustDecided) }.apply { targetState = true }
-        AnimatedVisibility(visibleState = visible, enter = BouncerMotion.Transitions.verticalEnter()) {
-            MatchResultBanner(match = match)
-        }
-        return
-    }
-    // A Test keeps its day and session status whatever the hero draws.
-    if (match.isLive && !isTestMatch(match, situation) && heroLineFor(match, situation) != null) return
-    Spacer(Modifier.height(spacing.sm))
-    Text(
-        text = match.currentStatus,
-        style = BouncerThemeV2.typography.bodyMedium,
-        color = BouncerThemeV2.colors.onSurface,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-/** Mirrors the line [MatchHeroV2] draws for a live match, so [HeaderStatus] knows whether it did. */
-private fun heroLineFor(match: CricketMatch, situation: LiveSituation?): HeroLine? =
-    if (isTestMatch(match, situation)) testHeroLine(match) else chaseLineFor(match, situation)
-
-/** "MI 186/4 · CSK 142/3 ● LIVE". Tapping brings the hero back. */
-@Composable
-private fun CollapsedScoreBar(
-    match: CricketMatch,
-    touchable: Boolean,
-    onExpand: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
-    val summary = remember(match) { collapsedSummary(match) }
-    val expandLabel = stringResource(R.string.hero_expand_score)
-    // The bar shows codes; TalkBack spells a code letter by letter, so it reads the full names.
-    val bothSides = summary.teams.mapIndexed { i, t ->
-        listOfNotNull(match.teams.getOrNull(i)?.name?.ifBlank { null } ?: t.label, t.score?.replace("/", " for "))
-            .joinToString(" ")
-    }.joinToString(", ")
-    // While live, the bar is the screen's one live region (the expanded hero is cleared from
-    // semantics whenever the bar is), so it speaks the batting side's full sentence with overs.
-    val battingSide = match.teams.firstOrNull { it.isBatting }?.takeIf { summary.isLive }
-    val liveSentence = battingSide?.let { teamScoreSentence(it, isTestMatch(match)) }
-    val spoken = liveSentence ?: bothSides
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(COLLAPSED_BAR_HEIGHT)
-            .background(colors.surface)
-            .clickable(enabled = touchable, onClickLabel = expandLabel, role = Role.Button, onClick = onExpand)
-            .padding(horizontal = spacing.lg),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    val openTeam: ((CricketMatch.Team) -> Unit)? =
+        openRoute?.let { open -> { team -> teamRoute(team.name)?.let(open) } }
+    // Only an open header owns the crests: a closing one clips and fades the board.
+    val expanded by remember(collapse) { derivedStateOf { collapse.fraction == 0f } }
+    val crest = @Composable { index: Int -> Modifier.detailCrestShared(match.id, index, expanded) }
+    val resultJustDecided = rememberResultJustDecided(match)
+    Column(
+        modifier = modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = summary.teams.joinToString(" · ") { listOfNotNull(it.label, it.score).joinToString(" ") },
-            style = BouncerThemeV2.typography.numeric,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).semantics {
-                if (liveSentence != null) liveRegion = LiveRegionMode.Polite
-                contentDescription = spoken
-            },
-        )
-        if (summary.isLive) StatusBadgeV2(MatchStatusType.Live)
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = expandLabel,
-            tint = colors.textSecondary,
-            modifier = Modifier.size(20.dp),
-        )
+        if (match.isCompleted) {
+            val visible = remember { MutableTransitionState(!resultJustDecided) }.apply { targetState = true }
+            AnimatedVisibility(visibleState = visible, enter = BouncerMotion.Transitions.verticalEnter()) {
+                ResultBoard(match, crestModifier = crest, onTeamClick = openTeam)
+            }
+        } else {
+            VersusBoard(match, situation, crestModifier = crest, onTeamClick = openTeam)
+            BoardLines(match, situation, Modifier.padding(top = 9.dp))
+            ScoreAge(match, lastUpdatedMs)
+        }
     }
+}
+
+/** Nothing while the score is fresh; a frozen feed must not pass for a live one. */
+@Composable
+private fun ScoreAge(match: CricketMatch, lastUpdatedMs: Long?) {
+    val live = determineMatchStatus(match) == MatchStatusType.Live
+    FreshnessLabel(rememberFreshness(lastUpdatedMs, live).value, Modifier.padding(top = 4.dp))
 }
 
 /**
@@ -317,11 +242,11 @@ private val BallEvent.haptic: HapticEvent
 
 @Composable
 private fun eventTint(moment: EventMoment?): Color {
-    val cricket = BouncerThemeV2.colors.cricket
+    val colors = BouncerThemeV2.colors
     val target = if (moment == null || BouncerMotion.reducedMotionEnabled) {
         Color.Transparent
     } else {
-        cricket.colorFor(moment.event).copy(alpha = EVENT_FLASH_ALPHA)
+        eventFill(moment.event, colors).copy(alpha = EVENT_FLASH_ALPHA)
     }
     val tint by animateColorAsState(target, tween(BouncerMotion.Duration.Measured), label = "eventFlash")
     return tint

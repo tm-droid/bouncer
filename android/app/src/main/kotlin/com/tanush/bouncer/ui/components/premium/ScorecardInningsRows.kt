@@ -1,116 +1,104 @@
 package com.tanush.bouncer.ui.components.premium
 
-import com.tanush.bouncer.ui.components.isLargeFont
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.models.FallOfWicket
 import com.tanush.bouncer.models.Innings
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
+import com.tanush.bouncer.ui.components.v2.RunsAndBalls
+import com.tanush.bouncer.ui.components.v2.textSizedWidth
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
+import com.tanush.bouncer.utils.displayOvers
 
-// The rows of a scorecard that are not a player's figures: extras, the total, the fall of wickets.
-
-private val COL_FALL = 64.dp
-private val FOW_AVATAR_SIZE = 22.dp
+// The rows of a scorecard that are not a player's figures: extras, the total, who is left, the wickets.
 
 @Composable
 internal fun ExtrasRow(extras: String) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_PADDING_H, vertical = ROW_PADDING_V),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.scorecard_extras),
-            style = typography.bodyMedium,
-            color = colors.textSecondary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(extras, style = typography.numericSmall, color = colors.textSecondary)
+    val (figure, detail) = extrasParts(extras)
+    FigureRow(title = AnnotatedString(stringResource(R.string.scorecard_extras)), detail = extrasText(detail)) {
+        if (figure.isNotEmpty()) RunsAndBalls(runs = figure, balls = null)
     }
-    HorizontalDivider(color = colors.divider)
 }
 
-/** The innings total, which the card never printed: `Innings.total` was parsed and dropped. */
+/** "1 leg bye, 3 wides". */
+@Composable
+private fun extrasText(detail: String): String = extrasScored(detail).map { (kind, count) ->
+    EXTRA_WORDS[kind]?.let { pluralStringResource(it, count, count) } ?: "$kind $count"
+}.joinToString(", ")
+
+private val EXTRA_WORDS = mapOf(
+    "b" to R.plurals.scorecard_byes_count,
+    "lb" to R.plurals.scorecard_leg_byes_count,
+    "w" to R.plurals.scorecard_wides_count,
+    "nb" to R.plurals.scorecard_no_balls_count,
+    "p" to R.plurals.scorecard_penalty_count,
+)
+
+/** "Total 58/2 (4.4)" over the rate. Only the innings being played has it: any other is headed by its total. */
 @Composable
 internal fun TotalRow(innings: Innings) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val total = innings.total.ifBlank {
-        listOf(innings.score, innings.overs.takeIf { it.isNotBlank() }?.let { "(${it.replace("Ov", "").trim()})" })
-            .filterNotNull().joinToString(" ")
-    }
-    if (total.isBlank()) return
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_PADDING_H, vertical = ROW_PADDING_V),
-        verticalAlignment = Alignment.CenterVertically,
+    FigureRow(
+        title = AnnotatedString(stringResource(R.string.scorecard_total)),
+        detail = runRateText(innings).orEmpty(),
+        strong = true,
     ) {
-        Text(
-            stringResource(R.string.scorecard_total),
-            style = typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = colors.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        Text(total, style = typography.numeric, fontWeight = FontWeight.Bold, color = colors.onSurface)
+        RunsAndBalls(runs = totalScore(innings), balls = displayOvers(plainOvers(innings.overs)))
     }
-    HorizontalDivider(color = colors.divider)
 }
 
-/** "3-87  Kohli  14.2" — the score at the fall, the batter out, the over. */
+/** "7.65 an over", or null for an innings with no overs to divide by. */
 @Composable
-internal fun FallOfWicketRow(fow: FallOfWicket, number: Int) {
+internal fun runRateText(innings: Innings): String? =
+    calculateCurrentRunRate(innings).takeIf { it != "-" }?.let { stringResource(R.string.scorecard_rate, it) }
+
+/** The rest of the eleven: "Still to bat: Bracewell, Sutherland" until the innings is over. */
+@Composable
+internal fun StillToBatRow(names: List<String>, battingNow: Boolean) {
+    Text(
+        text = stringResource(
+            if (battingNow) R.string.scorecard_still_to_bat else R.string.scorecard_never_batted,
+            names.joinToString(", "),
+        ),
+        style = BouncerThemeV2.typography.bodySmall,
+        color = BouncerThemeV2.colors.textSecondary,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = CARD_INSET, vertical = 12.dp),
+    )
+}
+
+/** Who fell, the side's total as they went in bold, and the over beside it. */
+@Composable
+internal fun WicketRow(wicket: InningsWicket) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val runs = fow.score.substringBefore("-").substringBefore("/").trim()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .playerLink(fow.batsman, "")
-            .padding(horizontal = ROW_PADDING_H, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    FigureRow(
+        title = AnnotatedString(wicket.batter),
+        detail = "",
+        modifier = Modifier.playerLink(wicket.batter, wicket.profileUrl),
     ) {
-        Text(
-            text = if (runs.isNotEmpty()) "$number-$runs" else fow.score,
-            style = typography.numeric,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.onSurface,
-            modifier = Modifier.width(COL_FALL * LocalDensity.current.fontScale.coerceAtLeast(1f)),
-        )
-        RowAvatar(fow.batsman, "", FOW_AVATAR_SIZE)
-        // At a large font the over goes under the name, which needs the rest of the row.
-        val large = isLargeFont()
-        Column(modifier = Modifier.weight(1f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(wicket.total, style = typography.scoreRow, color = colors.onSurface, maxLines = 1)
             Text(
-                text = fow.batsman,
-                style = typography.bodyMedium,
-                color = colors.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                text = wicket.overs,
+                style = typography.numericSmall,
+                color = colors.textSecondary,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(start = 8.dp).widthIn(min = textSizedWidth(OVER_COLUMN, typography.numericSmall.fontSize)),
             )
-            if (large) FallOver(fow.overs)
         }
-        if (!large) FallOver(fow.overs)
     }
-    HorizontalDivider(color = colors.divider)
 }
 
-@Composable
-private fun FallOver(overs: String) {
-    if (overs.isBlank()) return
-    Text(text = overs, style = BouncerThemeV2.typography.numericSmall, color = BouncerThemeV2.colors.textSecondary)
-}
+private val OVER_COLUMN = 40.dp

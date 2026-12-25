@@ -20,10 +20,8 @@ import androidx.compose.ui.semantics.semantics
 /**
  * Section title with optional "See All" button.
  *
- * Sentence case, in the reader's own ink. It was an 11sp wide-tracked uppercase overline in grey, and
- * the tiny all-caps label above every block is one of the most reliable signs of a generated layout —
- * it also made each section read like a form caption. Weight separates the title from the rows under
- * it; the action keeps gold, because gold's one job in this app is "you can tap this".
+ * Sentence case, in the reader's own ink. Weight and size separate the title from the rows under it;
+ * a small grey all-caps label over every block read like a form caption.
  */
 @Composable
 fun SectionHeaderV2(
@@ -45,8 +43,8 @@ fun SectionHeaderV2(
     ) {
         Text(
             text = title,
-            style = typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             color = colors.onSurface,
             modifier = Modifier.semantics { heading() },
         )

@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.tanush.bouncer.ui.components.v2.BottomNavBarV2
+import com.tanush.bouncer.ui.components.v2.bottomBarHeight
 import com.tanush.bouncer.ui.components.v2.NavigationRailV2
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
@@ -86,17 +89,8 @@ internal fun AdaptiveNavigationFrame(
             content(
                 Modifier
                     .fillMaxSize()
-                    .then(
-                        when {
-                            showBar -> Modifier.padding(bottom = BOTTOM_BAR_CLEARANCE)
-                            // No bar to clear, but the gesture area, or the button bar on the end
-                            // edge in landscape, still has to be.
-                            showRail -> Modifier.windowInsetsPadding(
-                                WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
-                            )
-                            else -> Modifier
-                        }
-                    )
+                    .padding(bottom = if (showBar) bottomBarHeight() else 0.dp)
+                    .clearOfRail(showRail)
             )
             if (showBar) {
                 BottomNavBarV2(
@@ -109,8 +103,19 @@ internal fun AdaptiveNavigationFrame(
     }
 }
 
-/** What the content leaves below itself for the bottom bar (unchanged from before the rail). */
-private val BOTTOM_BAR_CLEARANCE = 80.dp
+/**
+ * What is left of the insets beside a rail: it has already cleared the camera cutout on the start edge, and there
+ * is no bar over the gesture area or the button bar. In the chain even without a rail, empty: a screen already open
+ * does not notice insets that start being consumed above it, and a rotation left the cutout's gap in twice.
+ */
+@Composable
+private fun Modifier.clearOfRail(shown: Boolean): Modifier {
+    val cleared = if (shown) WindowInsets.safeDrawing.only(WindowInsetsSides.Start) else NO_INSETS
+    val toClear = if (shown) WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End) else NO_INSETS
+    return consumeWindowInsets(cleared).windowInsetsPadding(toClear)
+}
+
+private val NO_INSETS = WindowInsets(0)
 
 /**
  * The widest a main list grows: the Material 3 expanded-width breakpoint. Past it, a row's single

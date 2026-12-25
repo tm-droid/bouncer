@@ -43,7 +43,7 @@ class PlayerProfileRscTest {
 
     @Test
     fun `the image url is built from faceImageId, not the raw image field`() {
-        assertEquals("https://www.cricbuzz.com/a/img/v1/152x152/i1/c616517/player.jpg", kohli!!.imageUrl)
+        assertEquals("https://static.cricbuzz.com/a/img/v1/152x152/i1/c616517/player.jpg", kohli!!.imageUrl)
     }
 
     @Test

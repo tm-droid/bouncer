@@ -1,24 +1,26 @@
 package com.tanush.bouncer.ui.components.v2
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
- * Label + value row with optional divider. Used in match info, stats, settings.
+ * Label + value row of a card, with an optional hairline. Used in match info, stats, settings.
  *
- * The label is a fixed column and the value takes the rest, end-aligned and free to wrap. With the
- * label weighted instead, a long venue or a pair of umpires squeezed the label to nothing. Values
- * that are figures use tabular digits so a column of them lines up.
+ * Beside words the label is a fixed column and the value takes the rest, end-aligned and free to wrap: with
+ * the label weighted, a long venue or a pair of umpires squeezed it to nothing. Beside a short value the label
+ * has the room, so "Hundreds / fifties" stays on one line. Figures use tabular digits so a column lines up.
  */
 @Composable
 fun StatRowV2(
@@ -29,30 +31,32 @@ fun StatRowV2(
 ) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
+    val shortValue = value.length <= SHORT_VALUE
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = spacing.sm, horizontal = spacing.lg),
-    ) {
-        Text(
-            text = label,
-            style = typography.bodyMedium,
-            color = colors.textSecondary,
-            modifier = Modifier.width(LABEL_WIDTH),
-        )
-        Spacer(Modifier.width(spacing.sm))
-        Text(
-            text = value,
-            style = if (isFigure(value)) typography.numeric else typography.titleSmall,
-            color = colors.onSurface,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
-        )
-    }
-    if (showDivider) {
-        HorizontalDivider(color = colors.divider)
+    Column {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .padding(horizontal = CARD_INSET, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = typography.bodyMedium,
+                color = colors.textSecondary,
+                modifier = if (shortValue) Modifier.weight(1f) else Modifier.width(LABEL_WIDTH),
+            )
+            Spacer(Modifier.width(BouncerThemeV2.spacing.md))
+            Text(
+                text = value,
+                style = if (isFigure(value)) typography.numeric else typography.bodyMedium,
+                color = colors.onSurface,
+                textAlign = TextAlign.End,
+                modifier = if (shortValue) Modifier else Modifier.weight(1f),
+            )
+        }
+        if (showDivider) CardHairline()
     }
 }
 
@@ -61,3 +65,6 @@ internal fun isFigure(value: String): Boolean = FIGURE.matches(value.trim())
 
 private val FIGURE = Regex("""[-+]?\d[\d,]*(\.\d+)?\s?(%|°C|km/h|\*)?""")
 private val LABEL_WIDTH = 112.dp
+
+/** Characters in the longest pair of figures: "1,204 / 215". */
+private const val SHORT_VALUE = 12

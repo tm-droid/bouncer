@@ -10,7 +10,8 @@ import com.tanush.bouncer.ui.theme.BouncerFontFamily
 
 /**
  * Bouncer V2 typography scale.
- * Uses [BouncerFontFamily] (IBM Plex Sans) — bold for scores, semibold for headers.
+ * One face, [BouncerFontFamily], for words and scores alike, and one body size: 16sp, with 14sp for what
+ * steps back. Smaller sizes made every screen look crowded and grey.
  *
  * Hierarchy is carried by size and weight, never by colour or by wrapping something in a box.
  *
@@ -25,158 +26,61 @@ import com.tanush.bouncer.ui.theme.BouncerFontFamily
  */
 private const val TABULAR = "tnum"
 
+private fun wordStyle(weight: FontWeight, size: Int, line: Int, tracking: Float = 0f) = TextStyle(
+    fontFamily = BouncerFontFamily,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp,
+)
+
+private fun numberStyle(weight: FontWeight, size: Int, line: Int, tracking: Float = 0f) =
+    wordStyle(weight, size, line, tracking).copy(fontFeatureSettings = TABULAR)
+
 @Immutable
 data class BouncerTypographyV2(
-    /** 32sp ExtraBold — large hero scores */
-    val displayLarge: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.5).sp,
-    ),
-    /** 28sp Bold — section headers, screen titles */
-    val displayMedium: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.25).sp,
-    ),
-    /** 24sp Bold — card titles, match scores in detail */
-    val headlineLarge: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-    ),
-    /** 20sp SemiBold — section headers in-screen */
-    val headlineMedium: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
-    ),
-    /** 18sp SemiBold — match card series header */
-    val titleLarge: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
-    ),
-    /** 17sp Medium — team names, player names */
-    val titleMedium: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp,
-    ),
-    /** 14sp Medium — card sub-titles, list items */
-    val titleSmall: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    /** 16sp Normal — paragraph body */
-    val bodyLarge: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    /** 14sp Normal — secondary body, description */
-    val bodyMedium: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp,
-    ),
-    /** 12sp Normal — captions, timestamps */
-    val bodySmall: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
-    ),
-    /** 14sp Medium — buttons, chips, badges */
-    val labelLarge: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    /** 12sp Medium — small labels, tab bar labels */
-    val labelMedium: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    /** 11sp Medium — micro labels, badges */
-    val labelSmall: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    /** 11sp Medium, wide-tracked — uppercase section headers ("MATCHES", "THIS OVER") */
-    val overline: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.8.sp,
-    ),
-    /** 36sp ExtraBold, tabular — hero score on the match header */
-    val scoreHero: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 36.sp,
-        lineHeight = 42.sp,
-        fontFeatureSettings = TABULAR,
-    ),
-    /** 24sp ExtraBold, tabular — compact match card scores */
-    val scoreLarge: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        fontFeatureSettings = TABULAR,
-    ),
-    /** 18sp Bold, tabular — secondary scores, overs */
-    val scoreMedium: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        fontFeatureSettings = TABULAR,
-    ),
-    /** 14sp Medium, tabular — stat figures, overs, run rates in tables and rows */
-    val numeric: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        fontFeatureSettings = TABULAR,
-    ),
-    /** 12sp Normal, tabular — the small `(14.2)` overs figure beside a score */
-    val numericSmall: TextStyle = TextStyle(
-        fontFamily = BouncerFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
-        fontFeatureSettings = TABULAR,
-    ),
+    /** 38sp — the one figure a card is about */
+    val displayLarge: TextStyle = numberStyle(FontWeight.ExtraBold, size = 38, line = 42, tracking = -0.8f),
+    /** 28sp — a screen's own title */
+    val displayMedium: TextStyle = wordStyle(FontWeight.ExtraBold, size = 28, line = 34, tracking = -0.4f),
+    /** 28sp — the title of a tab's screen */
+    val headlineLarge: TextStyle = wordStyle(FontWeight.ExtraBold, size = 28, line = 34, tracking = -0.4f),
+    /** 22sp — a screen's one featured name or headline */
+    val headlineMedium: TextStyle = wordStyle(FontWeight.ExtraBold, size = 22, line = 28, tracking = -0.2f),
+    /** 20sp — a pushed screen's title */
+    val titleLarge: TextStyle = wordStyle(FontWeight.ExtraBold, size = 20, line = 26, tracking = -0.2f),
+    /** 18sp — a card's heading, whether a name or a sentence */
+    val titleMedium: TextStyle = wordStyle(FontWeight.ExtraBold, size = 18, line = 24),
+    /** 16sp — the name a row is about, a tab */
+    val titleSmall: TextStyle = wordStyle(FontWeight.Bold, size = 16, line = 22),
+    /** 16sp — paragraphs */
+    val bodyLarge: TextStyle = wordStyle(FontWeight.Normal, size = 16, line = 23),
+    /** 16sp — a row's words */
+    val bodyMedium: TextStyle = wordStyle(FontWeight.Normal, size = 16, line = 22),
+    /** 15sp — what supports a row's title: a time, a how-out, a caption */
+    val bodySmall: TextStyle = wordStyle(FontWeight.Normal, size = 15, line = 21),
+    /** 16sp — buttons */
+    val labelLarge: TextStyle = wordStyle(FontWeight.Bold, size = 16, line = 22),
+    /** 14sp — small labels */
+    val labelMedium: TextStyle = wordStyle(FontWeight.Medium, size = 14, line = 19),
+    /** 12sp — the smallest size there is: a team code, a chart's axis */
+    val labelSmall: TextStyle = wordStyle(FontWeight.Medium, size = 12, line = 16),
+    /** 14sp — kept for the few headings still set in it; never tracked, never capitals */
+    val overline: TextStyle = wordStyle(FontWeight.Medium, size = 14, line = 19),
+    /** 28sp, tight — the app's name on Home */
+    val wordmark: TextStyle = wordStyle(FontWeight.ExtraBold, size = 28, line = 34, tracking = -0.4f),
+    /** 56sp — the score being added to, on the match page and Home's leading match */
+    val scoreHero: TextStyle = numberStyle(FontWeight.ExtraBold, size = 56, line = 58, tracking = -1.5f),
+    /** 28sp — standalone figures */
+    val scoreLarge: TextStyle = numberStyle(FontWeight.ExtraBold, size = 28, line = 34, tracking = -0.4f),
+    /** 24sp — the score on the scrolled match header */
+    val scoreMedium: TextStyle = numberStyle(FontWeight.ExtraBold, size = 24, line = 28, tracking = -0.5f),
+    /** 18sp — a side's score or a batter's runs in a row */
+    val scoreRow: TextStyle = numberStyle(FontWeight.ExtraBold, size = 18, line = 24),
+    /** 16sp — stat figures, overs, run rates in tables and rows */
+    val numeric: TextStyle = numberStyle(FontWeight.Medium, size = 16, line = 22),
+    /** 14sp — overs beside a score, balls faced */
+    val numericSmall: TextStyle = numberStyle(FontWeight.Normal, size = 14, line = 19),
 )
 
 /** Convert to Material 3 Typography for MaterialTheme interop */

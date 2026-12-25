@@ -54,7 +54,7 @@ open class PlayerImageRegistry(private val limit: Int = LIMIT) {
     fun register(id: String, name: String, url: String?) {
         if (id.isBlank() || key(name).isEmpty()) return
         val changed = synchronized(lock) {
-            val entry = Entry(id, name, url?.takeIf { it.isNotBlank() && PLACEHOLDER_PATH !in it } ?: byId[id]?.url)
+            val entry = Entry(id, name, url?.takeIf { it.isNotBlank() && PLACEHOLDER_PATH !in it }?.let(::onImageHost) ?: byId[id]?.url)
             if (byId[id] == entry && nameHolder(idByName[key(name)], id) == idByName[key(name)]) {
                 false
             } else {
@@ -127,7 +127,7 @@ open class PlayerImageRegistry(private val limit: Int = LIMIT) {
         fun field(name: String) = o.get(name)?.takeIf { it.isJsonPrimitive }?.asString
         val id = field("id")?.takeIf { it.isNotBlank() } ?: return null
         val name = field("name")?.takeIf { key(it).isNotEmpty() } ?: return null
-        return Entry(id, name, field("url"))
+        return Entry(id, name, field("url")?.let(::onImageHost))
     }
 
     companion object {
@@ -152,7 +152,13 @@ open class PlayerImageRegistry(private val limit: Int = LIMIT) {
                 .filter { it.isNotEmpty() }
                 .joinToString(" ")
 
-        fun headshotUrl(imageId: String): String = "https://www.cricbuzz.com/a/img/v1/152x152/i1/c$imageId/player.jpg"
+        /** The site's own host answers this path with an error page and status 200, so photos come from the image host. */
+        fun headshotUrl(imageId: String): String = "https://$IMAGE_HOST/a/img/v1/152x152/i1/c$imageId/player.jpg"
+
+        /** An address saved before the photos moved host (a cached profile, the registry), on the one that serves them. */
+        fun onImageHost(url: String): String = url.replace("://www.cricbuzz.com/a/img/", "://$IMAGE_HOST/a/img/")
+
+        private const val IMAGE_HOST = "static.cricbuzz.com"
     }
 }
 

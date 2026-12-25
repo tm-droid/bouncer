@@ -9,6 +9,8 @@ import com.tanush.bouncer.viewmodels.CommentaryEventKind
 internal data class CommentaryFeed(
     val blocks: List<CommentaryBlock>,
     val keys: List<CommentaryBlockKeys>,
+    /** The same lines as the cards that draw them. */
+    val cards: List<FeedCard> = emptyList(),
 )
 
 /**
@@ -21,16 +23,28 @@ internal fun buildCommentaryFeed(
     eventRows: List<CommentaryEntry> = emptyList(),
 ): CommentaryFeed {
     val source = mergeEventRows(commentary, eventRows)
-    val blocks = buildCommentaryBlocks(filterCommentary(source, filter).map { it.parseBall() })
-    return CommentaryFeed(blocks, commentaryItemKeys(blocks))
+    val blocks = buildCommentaryBlocks(withoutWicketEchoes(filterCommentary(source, filter).map { it.parseBall() }))
+    val feed = CommentaryFeed(blocks, commentaryItemKeys(blocks))
+    return feed.copy(cards = feedCardsOf(feed, byOver = filter == CommentaryFilter.ALL))
 }
 
-/** The server-answerable kind behind a chip, or null for All and Milestones. */
+/**
+ * [balls] without Cricbuzz's second line for a wicket, "Pengkumta to Stamp, THATS OUT!! Run Out!!": it has no
+ * ball number, comes next to the numbered line that says how, and adds nothing to it.
+ */
+private fun withoutWicketEchoes(balls: List<ParsedBall>): List<ParsedBall> = balls.filterIndexed { i, ball ->
+    val echo = ball.ballLabel == null && WICKET_ECHO.containsMatchIn(ball.ballText)
+    !echo || balls.getOrNull(i - 1)?.isWicket != true && balls.getOrNull(i + 1)?.isWicket != true
+}
+
+private val WICKET_ECHO = Regex("""^[^,]{3,70} to [^,]{3,40}, (?:<b>)?that'?s out!!""", RegexOption.IGNORE_CASE)
+
+/** The server-answerable kind behind a filter, or null for All. */
 internal val CommentaryFilter.eventKind: CommentaryEventKind?
     get() = when (this) {
         CommentaryFilter.WICKETS -> CommentaryEventKind.WICKETS
         CommentaryFilter.BOUNDARIES -> CommentaryEventKind.BOUNDARIES
-        CommentaryFilter.ALL, CommentaryFilter.MILESTONES -> null
+        CommentaryFilter.ALL -> null
     }
 
 /**

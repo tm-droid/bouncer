@@ -5,62 +5,55 @@
 
         These back the RemoteViews surfaces only — home-screen widgets, notification layouts and the
         window/splash background. Compose reads none of them; BouncerThemeV2 owns everything the app
-        itself draws. Golds here are the ink-safe #8A6516 family, not the #E0B74F fill gold, which
+        itself draws. Gold text here is the ink-safe #8A6516, not the #EDBB3A fill gold, which
         measures 1.74:1 on white.
     -->
 
     <!-- BOUNCER PREMIUM PALETTE -->
-    <color name="black_background">#FAFAFA</color>
+    <color name="black_background">#EFF0F2</color>
     <color name="card_surface">#FFFFFF</color>
-    <color name="card_surface_light">#F5F5F5</color>
+    <color name="card_surface_light">#EDEEF1</color>
     <color name="shiny_gold_deep">#8A6516</color>
-    <color name="shiny_gold_light">#AF8327</color>
-    <color name="shiny_gold_mid">#9A7219</color>
+    <color name="shiny_gold_light">#A87400</color>
     <color name="shiny_gold_dark">#6B4E11</color>
-    <color name="shiny_gold_bronze">#8A5A16</color>
 
     <!-- SYSTEM -->
-    <color name="text_primary">#1A1A1A</color>
-    <color name="text_secondary">#4B5563</color>
-    <color name="text_tertiary">#6B7280</color>
-    <color name="success_green">#15803D</color>
+    <color name="text_primary">#17171A</color>
+    <color name="text_secondary">#63656D</color>
+    <color name="text_tertiary">#63656D</color>
+    <color name="success_green">#12753F</color>
     <color name="warning_orange">#B45309</color>
-    <color name="error_red">#DC2626</color>
-    <color name="error_red_muted">#FEE2E2</color>
-    <color name="card_border">#331A1A1A</color>
-    <color name="card_dark_blue">#FFFFFF</color>
+    <color name="error_red">#D7152A</color>
+    <color name="card_border">#1417171A</color>
 
     <!-- WIDGET SURFACES -->
-    <color name="widget_surface_alt">#E5E7EB</color>
-    <color name="widget_gold_container">#FDF3C0</color>
-    <color name="widget_border_accent">#478A6516</color>
-    <color name="widget_action_chip">#F5F5F5</color>
-    <color name="widget_live_badge_bg">#FEE2E2</color>
-    <color name="widget_live_badge_stroke">#66DC2626</color>
-    <color name="widget_probability_track">#E5E7EB</color>
-    <color name="widget_ball_neutral">#9CA3AF</color>
-    <color name="widget_ball_six">#6D28D9</color>
-    <color name="widget_ball_four">#15803D</color>
-    <color name="widget_ball_wicket">#DC2626</color>
-    <color name="widget_ball_extra">#B45309</color>
+    <color name="widget_gold_container">#F9EAC1</color>
+    <color name="widget_border_accent">#1417171A</color>
+    <color name="widget_action_chip">#EDEEF1</color>
+    <color name="widget_live_badge_bg">#FBE3E5</color>
+    <color name="widget_live_badge_stroke">#FBE3E5</color>
+    <color name="widget_probability_track">#E6E7EA</color>
+    <color name="widget_ball_neutral">#EDEEF1</color>
+    <color name="widget_ball_six">#EDBB3A</color>
+    <color name="widget_ball_four">#F9E9C0</color>
+    <color name="widget_ball_wicket">#D7152A</color>
+    <color name="widget_ball_extra">#EDEEF1</color>
     <color name="widget_text_on_primary">#FFFFFF</color>
-    <color name="widget_live">#DC2626</color>
-    <color name="widget_dot_ball">#9CA3AF</color>
+    <color name="widget_live">#D7152A</color>
+    <color name="widget_dot_ball">#EDEEF1</color>
 
     <!-- Host window background. Painted by the framework before Compose draws and during
          recreation; values-night/ carries the dark value so a light-theme user never sees a
          black flash. Not a Compose token — BouncerThemeV2 owns everything after first frame. -->
-    <color name="window_background">#FAFAFA</color>
+    <color name="window_background">#EFF0F2</color>
 
     <!--
-        The splash stays dark in both modes, deliberately: ic_launcher_foreground is a
-        predominantly opaque black mark, so on a light plate it renders as a black square rather
-        than a logo. Fixing that means redrawing the asset, not re-qualifying this colour.
+        The splash is the icon's own black in both modes, deliberately: the mark is gold, which is
+        1.6:1 on white, and every screen opens under a black header anyway.
     -->
-    <color name="splash_background">#0C1015</color>
+    <color name="splash_background">#111113</color>
 
     <!-- LEGACY COMPAT -->
-    <color name="black">#FF000000</color>
 
     <!--
       Notification-only neutrals.
@@ -70,7 +63,11 @@
       contamination — tan body text and an olive divider. A notification is drawn on the platform's
       surface, not on ours, so it gets the platform's greys. Same key in values-night/.
     -->
-    <color name="notif_text_primary">#1A1A1A</color>
-    <color name="notif_text_secondary">#5F6368</color>
+    <color name="notif_text_primary">#17171A</color>
+    <color name="notif_text_secondary">#5F6168</color>
     <color name="notif_divider">#1F000000</color>
+
+    <!-- Text on a gold chip, which is the same gold in both modes. -->
+    <color name="widget_ink_on_gold">#17171A</color>
+    <color name="widget_ink_on_red">#FFFFFF</color>
 </resources>

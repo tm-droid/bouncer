@@ -1,372 +1,201 @@
 package com.tanush.bouncer.ui.components.v2
 
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.ui.homeCrestShared
-import com.tanush.bouncer.ui.screens.FormResult
-import com.tanush.bouncer.ui.screens.formResult
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import com.tanush.bouncer.utils.HapticsPreference
-import com.tanush.bouncer.utils.rememberHapticFeedback
-import androidx.compose.foundation.layout.heightIn
+import com.tanush.bouncer.ui.withoutSeason
 
 /**
- * One match in a list: series header, two team rows, status line, and a trailing divider.
+ * One match in a list, said the way it matters now: a live one as what the side batting needs and its
+ * score ([LiveMatchRow]), a finished one as who beat whom, a coming one as who plays when.
  *
- * Deliberately **not** a card. A list of same-kind things is rows on one surface separated by
- * hairlines — that is what Cricbuzz and Cricinfo do, and it is what lets four or five matches
- * share a screen.
- *
- * Only a live match carries a status mark. Every row used to wear a tinted LIVE / UPCOMING / COMPLETED
- * pill, a bell and a win-probability bar, so a list of fourteen matches was fourteen of each; the
- * status line already says a match is upcoming or decided. The bell stays on matches that can still
- * be followed, because it is the only place a Live Update subscription starts. The probability bar is
- * the hero's alone — on a row it was a stripe of unrelated hash colours for every side the colour
- * registry did not know.
+ * A row, not a card: the caller owns the container. Home puts a competition's matches in one card and
+ * names the series once above them ([showSeries] false); a flat list keeps the series on the row.
  */
 @Composable
 fun MatchCardV2(
     match: CricketMatch,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Either half of following is on — the card or any alert. Drives the bell's fill. */
+    /** Either half of following is on: the card or any alert. Drives the bell's fill. */
     isFollowing: Boolean = false,
-    /** Shows the bell. Its tap opens [MatchFollowSheet]. */
+    /** Whether alerts can be set from here, by holding the row. */
     followable: Boolean = false,
-    isFavouriteTeam: Boolean = false,
-    /** Home rows only: the crests morph into the match header's when this match opens. */
+    /** Alerts also get a bell on the row, for a list that is about them. */
+    showBell: Boolean = followable,
+    /** The side a fixture is told from: 0 or 1. */
+    about: Int = 0,
+    /** Home rows only: the crest morphs into the match header's when this match opens. */
     shareCrests: Boolean = false,
+    showSeries: Boolean = true,
+    /** Off in a list that is all live, where saying so on each row would say nothing. */
+    markLive: Boolean = true,
+    /** The hairline under the row; off for the last row of a card. */
+    showDivider: Boolean = true,
+    /** Less under a card's heading, which brings its own space. */
+    topPadding: Dp = 12.dp,
+    /** The list already heads this match with its day, so the start time stands alone. */
+    underDay: Boolean = false,
 ) {
-    val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
-    val haptic = LocalHapticFeedback.current
-    val hapticEnabled = HapticsPreference.enabled
-
-    var showContextMenu by remember { mutableStateOf(false) }
-    var showFollowSheet by remember { mutableStateOf(false) }
-
-    val statusType = remember(match) { determineMatchStatus(match) }
-    // A decided match has nothing left to follow.
-    val openFollow = { showFollowSheet = true }.takeIf { followable && statusType != MatchStatusType.Completed }
-    val cardDescription = remember(match) { matchCardDescription(match) }
-    val interactionSource = remember { MutableInteractionSource() }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = cardDescription }
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                onClick = {
-                    if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                },
-                onLongClickLabel = stringResource(R.string.match_card_more_actions),
-                onLongClick = {
-                    if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    showContextMenu = true
-                },
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.rowVertical),
-        ) {
-            MatchCardHeaderRow(
-                match = match,
-                isLive = statusType == MatchStatusType.Live,
-                isFavouriteTeam = isFavouriteTeam,
-                isSubscribed = isFollowing,
-                onSubscribeToggle = openFollow,
-            )
-            Spacer(Modifier.height(spacing.sm))
-            MatchTeamRows(match, statusType == MatchStatusType.Live, shareCrests = shareCrests)
-            MatchCardStatusLine(match = match)
-        }
-        // Full-bleed: the hairline runs edge to edge so the list reads as one surface rather
-        // than as a stack of inset blocks.
-        HorizontalDivider(color = colors.divider)
-    }
-
-    MatchCardSheets(
+    val live = remember(match) { liveFactsIfOn(match) }
+    val context = remember(match, showSeries) { if (showSeries) competitionLine(match) else "" }
+    MatchRowFrame(
         match = match,
-        showContextMenu = showContextMenu,
-        showFollowSheet = showFollowSheet,
-        onDismissContextMenu = { showContextMenu = false },
-        onDismissFollowSheet = { showFollowSheet = false },
+        onClick = onClick,
+        modifier = modifier,
         isFollowing = isFollowing,
-        openFollow = openFollow,
+        followable = followable,
+        description = if (live != null) remember(match) { matchCardDescription(match) } else null,
+    ) { openFollow ->
+        val bell: (@Composable () -> Unit)? =
+            if (showBell && openFollow != null) { { SubscribeBellButton(isFollowing, openFollow) } } else null
+        if (live != null) {
+            LiveMatchRow(
+                match = match,
+                facts = live,
+                context = context,
+                markLive = markLive,
+                trailing = bell,
+                modifier = Modifier.padding(start = CARD_INSET, end = CARD_INSET, top = topPadding, bottom = ROW_BOTTOM),
+            )
+        } else {
+            QuietRow(match, about, context, shareCrests, underDay, topPadding, bell)
+        }
+        if (showDivider) CardHairline()
+    }
+}
+
+/** A match that is not on. One still to come under its competition's name is a line of a fixture list. */
+@Composable
+private fun QuietRow(
+    match: CricketMatch,
+    about: Int,
+    context: String,
+    shareCrests: Boolean,
+    underDay: Boolean,
+    topPadding: Dp,
+    trailing: (@Composable () -> Unit)?,
+) {
+    if (context.isEmpty() && match.isUpcoming && match.teams.size >= 2) {
+        FixtureRow(match, underDay, topPadding, trailing)
+    } else {
+        val extra = (topPadding - LINE_PADDING).coerceAtLeast(0.dp)
+        SentenceRow(match, about, context, shareCrests, trailing, Modifier.padding(top = extra))
+    }
+}
+
+private fun liveFactsIfOn(match: CricketMatch): LiveRowFacts? =
+    if (determineMatchStatus(match) == MatchStatusType.Live) liveRowFactsOf(match) else null
+
+/** "India beat Sri Lanka" over "by 5 wickets, 2nd T20", led by the crest it is about. */
+@Composable
+internal fun SentenceRow(
+    match: CricketMatch,
+    about: Int,
+    context: String,
+    shareCrests: Boolean,
+    trailing: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+    /** The sentence, from a list that says it its own way. */
+    line: MatchLine = sentenceOf(match, about),
+) {
+    val side = match.teams.indexOfFirst { it === line.team }
+    LineRow(
+        title = line.title,
+        // A result already names its match of the series; the competition is what a flat list still lacks.
+        detail = listOf(line.detail, context.takeUnless { it.isBlank() || line.detail.endsWith(it) }.orEmpty())
+            .filter { it.isNotBlank() }.joinToString(", "),
+        modifier = modifier,
+        leading = {
+            TeamCrest(
+                teamName = line.team?.name.orEmpty(),
+                logoUrl = line.team?.logoUrl,
+                acronym = line.team?.acronym?.ifBlank { null },
+                size = LINE_CREST,
+                bare = true,
+                // The sentence beside it already says the name.
+                modifier = Modifier
+                    .homeCrestShared(match.id, side.coerceAtLeast(0), shareCrests && side >= 0)
+                    .clearAndSetSemantics { },
+            )
+        },
+        trailing = { if (trailing != null) trailing() else RowArrow() },
     )
 }
 
-/**
- * The row's sheets. "Set reminder" used to call an `onSetReminder` parameter that no caller passed,
- * so on every list in the app it closed the menu and did nothing. The row owns the reminder sheet
- * now, the same one the match screen opens, and offers it only before the match starts.
- */
 @Composable
-private fun MatchCardSheets(
-    match: CricketMatch,
-    showContextMenu: Boolean,
-    showFollowSheet: Boolean,
-    onDismissContextMenu: () -> Unit,
-    onDismissFollowSheet: () -> Unit,
-    isFollowing: Boolean,
-    openFollow: (() -> Unit)?,
-) {
-    var showReminderSheet by remember { mutableStateOf(false) }
-    if (showContextMenu) {
-        MatchContextMenuSheet(
-            match = match,
-            onDismiss = onDismissContextMenu,
-            // Only before the start; one with no confirmed time yet keeps the reminder until it has one.
-            onSetReminder = { showReminderSheet = true }.takeIf { match.isUpcoming },
-            isSubscribed = isFollowing,
-            onSubscribeToggle = openFollow,
-        )
-    }
-    if (showFollowSheet) {
-        MatchFollowSheet(matchId = match.id, matchTitle = match.matchTitle, onDismiss = onDismissFollowSheet)
-    }
-    if (showReminderSheet) {
-        ReminderBottomSheet(
-            matchId = match.id,
-            matchTitle = match.matchTitle,
-            matchStartTime = match.startDateMs ?: 0L,
-            onDismiss = { showReminderSheet = false },
-        )
-    }
-}
+private fun sentenceOf(match: CricketMatch, about: Int): MatchLine =
+    (if (match.isCompleted || match.isUpcoming) matchLineOf(match, about) else null)
+        // Neither over nor still to come: a line nobody could read, so it is shown as it stands.
+        ?: MatchLine(match.matchTitle, matchStatusText(match.currentStatus), match.teams.firstOrNull())
 
+/** "Sixers v Heat" and when: a coming match under the name of its competition. */
 @Composable
-private fun MatchCardHeaderRow(
-    match: CricketMatch,
-    isLive: Boolean,
-    isFavouriteTeam: Boolean,
-    isSubscribed: Boolean,
-    onSubscribeToggle: (() -> Unit)?,
-) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    // Rows without a bell still get its height, so a decided match's header does not sit tighter
-    // against its team rows than the live match above it.
+private fun FixtureRow(match: CricketMatch, underDay: Boolean, topPadding: Dp, trailing: (@Composable () -> Unit)?) {
+    val (first, second) = match.teams
+    val start = rememberMatchStartParts(match)
+    val time = start?.let { if (underDay) it.time else "${it.day}, ${it.time}" }
+    // In large text the two no longer share a line without breaking the names, so the time goes under them.
+    val beside = LocalDensity.current.fontScale <= SIDE_BY_SIDE_SCALE
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = HEADER_HEIGHT),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = FIXTURE_HEIGHT)
+            .padding(start = CARD_INSET, end = CARD_INSET, top = topPadding.coerceAtMost(ROW_BOTTOM), bottom = ROW_BOTTOM),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isFavouriteTeam) {
-            Icon(
-                imageVector = Icons.Default.Star,
-                contentDescription = stringResource(R.string.match_following),
-                tint = colors.primaryText,
-                modifier = Modifier.size(14.dp).padding(end = 2.dp),
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = versusText(first, second),
+                style = BouncerThemeV2.typography.bodyMedium,
+                color = BouncerThemeV2.colors.onSurface,
             )
+            // With no time to give, whatever Cricbuzz says: "Toss delayed due to rain".
+            if (time == null || !beside) QuietText(time ?: matchStatusText(match.currentStatus))
         }
-        Text(
-            text = matchHeaderText(match),
-            style = typography.bodySmall,
-            color = colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (isLive) {
-            Spacer(Modifier.width(8.dp))
-            StatusBadgeV2(statusType = MatchStatusType.Live)
+        if (time != null && beside) {
+            Spacer(Modifier.width(12.dp))
+            QuietText(time)
         }
-        if (onSubscribeToggle != null) {
-            SubscribeBellButton(isSubscribed = isSubscribed, onToggle = onSubscribeToggle)
-        }
+        trailing?.invoke()
     }
 }
 
 @Composable
-private fun SubscribeBellButton(isSubscribed: Boolean, onToggle: () -> Unit) {
-    val colors = BouncerThemeV2.colors
-    val hapticEnabled = HapticsPreference.enabled
-    val haptics = rememberHapticFeedback()
-    IconButton(
-        onClick = {
-            if (hapticEnabled) haptics.toggle(turningOn = !isSubscribed)
-            onToggle()
-        },
-        // 48dp touch target overflowing the layout slot so the header row height stays unchanged.
-        modifier = Modifier
-            .padding(start = 4.dp)
-            .size(HEADER_HEIGHT)
-            .requiredSize(48.dp),
-    ) {
-        Icon(
-            imageVector = if (isSubscribed) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-            contentDescription = stringResource(
-                if (isSubscribed) R.string.match_stop_live_updates else R.string.match_follow_live_updates
-            ),
-            tint = if (isSubscribed) colors.primaryText else colors.textSecondary,
-            modifier = Modifier.size(16.dp),
-        )
-    }
+internal fun QuietText(text: String) {
+    if (text.isBlank()) return
+    Text(text = text, style = BouncerThemeV2.typography.bodySmall, color = BouncerThemeV2.colors.textSecondary)
 }
 
-/**
- * Both team rows. "Yet to bat" is only said once a match is under way and the other side has a score;
- * before the first ball both scores are simply empty, and the start time takes the score column
- * instead, so an upcoming row is not two names and dead space.
- *
- * In a finished match the winner is read from the status line ([rowResultFor]); a line that names
- * neither side marks neither.
- */
-@Composable
-internal fun MatchTeamRows(
-    match: CricketMatch,
-    isLive: Boolean,
-    crestSize: Dp = 28.dp,
-    inkScores: Boolean = false,
-    shareCrests: Boolean = false,
-) {
-    if (match.teams.size < 2) return
-    val spacing = BouncerThemeV2.spacing
-    val yetToBat = isLive && match.teams.any { it.score.isNotBlank() }
-    val anyBatting = isLive && match.teams.any { it.isBatting }
-    val start = if (!isLive && match.teams.all { it.score.isBlank() }) rememberMatchStartParts(match) else null
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) {
-            match.teams.take(2).forEachIndexed { index, team ->
-                if (index > 0) Spacer(Modifier.height(spacing.sm))
-                TeamRowV2(
-                    teamName = team.name,
-                    teamAcronym = team.acronym,
-                    score = team.score,
-                    overs = team.overs,
-                    isBatting = team.isBatting,
-                    logoUrl = team.logoUrl,
-                    yetToBat = yetToBat,
-                    result = rowResultFor(match, team.name),
-                    crestSize = crestSize,
-                    inkScore = inkScores,
-                    steppedBack = anyBatting && !team.isBatting,
-                    crestModifier = Modifier.homeCrestShared(match.id, index, shareCrests),
-                )
-            }
-        }
-        if (start != null) {
-            Spacer(Modifier.width(spacing.md))
-            MatchStartBlock(start, match.startDateMs)
-        }
-    }
+/** What a flat list has to add: the league, or which match of a tour this is. */
+private fun competitionLine(match: CricketMatch): String {
+    val series = withoutSeason(match.seriesName.trim())
+    val international = match.competitionType.equals("International", ignoreCase = true)
+    return if (international) match.matchDesc.trim().ifBlank { series } else series
 }
 
-@Composable
-private fun MatchStartBlock(start: MatchStartParts, startMs: Long?) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    // Inside 12 h a countdown beats a clock time; the clock time drops to the small line beneath it.
-    val countdown = startMs != null && startLabelOf(startMs, System.currentTimeMillis()) != StartLabel.Absolute
-    Column(horizontalAlignment = Alignment.End) {
-        if (countdown && startMs != null) {
-            MatchStartLabel(startMs = startMs, style = typography.scoreMedium, color = colors.onSurface)
-            Text(text = start.time, style = typography.numericSmall, color = colors.textSecondary, maxLines = 1)
-        } else {
-            Text(text = start.time, style = typography.scoreMedium, color = colors.onSurface, maxLines = 1)
-            Text(text = start.day, style = typography.numericSmall, color = colors.textSecondary, maxLines = 1)
-        }
-    }
-}
+private val ROW_BOTTOM = 8.dp
+private val FIXTURE_HEIGHT = 48.dp
 
-/** Won or Lost for [team] in a finished [match]; Undecided otherwise, or when the line names neither side. */
-internal fun rowResultFor(match: CricketMatch, team: String): RowResult = when (formResult(match, team)) {
-    FormResult.WON -> RowResult.Won
-    FormResult.LOST -> RowResult.Lost
-    else -> RowResult.Undecided
-}
+/** What [LineRow] already leaves above its text. */
+private val LINE_PADDING = 11.dp
+private const val SIDE_BY_SIDE_SCALE = 1.3f
 
-@Composable
-private fun MatchCardStatusLine(match: CricketMatch) {
-    if (match.currentStatus.isBlank()) return
-    // An upcoming row already shows its start time in the score column; the line would repeat it.
-    if (match.teams.all { it.score.isBlank() } && rememberMatchStartParts(match) != null) return
-    val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
-    val decided = match.isCompleted
-    Spacer(Modifier.height(spacing.sm))
-    Text(
-        text = matchStatusText(match.currentStatus),
-        // A result is the row's headline once the match is over; a live line is detail under scores.
-        style = if (decided) BouncerThemeV2.typography.bodyMedium else BouncerThemeV2.typography.bodySmall,
-        // onSurface for every state: a chase line is the news of a live row, not muted detail. A result
-        // used to be win green, which on the Recent tab made every row the same green; the words carry it.
-        color = colors.onSurface,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-/**
- * "2nd Test · England tour of Pakistan". The header used to be "Pakistan vs England • Test", which the
- * two team rows directly beneath it already say, while the series — the one thing they do not — was
- * dropped at parse time. Lists cached before the series was kept fall back to the old form.
- */
-internal fun matchHeaderText(match: CricketMatch): String {
-    if (match.seriesName.isBlank()) return "${match.matchTitle} · ${match.matchType}"
-    val desc = when {
-        match.matchDesc.isBlank() -> match.matchType
-        match.matchType.isBlank() || match.matchDesc.contains(match.matchType, ignoreCase = true) -> match.matchDesc
-        else -> "${match.matchDesc}, ${match.matchType}"
-    }
-    return listOf(desc, match.seriesName).filter { it.isNotBlank() }.joinToString(" · ")
-}
-
-/** One-utterance TalkBack description so the row reads as a unit, not fragments. */
-private fun matchCardDescription(match: CricketMatch): String = buildString {
-    append(match.matchTitle)
-    val team1 = match.teams.getOrNull(0)
-    val team2 = match.teams.getOrNull(1)
-    if (team1 != null && team2 != null) {
-        append(". ")
-        append(team1.name)
-        if (team1.score.isNotBlank()) append(" ${team1.score}")
-        append(" versus ")
-        append(team2.name)
-        if (team2.score.isNotBlank()) append(" ${team2.score}")
-    }
-    if (match.currentStatus.isNotBlank()) {
-        append(". ")
-        append(match.currentStatus)
-    }
-}
-
-private val HEADER_HEIGHT = 28.dp
+/** From a card's edge to its text, for the rows and for Home's competition headings. */
+internal val CARD_INSET = 18.dp

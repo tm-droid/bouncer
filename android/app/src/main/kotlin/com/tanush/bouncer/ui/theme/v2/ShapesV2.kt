@@ -12,16 +12,16 @@ import androidx.compose.ui.unit.dp
 
 @Immutable
 data class BouncerShapesV2(
-    /** 4dp — compact elements (small chips, badges) */
-    val extraSmall: RoundedCornerShape = RoundedCornerShape(4.dp),
-    /** 8dp — buttons, text fields, compact cards */
-    val small: RoundedCornerShape = RoundedCornerShape(8.dp),
-    /** 12dp — standard cards, match cards */
-    val medium: RoundedCornerShape = RoundedCornerShape(12.dp),
-    /** 16dp — large cards, hero cards, dialogs */
-    val large: RoundedCornerShape = RoundedCornerShape(16.dp),
-    /** 24dp — bottom sheets, modals */
-    val extraLarge: RoundedCornerShape = RoundedCornerShape(24.dp),
+    /** 8dp — small chips */
+    val extraSmall: RoundedCornerShape = RoundedCornerShape(8.dp),
+    /** 12dp — buttons, text fields */
+    val small: RoundedCornerShape = RoundedCornerShape(12.dp),
+    /** 16dp — a panel inside a card, menus */
+    val medium: RoundedCornerShape = RoundedCornerShape(16.dp),
+    /** 22dp — cards */
+    val large: RoundedCornerShape = RoundedCornerShape(22.dp),
+    /** 28dp — bottom sheets, and the foot of the match header */
+    val extraLarge: RoundedCornerShape = RoundedCornerShape(28.dp),
     /** 50% — fully circular (pills, FABs, avatars) */
     val pill: RoundedCornerShape = RoundedCornerShape(percent = 50),
 )

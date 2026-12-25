@@ -34,6 +34,12 @@ internal fun cricbuzzTeamLogoUrl(
  */
 internal const val CRICBUZZ_PLACEHOLDER_IMAGE_ID = "174284"
 
-/** True for a Cricbuzz crest URL that is the placeholder rather than a crest. */
-internal fun isCricbuzzPlaceholderLogo(url: String): Boolean =
-    url.contains("static.cricbuzz.com") && url.contains("/c$CRICBUZZ_PLACEHOLDER_IMAGE_ID/")
+/** The word "TBC" in a white box, which a side still to be decided carries. */
+private const val UNDECIDED_IMAGE_ID = "172198"
+
+/** True for a Cricbuzz crest URL that is the placeholder, or a name set in type, rather than a crest. */
+internal fun isCricbuzzPlaceholderLogo(url: String): Boolean {
+    if (!url.contains("static.cricbuzz.com")) return false
+    val id = url.substringAfter("/i1/c", "").substringBefore('/')
+    return id == CRICBUZZ_PLACEHOLDER_IMAGE_ID || id == UNDECIDED_IMAGE_ID || id in TEXT_ONLY_CREST_IDS
+}

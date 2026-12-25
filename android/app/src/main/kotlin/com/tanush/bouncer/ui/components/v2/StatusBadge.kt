@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
@@ -63,10 +65,10 @@ fun StatusBadgeV2(
 ) {
     val colors = BouncerThemeV2.colors
     val (tint, text) = when (statusType) {
-        MatchStatusType.Live -> colors.live to (label ?: "LIVE")
-        MatchStatusType.Upcoming -> colors.textSecondary to (label ?: "UPCOMING")
-        MatchStatusType.Completed -> colors.textSecondary to (label ?: "RESULT")
-        MatchStatusType.Unknown -> colors.textSecondary to (label ?: "")
+        MatchStatusType.Live -> colors.live to (label ?: stringResource(R.string.status_live))
+        MatchStatusType.Upcoming -> colors.textSecondary to (label ?: stringResource(R.string.status_upcoming))
+        MatchStatusType.Completed -> colors.textSecondary to (label ?: stringResource(R.string.status_result))
+        MatchStatusType.Unknown -> colors.textSecondary to (label.orEmpty())
     }
 
     Row(
@@ -82,8 +84,8 @@ fun StatusBadgeV2(
         )
         Text(
             text = text,
-            style = BouncerThemeV2.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = BouncerThemeV2.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
             color = tint,
         )
     }

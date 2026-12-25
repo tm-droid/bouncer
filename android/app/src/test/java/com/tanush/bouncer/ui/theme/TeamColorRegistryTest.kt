@@ -6,6 +6,7 @@ import com.tanush.bouncer.ui.theme.v2.LightColors
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,6 +47,24 @@ class TeamColorRegistryTest {
         assertFalse(TeamColorRegistry.isKnown("Amsterdam Flames"))
         assertFalse(TeamColorRegistry.isKnown(null))
         assertFalse(TeamColorRegistry.isKnown(""))
+    }
+
+    @Test
+    fun `a team never wears a namesake's colours`() {
+        TeamColorRegistry.loadExtracted(mapOf("Haryana Phoenix" to (Color.Yellow to Color.Yellow)))
+        // The longer name is the other team.
+        assertFalse(TeamColorRegistry.isKnown("Haryana"))
+        assertFalse(TeamColorRegistry.isKnown("South"))
+        // And so is a franchise or state with a known place in its name.
+        assertFalse(TeamColorRegistry.isKnown("Delhi Warriors"))
+        assertFalse(TeamColorRegistry.isKnown("Punjab Golden Fighters"))
+        val ground = grounds.first().second
+        fun colours(team: String) = TeamColorRegistry.forTeam(team, ground)
+        assertNotEquals(colours("Punjab Kings"), colours("Punjab"))
+        assertNotEquals(colours("Australia"), colours("Western Australia"))
+        // A team's own second elevens still match it.
+        listOf("Mumbai A", "Pakistan U19", "India U19 B", "West Indies Legends", "Sri Lanka XI", "Bangladesh Emerging Team")
+            .forEach { assertTrue("$it should wear its parent's colours", TeamColorRegistry.isKnown(it)) }
     }
 
     @Test

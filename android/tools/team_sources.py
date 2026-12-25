@@ -221,8 +221,8 @@ def choose_colours(*tiers):
 
 # TeamCrest's plate, `surfaceVariant` in ColorTokensV2.kt (Gray100 light, DarkSurfaceVariant dark).
 # Pinned to the Kotlin tokens by CrestPlateParityTest.
-LIGHT_PLATE = (0xF5, 0xF5, 0xF5)
-DARK_PLATE = (0x20, 0x28, 0x34)
+LIGHT_PLATE = (0xED, 0xEE, 0xF1)
+DARK_PLATE = (0x2A, 0x2A, 0x2E)
 # A crest pixel under this contrast with the plate is not seen against it.
 MIN_PIXEL_CONTRAST = 2.0
 # A crest with at least this share of its opaque area unseen on a plate vanishes on it. Measured on
@@ -239,6 +239,9 @@ ONE_INK_RATIO = 2.5
 # England 0.44, Warwickshire 0.52 reverse well; Middlesex's disc 0.61 and Hampshire's shield 0.79
 # became a white disc and a black shield, and are left as drawn (their inner marks still show).
 MAX_REVERSIBLE_FILL = 0.57
+# A mark this many times wider than it is tall is the side's name set in type: in a list row's 22dp
+# crest it is a coloured line. Melbourne Renegades' is 3.3; the next widest (Jaffna Kings, 2.8) reads.
+MAX_ASPECT = 3.0
 
 
 def relative_luminance(r, g, b):
@@ -281,7 +284,8 @@ def crest_ink(image):
       reversed, in the theme's text colour, on that plate: the white version a logo kit carries.
     * "light": one light ink that vanishes on the light plate (New Zealand's white fern).
       Both only for line art (MAX_REVERSIBLE_FILL); a filled one-ink shape is left as drawn.
-    * "unreadable": vanishes on a plate but is several colours, so reversing it would lose them.
+    * "unreadable": vanishes on a plate but is several colours, so reversing it would lose them, or
+      is a strip of lettering too thin to read at crest size (MAX_ASPECT).
       The caller keeps the Cricbuzz crest instead.
     * None: reads on both.
     """
@@ -290,6 +294,9 @@ def crest_ink(image):
     pixels = [p[:3] for p in data if p[3] >= 128]
     if not pixels:
         return None
+    left, top, right, bottom = _bounds(rgba)
+    if right - left > MAX_ASPECT * (bottom - top):
+        return "unreadable"
     luminances = [relative_luminance(*p) for p in pixels]
     plates = {"dark": relative_luminance(*DARK_PLATE), "light": relative_luminance(*LIGHT_PLATE)}
     for ink, plate in plates.items():
@@ -301,6 +308,10 @@ def crest_ink(image):
     return None
 
 
+def _bounds(rgba):
+    return rgba.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox()
+
+
 def _fill(rgba, opaque):
-    left, top, right, bottom = rgba.getchannel("A").point(lambda a: 255 if a >= 128 else 0).getbbox()
+    left, top, right, bottom = _bounds(rgba)
     return opaque / ((right - left) * (bottom - top))

@@ -2,35 +2,35 @@ package com.tanush.bouncer.ui
 
 import android.content.Context
 import androidx.annotation.StringRes
-import com.tanush.bouncer.models.CricketMatch
-
-import androidx.compose.runtime.saveable.rememberSaveable
-
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanush.bouncer.R
+import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.network.GENDER_MEN
 import com.tanush.bouncer.network.GENDER_WOMEN
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.PreferencesHelper
 import com.tanush.bouncer.viewmodels.LiveActivityViewModel
@@ -141,46 +141,51 @@ internal fun rememberHomeFilters(viewModel: LiveActivityViewModel): Pair<HomeFil
     return HomeFilters(competition.ifBlank { FILTER_ALL }, gender.ifBlank { FILTER_ALL }, format, myTeams) to onChanged
 }
 
-/** Competition, gender, format and my-teams filters. Gold when any is narrowing the list, so a hidden filter never shapes it silently. */
+/** The filters as the items of a menu; [pick] closes it. */
 @Composable
-internal fun HomeFilterMenu(filters: HomeFilters, onFiltersChanged: (HomeFilters) -> Unit) {
+internal fun HomeFilterItems(filters: HomeFilters, pick: (HomeFilters) -> Unit) {
     val colors = BouncerThemeV2.colors
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                Icons.Default.FilterList,
-                contentDescription = stringResource(R.string.cd_filter_category),
-                tint = if (filters.active) colors.primaryText else colors.textSecondary,
-            )
+    FilterOptionGroup(R.string.home_filter_competition, CATEGORY_OPTIONS, filters.competition) {
+        pick(filters.copy(competition = it))
+    }
+    HorizontalDivider(color = colors.divider)
+    FilterOptionGroup(R.string.home_filter_teams, GENDER_OPTIONS, filters.gender) {
+        pick(filters.copy(gender = it))
+    }
+    HorizontalDivider(color = colors.divider)
+    FilterOptionGroup(R.string.matches_filter_format, FORMAT_OPTIONS, filters.format) {
+        pick(filters.copy(format = it))
+    }
+    HorizontalDivider(color = colors.divider)
+    FilterMenuItem(option = stringResource(R.string.home_filter_my_teams), selected = filters.myTeams) {
+        pick(filters.copy(myTeams = !filters.myTeams))
+    }
+    if (filters.active) {
+        HorizontalDivider(color = colors.divider)
+        FilterMenuItem(option = stringResource(R.string.home_filter_clear), selected = false) {
+            pick(HomeFilters())
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = colors.surface) {
-            val pick: (HomeFilters) -> Unit = {
-                expanded = false
-                onFiltersChanged(it)
-            }
-            FilterOptionGroup(R.string.home_filter_competition, CATEGORY_OPTIONS, filters.competition) {
-                pick(filters.copy(competition = it))
-            }
-            HorizontalDivider(color = colors.divider)
-            FilterOptionGroup(R.string.home_filter_teams, GENDER_OPTIONS, filters.gender) {
-                pick(filters.copy(gender = it))
-            }
-            HorizontalDivider(color = colors.divider)
-            FilterOptionGroup(R.string.matches_filter_format, FORMAT_OPTIONS, filters.format) {
-                pick(filters.copy(format = it))
-            }
-            HorizontalDivider(color = colors.divider)
-            FilterMenuItem(option = stringResource(R.string.home_filter_my_teams), selected = filters.myTeams) {
-                pick(filters.copy(myTeams = !filters.myTeams))
-            }
-            if (filters.active) {
-                HorizontalDivider(color = colors.divider)
-                FilterMenuItem(option = stringResource(R.string.home_filter_clear), selected = false) {
-                    pick(HomeFilters())
-                }
-            }
-        }
+    }
+}
+
+/**
+ * "Showing women's league matches" and the way out, over a list the filters are narrowing. They are
+ * remembered between visits and set in a menu, so without this the page would be short for no visible reason.
+ */
+@Composable
+internal fun FilteredLine(filtered: FilteredList) {
+    Row(
+        // The button brings its own 12dp, which lines its text up with the cards'.
+        modifier = Modifier.fillMaxWidth().padding(start = CARD_GAP + CARD_INSET, end = CARD_GAP + 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.home_filters_shown, filtered.label),
+            style = BouncerThemeV2.typography.bodySmall,
+            color = BouncerThemeV2.colors.textSecondary,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = filtered.onShowAll) { Text(stringResource(R.string.home_show_all)) }
     }
 }
 

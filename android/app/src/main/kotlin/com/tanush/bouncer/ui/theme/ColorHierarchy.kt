@@ -133,13 +133,10 @@ val LocalColorHierarchy = staticCompositionLocalOf { DarkColorHierarchy }
 /**
  * The hierarchy for the theme in force. `BouncerThemeV2` did not provide one, so the ~110 reads
  * across match detail (scorecard rates, prediction, fall of wickets, head to head) all got the dark
- * default in light mode too: `secondary.primary` drew #AF8327 text on white, about 3.4:1. In light
- * mode gold as ink is [com.tanush.bouncer.ui.theme.v2.BouncerColorsV2.primaryText] (5.3:1), and the
- * glass tokens are the light surface and divider. Dark mode is unchanged.
+ * gold default in light mode too. Both modes now take every role from the V2 palette.
  */
-internal fun colorHierarchyFor(colors: com.tanush.bouncer.ui.theme.v2.BouncerColorsV2, isDark: Boolean): ColorHierarchy {
-    if (isDark) return DarkColorHierarchy
-    val light = buildColorHierarchy(
+internal fun colorHierarchyFor(colors: com.tanush.bouncer.ui.theme.v2.BouncerColorsV2): ColorHierarchy {
+    val base = buildColorHierarchy(
         teamPrimary = colors.primaryText,
         teamSecondary = colors.primaryText,
         teamSurface = colors.surface,
@@ -147,8 +144,8 @@ internal fun colorHierarchyFor(colors: com.tanush.bouncer.ui.theme.v2.BouncerCol
         teamOnSurface = colors.onSurface,
         palette = DarkVariantPalette
     )
-    return light.copy(
-        dominant = light.dominant.copy(
+    return base.copy(
+        dominant = base.dominant.copy(
             background = colors.background,
             backgroundElevated = colors.surface,
             backgroundRecessed = colors.surfaceVariant,
@@ -164,7 +161,11 @@ internal fun colorHierarchyFor(colors: com.tanush.bouncer.ui.theme.v2.BouncerCol
             glassBorder = colors.divider,
             glassBorderHighlight = colors.border,
         ),
-        accent = light.accent.copy(gold = colors.primaryText),
+        accent = base.accent.copy(
+            gold = colors.primaryText,
+            goldDark = colors.primaryText,
+            goldLight = colors.primaryText,
+        ),
     )
 }
 

@@ -1,21 +1,13 @@
 package com.tanush.bouncer.ui.screens
 
 import android.content.Context
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -23,7 +15,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,15 +27,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanush.bouncer.R
 import com.tanush.bouncer.managers.MatchSubscriptionManager
 import com.tanush.bouncer.managers.NotificationInboxManager
 import com.tanush.bouncer.models.CricketMatch
+import com.tanush.bouncer.ui.components.v2.BouncerTopBarV2
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
+import com.tanush.bouncer.ui.components.v2.LineRow
 import com.tanush.bouncer.ui.components.v2.MatchCardV2
 import com.tanush.bouncer.ui.components.v2.TextTabBarV2
+import com.tanush.bouncer.ui.components.v2.cardItems
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.Reminder
 import com.tanush.bouncer.utils.ReminderScheduler
@@ -60,7 +54,6 @@ enum class AlertsTab { INBOX, FOLLOWING, REMINDERS }
  * were a notifications screen behind the Home bell, a reminders screen behind a text button on it,
  * and no list at all of what was followed — that was only a bell's fill on a match row.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlertsScreen(
     matches: List<CricketMatch>,
@@ -172,13 +165,14 @@ private fun restoreReminders(context: Context, removed: List<Reminder>) {
 /**
  * The matches being followed: on the card (Live Updates) or for any alert. Each is its row from
  * Home, bell included, which opens the same sheet to change or stop following. A followed match
- * the app no longer holds in any list still shows, by id, so it can be opened and unfollowed.
+ * the app no longer holds in any list still shows, so it can be opened and unfollowed.
  */
 @Composable
 private fun FollowingList(matches: List<CricketMatch>, onOpenMatch: (String) -> Unit) {
     val cards by MatchSubscriptionManager.subscriptions.collectAsStateWithLifecycle()
     val alerts by MatchSubscriptionManager.alertPrefs.collectAsStateWithLifecycle()
-    val ids = (cards + alerts.filterValues { it.anyOn }.keys).toList()
+    val byId = remember(matches) { matches.associateBy { it.id } }
+    val ids = remember(cards, alerts, byId) { followedOrder(cards + alerts.filterValues { it.anyOn }.keys, byId) }
     if (ids.isEmpty()) {
         EmptyStateV2(
             title = stringResource(R.string.alerts_following_empty_title),
@@ -187,56 +181,60 @@ private fun FollowingList(matches: List<CricketMatch>, onOpenMatch: (String) -> 
         )
         return
     }
-    val byId = matches.associateBy { it.id }
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = BouncerThemeV2.spacing.xxl)) {
-        items(ids, key = { it }) { id ->
-            val match = byId[id]
-            if (match != null) {
-                MatchCardV2(
-                    match = match,
-                    onClick = { onOpenMatch(id) },
-                    modifier = Modifier.fillMaxWidth(),
-                    isFollowing = true,
-                    followable = true,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.alerts_following_unlisted, id),
-                    style = BouncerThemeV2.typography.bodyMedium,
-                    color = BouncerThemeV2.colors.textSecondary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenMatch(id) }
-                        .padding(BouncerThemeV2.spacing.lg),
-                )
-            }
-        }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = CARD_GAP, bottom = BouncerThemeV2.spacing.xxl),
+    ) {
+        cardItems(ids, key = { _, id -> id }) { _, id -> FollowedMatch(byId[id]) { onOpenMatch(id) } }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FollowedMatch(match: CricketMatch?, onOpen: () -> Unit) {
+    if (match != null) {
+        MatchCardV2(match = match, onClick = onOpen, isFollowing = true, followable = true, showDivider = false)
+    } else {
+        LineRow(
+            title = stringResource(R.string.people_followed_old),
+            detail = stringResource(R.string.people_followed_old_cause),
+            onClick = onOpen,
+        )
+    }
+}
+
+/** Live first, then what is next, then what is over, and last the ones no list holds any more. */
+internal fun followedOrder(ids: Set<String>, matches: Map<String, CricketMatch>): List<String> =
+    ids.sortedWith(
+        compareBy<String> { id ->
+            val match = matches[id]
+            when {
+                match == null -> UNLISTED
+                match.isCompleted -> OVER
+                match.isUpcoming -> NEXT
+                else -> ON_NOW
+            }
+        }.thenBy { matches[it]?.startDateMs ?: Long.MAX_VALUE },
+    )
+
 @Composable
 private fun AlertsTopBar(showClearAll: Boolean, onBack: () -> Unit, onClearAll: () -> Unit) {
-    val colors = BouncerThemeV2.colors
-    CenterAlignedTopAppBar(
-        title = {
-            Text(
-                stringResource(R.string.alerts_title),
-                style = BouncerThemeV2.typography.titleMedium,
-                color = colors.onSurface,
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), tint = colors.onSurface)
-            }
-        },
+    BouncerTopBarV2(
+        title = stringResource(R.string.alerts_title),
+        showBack = true,
+        onBack = onBack,
+        // The tabs are part of the bar.
+        showDivider = false,
         actions = {
             if (showClearAll) {
-                TextButton(onClick = onClearAll) { Text(stringResource(R.string.reminders_clear_all), color = colors.primaryText) }
+                TextButton(onClick = onClearAll) {
+                    Text(stringResource(R.string.reminders_clear_all), color = BouncerThemeV2.colors.primaryText)
+                }
             }
         },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
     )
 }
+
+private const val ON_NOW = 0
+private const val NEXT = 1
+private const val OVER = 2
+private const val UNLISTED = 3

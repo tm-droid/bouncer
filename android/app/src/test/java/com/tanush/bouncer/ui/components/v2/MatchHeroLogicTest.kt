@@ -104,38 +104,6 @@ class MatchHeroLogicTest {
     }
 
     @Test
-    fun `lead trail and level from innings totals`() {
-        val lead = match(a = team("India", "312 & 145/3"), b = team("Australia", "250"), type = "Test")
-        assertEquals(HeroLine.Lead("India", 207), testLeadLine(lead))
-        val trail = match(a = team("India", "200"), b = team("Australia", "250/6"), type = "Test")
-        assertEquals(HeroLine.Trail("India", 50), testLeadLine(trail))
-        val level = match(a = team("India", "200"), b = team("Australia", "200"), type = "Test")
-        assertEquals(HeroLine.Level, testLeadLine(level))
-        assertNull(testLeadLine(match()))
-    }
-
-    @Test
-    fun `hero test line yields to a status that already states it`() {
-        val a = team("India", "312 & 145/3")
-        val b = team("Australia", "250")
-        assertEquals(HeroLine.Lead("India", 207), testHeroLine(match("Day 2: Stumps", "Test", a = a, b = b)))
-        assertNull(testHeroLine(match("Day 2: Stumps - India lead by 207 runs", "Test", a = a, b = b)))
-        assertNull(testHeroLine(match("Day 4: Australia need 120 runs", "Test", a = a, b = b)))
-    }
-
-    @Test
-    fun `nobody leads or trails until both sides have batted`() {
-        val batting = team("Australia", "250/3", batting = true)
-        assertNull(testHeroLine(match("Day 1: 2nd Session", "Test", a = team("India"), b = batting)))
-    }
-
-    @Test
-    fun `lead counts a side that has not batted yet as zero`() {
-        val m = match(a = team("India", "312/9d"), b = team("Australia"), type = "Test")
-        assertEquals(HeroLine.Lead("India", 312), testLeadLine(m))
-    }
-
-    @Test
     fun `day and session parse from status`() {
         assertEquals(TestDay(2, HeroSession.Stumps), testDayFor(match("Day 2: Stumps")))
         assertEquals(TestDay(3, HeroSession.Lunch), testDayFor(match("Day 3: Lunch")))
@@ -144,23 +112,64 @@ class MatchHeroLogicTest {
         assertNull(testDayFor(match("India need 20 runs")))
     }
 
+    private fun live(status: String, homeScore: String, awayScore: String, type: String = "ODI") = CricketMatch(
+        id = "1", seriesId = "", matchTitle = "Tamil Nadu vs Railways", matchType = type, status = "Live",
+        teams = listOf("Tamil Nadu" to homeScore, "Railways" to awayScore).map { (name, score) ->
+            CricketMatch.Team(name = name, score = score, status = "", isBatting = false, logoUrl = null)
+        },
+        venue = "", date = "", matchTime = "", score = null, currentStatus = status, info = "In Progress",
+    )
+
     @Test
-    fun `collapsed summary uses acronyms and the latest innings`() {
-        val m = match(
-            info = "In Progress",
-            a = team("Mumbai Indians", "186/4", "MI"),
-            b = team("Chennai Super Kings", "100 & 142/3", "CSK"),
-        )
-        val summary = collapsedSummary(m)
-        assertEquals(listOf(CollapsedTeamScore("MI", "186/4"), CollapsedTeamScore("CSK", "142/3")), summary.teams)
-        assertTrue(summary.isLive)
+    fun `the batting side is told from the match when the list does not flag it`() {
+        assertEquals(0, battingIndexOf(live("Railways opt to bowl", "46/1", "")))
+        assertEquals(1, battingIndexOf(live("Railways need 248 runs", "286/5", "39/2")))
+        assertEquals(0, battingIndexOf(live("Day 2", "286/5", "39/2", "Test"), LiveSituation(battingTeamIsTeam1 = true)))
+        assertNull("nobody bats at the break", battingIndexOf(live("Innings Break", "286/5", "")))
+        assertNull("two scores and no clue is not a guess", battingIndexOf(live("Day 2: Session 1", "286", "39/2", "Test")))
+        assertNull("nor is a side that is all out", battingIndexOf(live("Railways opt to bowl", "146/10", "")))
+        assertNull(battingIndexOf(live("Tamil Nadu won by 9 runs", "286/5", "277").copy(status = "Complete")))
     }
 
     @Test
-    fun `collapsed summary with missing scores and acronyms`() {
-        val m = match(a = team("Mumbai Indians", "186/4"), b = team("Chennai"), status = "Starts at 7 PM")
-        val summary = collapsedSummary(m)
-        assertEquals(listOf(CollapsedTeamScore("MUM", "186/4"), CollapsedTeamScore("CHE", null)), summary.teams)
-        assertFalse(summary.isLive)
+    fun `a situation still on the first innings does not outrank the chase`() {
+        val chase = live("Railways need 239 runs", "286/5", "48/2")
+        val stale = LiveSituation(battingTeamIsTeam1 = true, currentRunRate = 5.72)
+        assertEquals(1, battingIndexOf(chase, stale))
+        assertNull("the first innings' run rate is not this one's", currentSituation(chase, stale))
+        val fresh = LiveSituation(battingTeamIsTeam1 = false, currentRunRate = 5.5)
+        assertEquals(fresh, currentSituation(chase, fresh))
+    }
+
+    @Test
+    fun `a server still at the innings break does not hide a chase that has begun`() {
+        val begun = live("Railways need 239 runs", "286/5", "48/2").copy(status = "Railways need 239 runs")
+        val stale = LiveSituation(battingTeamIsTeam1 = true, currentRunRate = 5.72)
+        assertEquals(1, battingIndexOf(begun.copy(currentStatus = "Innings Break"), stale))
+        assertNull(currentSituation(begun.copy(currentStatus = "Innings Break"), stale))
+        val waiting = live("Innings Break", "286/5", "").copy(status = "Railways need 287 runs")
+        assertNull("not a ball bowled yet", battingIndexOf(waiting, stale))
+    }
+
+    @Test
+    fun `a side that is all out is written without its ten wickets`() {
+        assertEquals("131", scoreText("131/10"))
+        assertEquals("312 & 145", scoreText("312/10 & 145/10"))
+        assertEquals("131/1", scoreText("131/1"))
+    }
+
+    @Test
+    fun `a hold-up for the weather is told from play`() {
+        listOf("Rain stops play", "Bad light", "Start delayed by wet outfield", "Match delayed due to rain")
+            .forEach { assertTrue(it, isStoppage(it)) }
+        listOf("Railways need 180 runs", "Brainerd won by 4 runs", "Day 2: Stumps").forEach { assertFalse(it, isStoppage(it)) }
+    }
+
+    @Test
+    fun `the side still to finish is batting while rain holds up a chase`() {
+        val out = CricketMatch.Team("India", "131/10", "20.1", false, null, "IND")
+        val chasing = CricketMatch.Team("Australia", "40/2", "6.0", false, null, "AUS")
+        assertEquals(1, battingIndexOf(match("Rain stops play", "ODI", a = out, b = chasing).copy(status = "Live")))
+        assertNull(battingIndexOf(match("Rain stops play", "Test", a = out, b = chasing).copy(status = "Live")))
     }
 }

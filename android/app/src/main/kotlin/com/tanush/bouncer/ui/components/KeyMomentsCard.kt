@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,11 +32,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
-import com.tanush.bouncer.ui.components.v2.BouncerCard
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
+import com.tanush.bouncer.ui.components.v2.CardHairline
+import com.tanush.bouncer.ui.components.v2.TitledCard
 import com.tanush.bouncer.ui.theme.v2.BouncerColorsV2
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.displayOvers
@@ -106,14 +107,14 @@ fun HighlightMomentsCard(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shown = if (expanded) ordered else ordered.take(COLLAPSED_ROWS)
 
-    BouncerCard(modifier = modifier.fillMaxWidth()) {
-        MomentsTimeline(moments, Modifier.padding(horizontal = spacing.lg, vertical = spacing.md))
+    TitledCard(stringResource(R.string.overview_key_moments), modifier) {
+        MomentsTimeline(moments, Modifier.padding(start = CARD_INSET, end = CARD_INSET, bottom = spacing.md))
         shown.forEach { moment ->
-            HorizontalDivider(color = BouncerThemeV2.colors.divider)
+            CardHairline()
             MomentRow(moment, team1Name)
         }
         if (ordered.size > COLLAPSED_ROWS) {
-            HorizontalDivider(color = BouncerThemeV2.colors.divider)
+            CardHairline()
             ShowAllRow(expanded = expanded, total = ordered.size, onToggle = { expanded = !expanded })
         }
     }
@@ -170,7 +171,7 @@ private fun MomentRow(moment: HighlightMoment, team1Name: String) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) { }
-            .padding(horizontal = spacing.lg, vertical = spacing.md),
+            .padding(horizontal = CARD_INSET, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(MARKER_RADIUS * 2).clip(CircleShape).background(momentColor(colors, moment.type)))
@@ -178,8 +179,7 @@ private fun MomentRow(moment: HighlightMoment, team1Name: String) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = moment.title,
-                style = typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = typography.titleSmall,
                 color = colors.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -204,12 +204,12 @@ private fun MomentOver(moment: HighlightMoment) = Text(
 
 @Composable
 private fun ShowAllRow(expanded: Boolean, total: Int, onToggle: () -> Unit) {
-    val spacing = BouncerThemeV2.spacing
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onToggle)
-            .padding(horizontal = spacing.lg, vertical = spacing.md),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = CARD_INSET, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -219,7 +219,6 @@ private fun ShowAllRow(expanded: Boolean, total: Int, onToggle: () -> Unit) {
                 stringResource(R.string.key_moments_show_all, total)
             },
             style = BouncerThemeV2.typography.labelLarge,
-            // Gold's one job: this can be tapped.
             color = BouncerThemeV2.colors.primaryText,
         )
     }
@@ -228,9 +227,9 @@ private fun ShowAllRow(expanded: Boolean, total: Int, onToggle: () -> Unit) {
 private fun momentColor(colors: BouncerColorsV2, type: KeyMomentType): Color = when (type) {
     KeyMomentType.WICKET -> colors.cricket.wicket
     KeyMomentType.BIG_OVER, KeyMomentType.SIX -> colors.cricket.six
-    KeyMomentType.FOUR -> colors.cricket.four
     KeyMomentType.MILESTONE -> colors.cricket.milestone
-    KeyMomentType.OTHER -> colors.textSecondary
+    // Green on this screen is a win, and nothing else.
+    KeyMomentType.FOUR, KeyMomentType.OTHER -> colors.textSecondary
 }
 
 private const val PERCENT = 100f

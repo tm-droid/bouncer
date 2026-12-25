@@ -1,18 +1,16 @@
 package com.tanush.bouncer.ui.components.v2
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -21,12 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanush.bouncer.R
 import com.tanush.bouncer.managers.MatchAlertPrefs
 import com.tanush.bouncer.managers.MatchSubscriptionManager
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-import androidx.compose.foundation.selection.toggleable
 
 /**
  * What following one match means, set in one place: the Live Update card (one ongoing notification
@@ -46,9 +46,6 @@ fun MatchFollowSheet(
     canShowLiveCard: Boolean = true,
 ) {
     val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-
     val cards by MatchSubscriptionManager.subscriptions.collectAsStateWithLifecycle()
     val allAlerts by MatchSubscriptionManager.alertPrefs.collectAsStateWithLifecycle()
     val alerts = allAlerts[matchId] ?: MatchAlertPrefs.NONE
@@ -66,30 +63,20 @@ fun MatchFollowSheet(
         containerColor = colors.surface,
         contentColor = colors.onSurface,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = spacing.xxl)) {
-            Text(
-                text = stringResource(R.string.match_follow_title, matchTitle),
-                style = typography.titleSmall,
-                color = colors.onSurface,
-                modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.md),
-            )
-            NotificationsOffNotice(
-                notifications,
-                Modifier.padding(start = spacing.lg, end = spacing.lg, bottom = spacing.md),
-            )
-            HorizontalDivider(color = colors.divider)
-
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = BouncerThemeV2.spacing.xl),
+        ) {
+            SheetTitle(stringResource(R.string.match_follow_title, matchTitle))
+            NotificationsOffNotice(notifications, Modifier.padding(start = CARD_GAP, end = CARD_GAP, bottom = CARD_GAP))
             if (canShowLiveCard) {
                 FollowToggle(
                     title = stringResource(R.string.match_follow_live_card),
                     subtitle = stringResource(R.string.match_follow_live_card_subtitle),
                     checked = matchId in cards,
                 ) { on -> setLiveCard(matchId, on, notifications) }
-                HorizontalDivider(color = colors.divider)
+                CardHairline()
             }
-
             AlertToggles(alerts, setAlerts)
-            Spacer(Modifier.height(spacing.sm))
         }
     }
 }
@@ -106,31 +93,40 @@ private fun askIfOff(switchedOn: Boolean, notifications: NotificationAccess) {
 /** The four per-event alert switches. */
 @Composable
 private fun AlertToggles(alerts: MatchAlertPrefs, setAlerts: (MatchAlertPrefs) -> Unit) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-    Text(
-        text = stringResource(R.string.match_follow_alerts),
-        style = typography.bodyMedium,
-        color = colors.textSecondary,
-        modifier = Modifier.padding(start = spacing.lg, end = spacing.lg, top = spacing.md),
-    )
+    CardTitle(stringResource(R.string.match_follow_alerts))
     FollowToggle(stringResource(R.string.match_follow_wickets), null, alerts.wickets) {
         setAlerts(alerts.copy(wickets = it))
     }
+    CardHairline()
     FollowToggle(stringResource(R.string.match_follow_boundaries), null, alerts.boundaries) {
         setAlerts(alerts.copy(boundaries = it))
     }
+    CardHairline()
     FollowToggle(
         stringResource(R.string.match_follow_milestones),
         stringResource(R.string.match_follow_milestones_subtitle),
         alerts.milestones,
     ) { setAlerts(alerts.copy(milestones = it)) }
+    CardHairline()
     FollowToggle(stringResource(R.string.match_follow_start_result), null, alerts.startAndResult) {
         setAlerts(alerts.copy(startAndResult = it))
     }
 }
 
+/** What a sheet is about, at its top. */
+@Composable
+internal fun SheetTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = BouncerThemeV2.typography.titleMedium,
+        color = BouncerThemeV2.colors.onSurface,
+        modifier = modifier
+            .padding(start = CARD_INSET, end = CARD_INSET, bottom = BouncerThemeV2.spacing.md)
+            .semantics { heading() },
+    )
+}
+
+/** One switch: the whole row turns it, so the switch at its end is drawing only. */
 @Composable
 private fun FollowToggle(
     title: String,
@@ -140,30 +136,19 @@ private fun FollowToggle(
 ) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
             // toggleable, not clickable: a click with Role.Switch has no on/off state to announce.
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-            .padding(horizontal = spacing.lg, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .heightIn(min = 52.dp)
+            .padding(horizontal = CARD_INSET, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = typography.bodyLarge, color = colors.onSurface)
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = if (subtitle == null) typography.bodyMedium else typography.titleSmall, color = colors.onSurface)
             if (subtitle != null) Text(subtitle, style = typography.bodySmall, color = colors.textSecondary)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onPrimary,
-                checkedTrackColor = colors.primary,
-                uncheckedThumbColor = colors.textSecondary,
-                uncheckedTrackColor = colors.surfaceVariant,
-            ),
-        )
+        Switch(checked = checked, onCheckedChange = null, colors = bouncerSwitchColors())
     }
 }

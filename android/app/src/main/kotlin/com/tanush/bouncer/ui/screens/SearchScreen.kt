@@ -1,7 +1,6 @@
 package com.tanush.bouncer.ui.screens
 
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
@@ -25,6 +24,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +36,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,11 +44,10 @@ import com.tanush.bouncer.R
 import com.tanush.bouncer.data.SearchRepository
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.NewsArticleData
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
+import com.tanush.bouncer.ui.components.v2.CardRow
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
-import com.tanush.bouncer.ui.components.v2.MatchCardV2
 import com.tanush.bouncer.ui.components.v2.HistoryCoverageNotice
-import com.tanush.bouncer.ui.components.v2.PastMatchRow
-import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.viewmodels.PlayerLookupState
 import com.tanush.bouncer.viewmodels.SearchTab
@@ -65,6 +63,9 @@ private const val ALL_TAB_PAST = 3
 
 /** Shorter queries show suggestions, not results. */
 private const val MIN_QUERY_LENGTH = 2
+
+/** Lines a notice on the page up with the text inside the cards. */
+internal val NOTICE_INDENT = 8.dp
 
 /** Everything a result row can do, bundled so the list builders stay readable. */
 internal class SearchActions(
@@ -128,9 +129,7 @@ fun SearchScreen(
     }
     LaunchedEffect(initialTab) { initialTab?.let(viewModel::applyInitialTab) }
     LaunchedEffect(matches, news) { viewModel.onSourcesChanged(matches, news) }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }.collect { scrolling -> if (scrolling) keyboardController?.hide() }
-    }
+    StartAtTop(listState, state.query, state.selectedTab, onScroll = { keyboardController?.hide() })
 
     // Leaving for a result records the query and puts the keyboard away first.
     val leave: (() -> Unit) -> Unit = { action ->
@@ -161,18 +160,37 @@ fun SearchScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            if (state.query.length >= MIN_QUERY_LENGTH) {
+            // The first page of results is every kind at once; the tabs come with asking for all of one.
+            if (state.query.length >= MIN_QUERY_LENGTH && state.selectedTab != SearchTab.ALL) {
                 SearchResultsTabRow(state.selectedTab, state.results, viewModel::onTabSelected)
             }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(vertical = BouncerThemeV2.spacing.md),
+                contentPadding = PaddingValues(vertical = CARD_GAP),
             ) {
                 searchBody(state, viewModel, actions)
             }
         }
     }
+}
+
+/**
+ * Players come from the network, after the rest, and go in at the top. A list follows the row it was showing,
+ * which left them out of sight above it until the reader happened to scroll up.
+ */
+@Composable
+private fun StartAtTop(listState: LazyListState, query: String, tab: SearchTab, onScroll: () -> Unit) {
+    var scrolled by rememberSaveable(query, tab) { mutableStateOf(false) }
+    LaunchedEffect(listState, query, tab) {
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) {
+                scrolled = true
+                onScroll()
+            }
+        }
+    }
+    SideEffect { if (!scrolled) listState.requestScrollToItem(0) }
 }
 
 @Composable
@@ -186,8 +204,10 @@ private fun collectSearchListState(viewModel: SearchViewModel): SearchListState 
     val recentQueries by viewModel.recentQueries.collectAsStateWithLifecycle()
     val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
     val suggestionsAreLive by viewModel.suggestionsAreLive.collectAsStateWithLifecycle()
+    val looking = isLoading || selectedTab == SearchTab.PLAYERS && playerLookup != PlayerLookupState.IDLE
     return SearchListState(
-        query, results, selectedTab, isLoading, playerLookup, error, recentQueries, suggestions, suggestionsAreLive,
+        query, results, shownTab(selectedTab, results, looking), isLoading, playerLookup, error,
+        recentQueries, suggestions, suggestionsAreLive,
     )
 }
 
@@ -266,17 +286,19 @@ private fun LazyListScope.searchBody(state: SearchListState, viewModel: SearchVi
 
 private fun LazyListScope.suggestionBanner(suggestion: String, onClick: () -> Unit) {
     item(key = "suggestion") {
-        SearchSuggestionRow(
-            text = suggestion,
-            onClick = onClick,
-            icon = {
-                Text(
-                    stringResource(R.string.search_did_you_mean),
-                    style = BouncerThemeV2.typography.bodyMedium,
-                    color = BouncerThemeV2.colors.textSecondary,
-                )
-            },
-        )
+        CardRow(first = true, last = true) {
+            SearchSuggestionRow(
+                text = suggestion,
+                onClick = onClick,
+                icon = {
+                    Text(
+                        stringResource(R.string.search_did_you_mean),
+                        style = BouncerThemeV2.typography.bodyMedium,
+                        color = BouncerThemeV2.colors.textSecondary,
+                    )
+                },
+            )
+        }
     }
 }
 
@@ -285,14 +307,13 @@ private fun LazyListScope.searchSuggestions(state: SearchListState, viewModel: S
     val suggestionsAreLive = state.suggestionsAreLive
     val onQuery: (String) -> Unit = viewModel::onQueryChange
     if (recentQueries.isNotEmpty()) {
-        item(key = "recent_header") {
-            SectionHeaderV2(
-                title = stringResource(R.string.search_recent_title),
-                action = stringResource(R.string.action_clear_short),
-                onAction = viewModel::clearRecentQueries,
-            )
-        }
-        itemsIndexed(recentQueries.distinct(), key = { _, q -> "recent_$q" }) { _, q ->
+        searchCard(
+            items = recentQueries.distinct(),
+            keyPrefix = "recent",
+            rowKey = { _, q -> "recent_$q" },
+            title = { stringResource(R.string.search_recent_title) },
+            trailing = { CardAction(stringResource(R.string.action_clear_short), viewModel::clearRecentQueries) },
+        ) { q ->
             SearchSuggestionRow(
                 text = q,
                 onClick = { onQuery(q) },
@@ -300,19 +321,17 @@ private fun LazyListScope.searchSuggestions(state: SearchListState, viewModel: S
                 icon = { SuggestionIcon(Icons.Default.History) },
             )
         }
-        item(key = "recent_divider") {
-            Spacer(Modifier.height(BouncerThemeV2.spacing.md))
-        }
     }
 
-    item(key = "suggestions_header") {
-        SectionHeaderV2(
-            title = stringResource(
-                if (suggestionsAreLive) R.string.search_live_now_title else R.string.search_trending_title
-            )
-        )
-    }
-    itemsIndexed(state.suggestions.distinct(), key = { _, s -> "suggest_$s" }) { _, suggestion ->
+    if (state.suggestions.isEmpty()) return
+    searchCard(
+        items = state.suggestions.distinct(),
+        keyPrefix = "suggest",
+        rowKey = { _, s -> "suggest_$s" },
+        title = {
+            stringResource(if (suggestionsAreLive) R.string.search_live_now_title else R.string.search_trending_title)
+        },
+    ) { suggestion ->
         SearchSuggestionRow(
             text = suggestion,
             onClick = { onQuery(suggestion) },
@@ -338,9 +357,6 @@ private fun SuggestionIcon(icon: ImageVector) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = BouncerThemeV2.colors.textSecondary)
 }
 
-/** A result section, paired with the relevance of its strongest member. */
-internal class SearchSection(val score: Double, val emit: LazyListScope.() -> Unit)
-
 /**
  * Emits the result sections ordered by their best member's relevance.
  *
@@ -357,139 +373,18 @@ private fun LazyListScope.searchResults(
     actions: SearchActions,
 ) {
     fun limit(all: Int) = if (compact) all else Int.MAX_VALUE
+    val subject = searchSubjectOf(query, results.teams)
     results.headToHead?.let { headToHeadItems(it) }
     listOfNotNull(
-        results.matches.sectionOrNull(
-            R.string.section_matches, "m", SearchTab.MATCHES, limit(ALL_TAB_MATCHES), compact, actions,
-            key = { it.match.id },
-        ) { result ->
-            MatchCardV2(match = result.match, onClick = { actions.onMatch(result.match) }, modifier = Modifier.fillMaxWidth())
-        },
-        results.pastMatches.sectionOrNull(
-            R.string.search_section_past_matches, "pm", SearchTab.MATCHES, limit(ALL_TAB_PAST), compact, actions,
-            key = { it.row.id },
-        ) { result ->
-            PastMatchRow(row = result.row, onClick = { actions.onMatch(result.row.toCricketMatch()) })
-        },
-        results.teams.sectionOrNull(
-            R.string.search_section_teams, "t", SearchTab.TEAMS, limit(ALL_TAB_TEAMS), compact, actions,
-            key = { it.teamName },
-        ) { result ->
-            TeamSearchRow(
-                teamName = result.teamName,
-                acronym = result.teamAcronym,
-                logoUrl = result.logoUrl,
-                fixtureCount = result.fixtureCount,
-                query = query,
-                onClick = { actions.onTeam(result.teamName) },
-            )
-        },
+        matchesSection(results.matches, limit(ALL_TAB_MATCHES), compact, subject, actions),
+        pastMatchesSection(results.pastMatches, limit(ALL_TAB_PAST), compact, actions),
+        teamsSection(results, limit(ALL_TAB_TEAMS), compact, actions),
         playersSection(results.players, limit(ALL_TAB_PLAYERS), compact, query, playerLookup, actions),
         pastPlayersSection(results.pastPlayers, limit(ALL_TAB_PAST), compact, query, actions),
-        results.news.sectionOrNull(
-            R.string.search_section_news, "n", SearchTab.NEWS, limit(ALL_TAB_NEWS), compact, actions,
-            key = { it.article.id },
-        ) { result ->
-            NewsSearchRow(
-                title = result.article.headline,
-                source = result.article.source,
-                query = query,
-                onClick = { actions.onNews(result.article) },
-            )
-        },
-        results.series.sectionOrNull(
-            R.string.search_section_tournaments, "s", SearchTab.TOURNAMENTS, limit(ALL_TAB_SERIES), compact, actions,
-            key = { it.seriesId },
-        ) { result ->
-            SeriesSearchRow(
-                name = result.name,
-                category = result.category,
-                startDate = result.startDate,
-                endDate = result.endDate,
-                query = query,
-                onClick = { actions.onSeries(result.seriesId) },
-            )
-        },
+        newsSection(results.news, limit(ALL_TAB_NEWS), compact, query, actions),
+        seriesSection(results.series, limit(ALL_TAB_SERIES), compact, query, actions),
     ).sortedByDescending { it.score }.forEach { it.emit(this) }
-    results.coverageNotice?.let { item(key = "coverage_notice") { HistoryCoverageNotice(it) } }
-}
-
-/**
- * Players, plus the online lookup's state as a row of its own. The section exists while the
- * lookup is running or has failed even with no players yet, so "unavailable" is never hidden by
- * other results — it used to show only when nothing at all had matched.
- */
-private fun playersSection(
-    players: List<SearchRepository.SearchResult.PlayerResult>,
-    limit: Int,
-    compact: Boolean,
-    query: String,
-    playerLookup: PlayerLookupState?,
-    actions: SearchActions,
-): SearchSection? {
-    if (players.isEmpty() && playerLookup == null) return null
-    val section = players.sectionOrNull(
-        R.string.search_section_players, "p", SearchTab.PLAYERS, limit, compact, actions,
-        key = { it.cricbuzzId ?: it.playerName },
-    ) { result ->
-        PlayerSearchRow(
-            playerName = result.playerName,
-            teamName = result.teamName,
-            role = result.role,
-            imageUrl = result.imageUrl,
-            query = query,
-            onClick = { actions.onPlayer(result.playerName, result.cricbuzzId) },
-        )
-    }
-    return SearchSection(section?.score ?: 0.0) {
-        if (section != null) {
-            section.emit(this)
-        } else {
-            item(key = "p_header") { SectionHeaderV2(title = stringResource(R.string.search_section_players)) }
-        }
-        if (playerLookup != null) {
-            item(key = "p_lookup") {
-                PlayerLookupRow(
-                    stringResource(
-                        if (playerLookup == PlayerLookupState.SEARCHING) R.string.search_players_searching
-                        else R.string.search_players_unavailable
-                    )
-                )
-            }
-        }
-    }
-}
-
-/**
- * A section for [this], or null when there is nothing to show.
- *
- * The score is the best member's, because that is what the section competes on: a list containing
- * one exact hit and nine weak ones is a strong section, not an average one. [keyPrefix] is separate
- * from [titleRes] because the heading is translated and a key built from it would change identity
- * with the locale; row keys carry the index because [key] can be scraped text, which is not unique.
- */
-internal fun <T : SearchRepository.SearchResult> List<T>.sectionOrNull(
-    @StringRes titleRes: Int,
-    keyPrefix: String,
-    tab: SearchTab,
-    limit: Int,
-    compact: Boolean,
-    actions: SearchActions,
-    key: (T) -> Any,
-    row: @Composable (T) -> Unit,
-): SearchSection? {
-    if (isEmpty()) return null
-    val all = this
-    val shown = take(limit)
-    return SearchSection(maxOf { it.relevanceScore }) {
-        item(key = "${keyPrefix}_header") {
-            val hidden = compact && all.size > shown.size
-            SectionHeaderV2(
-                title = stringResource(R.string.search_section_with_count, stringResource(titleRes), all.size),
-                action = if (hidden) stringResource(R.string.search_see_all, all.size) else null,
-                onAction = if (hidden) ({ actions.onSeeAll(tab) }) else null,
-            )
-        }
-        itemsIndexed(shown, key = { index, item -> "${keyPrefix}_${index}_${key(item)}" }) { _, item -> row(item) }
+    results.coverageNotice?.let { notice ->
+        item(key = "coverage_notice") { HistoryCoverageNotice(notice, Modifier.padding(horizontal = NOTICE_INDENT)) }
     }
 }

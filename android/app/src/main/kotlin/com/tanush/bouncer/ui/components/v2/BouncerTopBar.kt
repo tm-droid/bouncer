@@ -14,22 +14,21 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
- * Top app bar: the page's own colour, a title on the leading edge, and a hairline beneath.
+ * Top app bar: the page's own colour and a title on the leading edge.
  *
  * Left-aligned, not centred. `CenterAlignedTopAppBar` centres the title in whatever width the
  * actions leave over, so with three trailing icons and no leading one the wordmark sat visibly
  * off-centre — near-centred but not, which reads as a mistake rather than a choice. Cricbuzz and
  * Cricinfo both anchor their wordmark to the leading edge; so does every Material default.
  *
- * The bar used to be its own tinted slab (mustard in light mode, a lifted charcoal in dark). It is now
- * the background colour, separated by [showDivider]'s hairline, so the only brand mark is the gold
- * title ink. A screen that draws its own rule directly under the bar — Home's tab row — turns it off.
+ * [wordmark] draws the title as the Bouncer mark, in gold; every other screen's title is plain ink.
+ * [showDivider] is for the rare screen whose content scrolls hard against the bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +37,8 @@ fun BouncerTopBarV2(
     modifier: Modifier = Modifier,
     showBack: Boolean = false,
     onBack: (() -> Unit)? = null,
-    showDivider: Boolean = true,
+    showDivider: Boolean = false,
+    wordmark: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = BouncerThemeV2.colors
@@ -46,20 +46,11 @@ fun BouncerTopBarV2(
     Column(modifier = modifier) {
         TopAppBar(
             title = {
-                Text(
-                    text = title,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
-                )
+                if (wordmark) Wordmark(title) else PageTitle(title, pushed = showBack)
             },
             navigationIcon = {
                 if (showBack && onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
+                    BackButton(onBack)
                 }
             },
             actions = actions,
@@ -71,7 +62,35 @@ fun BouncerTopBarV2(
             ),
         )
         if (showDivider) {
-            HorizontalDivider(color = colors.divider)
+            HorizontalDivider(color = colors.hairline)
         }
+    }
+}
+
+/** The app's name, set tight in its own gold. */
+@Composable
+private fun Wordmark(name: String) {
+    Text(text = name, style = BouncerThemeV2.typography.wordmark, color = BouncerThemeV2.colors.batting, maxLines = 1)
+}
+
+@Composable
+private fun PageTitle(title: String, pushed: Boolean) {
+    val typography = BouncerThemeV2.typography
+    Text(
+        text = title,
+        // A pushed page is named by its subject, which can be a long series name.
+        style = if (pushed) typography.titleLarge else typography.headlineLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    IconButton(onClick = onBack) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = stringResource(R.string.common_back),
+        )
     }
 }

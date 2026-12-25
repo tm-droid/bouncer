@@ -54,6 +54,11 @@ LOGO_URL = "https://static.cricbuzz.com/a/img/v1/720x540/i1/c{image_id}/i.jpg"
 # Mirrors CRICBUZZ_PLACEHOLDER_IMAGE_ID in app/src/main/kotlin/com/tanush/bouncer/network/CricbuzzImages.kt.
 PLACEHOLDER_IMAGE_IDS = {"174284"}
 
+# "Crests" that are only the side's name in blue type (every Indian state side). Treated the same way.
+# Mirrors TEXT_ONLY_CREST_IDS in app/src/main/kotlin/com/tanush/bouncer/network/TextOnlyCrests.kt.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "text_crest_ids.json"), encoding="utf-8") as _f:
+    PLACEHOLDER_IMAGE_IDS |= set(json.load(_f))
+
 
 def unescape_flight(html):
     """The RSC flight stream as readable JSON text.

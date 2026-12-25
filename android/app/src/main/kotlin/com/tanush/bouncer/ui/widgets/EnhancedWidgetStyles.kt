@@ -11,6 +11,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.TextStyle
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.theme.TeamColorRegistry
+import com.tanush.bouncer.ui.theme.v2.Ink
 import androidx.glance.unit.ColorProvider as GlanceColorProvider
 
 // The widget design tokens: palettes, Glance colour scheme, RemoteViews colours, type and sizes.
@@ -24,30 +25,30 @@ import androidx.glance.unit.ColorProvider as GlanceColorProvider
 private fun cp(light: Color, dark: Color): GlanceColorProvider = ColorProvider(day = light, night = dark)
 
 object WidgetBrandPalette {
-    val background = Color(0xFF0C1015)
-    val surface = Color(0xFF161C26)
-    val surfaceElevated = Color(0xFF202834)
-    val surfaceHighest = Color(0xFF2B3442)
-    val primary = Color(0xFFE0B74F)
-    val primaryDim = Color(0xFFAF8327)
-    val primaryContainer = Color(0xFF34270D)
-    val textPrimary = Color(0xFFFCF7ED)
-    val textSecondary = Color(0xFFC1B08D)
-    val textTertiary = Color(0xFF8D7E61)
-    val textOnPrimary = Color(0xFF130F08)
-    val success = Color(0xFF34C759)
-    val error = Color(0xFFFF5A4E)
+    val background = Color(0xFF0A0A0B)
+    val surface = Color(0xFF18181A)
+    val surfaceElevated = Color(0xFF2A2A2E)
+    val surfaceHighest = Color(0xFF2A2A2E)
+    val primary = Color(0xFFEDBB3A)
+    val primaryDim = Color(0xFFA87400)
+    val primaryContainer = Color(0xFF5C4C24)
+    val textPrimary = Color(0xFFF5F5F6)
+    val textSecondary = Color(0xFFB7B8BD)
+    val textTertiary = Color(0xFFB7B8BD)
+    val textOnPrimary = Color(0xFF17171A)
+    val success = Color(0xFF4CC588)
+    val error = Color(0xFFFF5C68)
     val warning = Color(0xFFF4B740)
-    val live = Color(0xFFFF453A)
-    val wicket = Color(0xFFFF5A4E)
-    val six = Color(0xFF9B7BFF)
-    val four = Color(0xFF34C759)
-    val dotBall = Color(0xFF3B4452)
-    val border = Color(0x1FF3DB93)
-    val borderAccent = primary.copy(alpha = 0.28f)
-    val actionChip = Color(0xFF1B2330)
-    val liveBadgeBackground = Color(0xFF401614)
-    val progressTrack = Color(0xFF1A202A)
+    val live = Color(0xFFFF5C68)
+    val wicket = Color(0xFFD7152A)
+    val six = Color(0xFFEDBB3A)
+    val four = Color(0xFF5C4C24)
+    val dotBall = Color(0xFF2A2A2E)
+    val border = Color(0x1FFFFFFF)
+    val borderAccent = border
+    val actionChip = Color(0xFF2A2A2E)
+    val liveBadgeBackground = Color(0xFF40181C)
+    val progressTrack = Color(0xFF2A2A2E)
 }
 
 /**
@@ -55,37 +56,42 @@ object WidgetBrandPalette {
  * through `cp(c)`, which hands the same value to day and night, so a charcoal card with near-white
  * text sat on a light wallpaper.
  *
- * Golds here are the ink-safe family (#8A6516), not the #E0B74F fill gold — that measures 1.74:1 on
+ * Golds here are the ink-safe family (#8A6516), not the #EDBB3A fill gold — that measures 1.74:1 on
  * white. Mirrors res/values/colors.xml, which backs the RemoteViews widget for the same reason.
  */
 object WidgetLightPalette {
-    val background = Color(0xFFFAFAFA)
+    val background = Color(0xFFEFF0F2)
     val surface = Color(0xFFFFFFFF)
-    val surfaceElevated = Color(0xFFF5F5F5)
-    val surfaceHighest = Color(0xFFE5E7EB)
+    val surfaceElevated = Color(0xFFEDEEF1)
+    val surfaceHighest = Color(0xFFE6E7EA)
     val primary = Color(0xFF8A6516)
     val primaryDim = Color(0xFF6B4E11)
-    val primaryContainer = Color(0xFFFDF3C0)
-    val textPrimary = Color(0xFF1A1A1A)
-    val textSecondary = Color(0xFF4B5563)
-    val textTertiary = Color(0xFF6B7280)
+    val primaryContainer = Color(0xFFF9EAC1)
+    val textPrimary = Color(0xFF17171A)
+    val textSecondary = Color(0xFF63656D)
+    val textTertiary = Color(0xFF63656D)
     val textOnPrimary = Color(0xFFFFFFFF)
-    val success = Color(0xFF15803D)
-    val error = Color(0xFFDC2626)
+    val success = Color(0xFF12753F)
+    val error = Color(0xFFD7152A)
     val warning = Color(0xFFB45309)
-    val live = Color(0xFFDC2626)
-    val wicket = Color(0xFFDC2626)
-    val six = Color(0xFF6D28D9)
-    val four = Color(0xFF15803D)
-    val dotBall = Color(0xFF9CA3AF)
-    val border = Color(0x1F1A1A1A)
-    val borderAccent = primary.copy(alpha = 0.28f)
-    val actionChip = Color(0xFFF5F5F5)
-    val liveBadgeBackground = Color(0xFFFEE2E2)
-    val progressTrack = Color(0xFFE5E7EB)
+    val live = Color(0xFFD7152A)
+    val wicket = Color(0xFFD7152A)
+    val six = Color(0xFFEDBB3A)
+    val four = Color(0xFFF9E9C0)
+    val dotBall = Color(0xFFEDEEF1)
+    val border = Color(0x1417171A)
+    val borderAccent = border
+    val actionChip = Color(0xFFEDEEF1)
+    val liveBadgeBackground = Color(0xFFFBE3E5)
+    val progressTrack = Color(0xFFE6E7EA)
 }
 
 object WidgetColorScheme {
+    /** Text on [six], which is the same gold in both modes. */
+    val inkOnGold = ColorProvider(Ink, Ink)
+
+    /** Text on [live], a deep red by day and a light one at night. */
+    val inkOnLive = cp(Color.White, Ink)
     val background = cp(WidgetLightPalette.background, WidgetBrandPalette.background)
     val surface = cp(WidgetLightPalette.surface, WidgetBrandPalette.surface)
     val surfaceElevated = cp(WidgetLightPalette.surfaceElevated, WidgetBrandPalette.surfaceElevated)
@@ -138,6 +144,8 @@ class WidgetRemoteViewsColors private constructor(ctx: Context) {
     val six = ContextCompat.getColor(ctx, R.color.widget_ball_six)
     val four = ContextCompat.getColor(ctx, R.color.widget_ball_four)
     val dotBall = ContextCompat.getColor(ctx, R.color.widget_dot_ball)
+    val inkOnGold = ContextCompat.getColor(ctx, R.color.widget_ink_on_gold)
+    val inkOnRed = ContextCompat.getColor(ctx, R.color.widget_ink_on_red)
     val progressTrack = ContextCompat.getColor(ctx, R.color.widget_probability_track)
 
     companion object {

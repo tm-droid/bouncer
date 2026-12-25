@@ -3,18 +3,18 @@ package com.tanush.bouncer.ui.components.v2
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,8 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -44,7 +42,6 @@ import com.tanush.bouncer.viewmodels.TipJarViewModel
 @Composable
 fun TipJarSheet(onDismiss: () -> Unit, viewModel: TipJarViewModel = viewModel()) {
     val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
     val tipJar = viewModel.tipJar
     val state by tipJar.state.collectAsStateWithLifecycle()
     DisposableEffect(tipJar) {
@@ -58,16 +55,8 @@ fun TipJarSheet(onDismiss: () -> Unit, viewModel: TipJarViewModel = viewModel())
         containerColor = colors.surface,
         contentColor = colors.onSurface,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(start = spacing.lg, end = spacing.lg, bottom = spacing.xxl),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.tip_jar_row_title),
-                style = BouncerThemeV2.typography.titleMedium,
-                color = colors.onSurface,
-            )
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            CardTitle(stringResource(R.string.tip_jar_row_title))
             TipJarBody(state, tipJar)
         }
     }
@@ -76,29 +65,29 @@ fun TipJarSheet(onDismiss: () -> Unit, viewModel: TipJarViewModel = viewModel())
 @Composable
 private fun TipJarBody(state: TipJarState, tipJar: TipJar) {
     when (state) {
-        TipJarState.Loading -> CircularProgressIndicator(Modifier.padding(BouncerThemeV2.spacing.lg))
+        TipJarState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
         is TipJarState.Unavailable -> {
             Note(unavailableText(state.reason))
-            if (state.reason == TipUnavailableReason.NOT_CONNECTED) RetryButton(tipJar::reload)
+            if (state.reason == TipUnavailableReason.NOT_CONNECTED) SheetAction(stringResource(R.string.tip_jar_retry), tipJar::reload)
         }
         is TipJarState.Ready -> {
             Note(stringResource(R.string.tip_jar_intro))
             if (state.pending) Note(stringResource(R.string.tip_jar_pending))
-            TierButtons(state.tiers, enabled = true, tipJar)
+            TierRows(state.tiers, enabled = true, tipJar)
         }
         is TipJarState.Purchasing -> {
             Note(stringResource(R.string.tip_jar_intro))
-            TierButtons(state.tiers, enabled = false, tipJar)
+            TierRows(state.tiers, enabled = false, tipJar)
         }
         is TipJarState.Thanks -> {
             Note(stringResource(R.string.tip_jar_thanks))
-            OutlinedButton(onClick = tipJar::tipAgain, modifier = Modifier.fillMaxWidth().height(BUTTON_HEIGHT)) {
-                Text(stringResource(R.string.tip_jar_again))
-            }
+            SheetAction(stringResource(R.string.tip_jar_again), tipJar::tipAgain)
         }
         is TipJarState.Error -> {
             Note(stringResource(R.string.tip_jar_error))
-            RetryButton(tipJar::reload)
+            SheetAction(stringResource(R.string.tip_jar_retry), tipJar::reload)
         }
     }
 }
@@ -116,36 +105,32 @@ private fun unavailableText(reason: TipUnavailableReason) = stringResource(
 private fun Note(text: String) {
     Text(
         text = text,
-        style = BouncerThemeV2.typography.bodyMedium,
+        style = BouncerThemeV2.typography.bodySmall,
         color = BouncerThemeV2.colors.textSecondary,
-        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(start = CARD_INSET, end = CARD_INSET, bottom = 8.dp),
     )
 }
 
 @Composable
-private fun RetryButton(onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(BUTTON_HEIGHT)) {
-        Text(stringResource(R.string.tip_jar_retry))
+private fun SheetAction(text: String, onClick: () -> Unit) {
+    // Its own padding brings the word in line with the note above.
+    TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = CARD_INSET - 12.dp).heightIn(min = 48.dp)) {
+        Text(text, style = BouncerThemeV2.typography.labelLarge, color = BouncerThemeV2.colors.primaryText)
     }
 }
 
+/** A row a tip, its price where a settings row has its value. Not [enabled] while Play is taking one. */
 @Composable
-private fun TierButtons(tiers: List<TipTier>, enabled: Boolean, tipJar: TipJar) {
-    val colors = BouncerThemeV2.colors
+private fun TierRows(tiers: List<TipTier>, enabled: Boolean, tipJar: TipJar) {
     val activity = LocalContext.current.findActivity()
-    tiers.forEach { tier ->
-        Button(
-            onClick = { activity?.let { tipJar.tip(it, tier.productId) } },
+    tiers.forEachIndexed { index, tier ->
+        SettingsItemV2(
+            title = stringResource(tierLabel(tier.productId)),
+            trailing = SettingsTrailing.Action(tier.price),
             enabled = enabled && activity != null,
-            modifier = Modifier.fillMaxWidth().height(BUTTON_HEIGHT),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
-        ) {
-            Text(
-                text = stringResource(R.string.tip_jar_tier, stringResource(tierLabel(tier.productId)), tier.price),
-                style = BouncerThemeV2.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+            showDivider = index < tiers.lastIndex,
+            onClick = { activity?.let { tipJar.tip(it, tier.productId) } },
+        )
     }
 }
 
@@ -160,5 +145,3 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
-
-private val BUTTON_HEIGHT = 52.dp

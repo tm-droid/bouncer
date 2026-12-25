@@ -157,9 +157,9 @@ private fun runsFor(
 private val NO_RUN_IN_PROSE = Regex("\\bno run\\b(?!\\s+out)", RegexOption.IGNORE_CASE)
 
 /**
- * The commentary tab's filter chips.
+ * The feed's filter menu.
  *
- * An enum rather than the chip's own label, which is what this compared before. The labels are
+ * An enum rather than the option's own label, which is what this compared before. The labels are
  * translated now, so a `selectedFilter == "Wickets"` test passes only in English — every filter
  * would silently return the whole feed in any other locale. Same trap the pager's `when` on tab
  * titles had, and the reason it dispatches on resource ids.
@@ -168,7 +168,6 @@ internal enum class CommentaryFilter(val labelRes: Int) {
     ALL(R.string.commentary_filter_all),
     WICKETS(R.string.commentary_filter_wickets),
     BOUNDARIES(R.string.commentary_filter_boundaries),
-    MILESTONES(R.string.commentary_filter_milestones),
 }
 
 private val REBOWLED_EXTRAS = setOf("WIDE", "NOBALL")
@@ -218,12 +217,6 @@ internal fun filterCommentary(
         when (selectedFilter) {
             CommentaryFilter.WICKETS -> entry.eventType() == TimelineEventType.WICKET
             CommentaryFilter.BOUNDARIES -> entry.eventType() in BOUNDARY_EVENTS
-            // Read from the text, never from `event`: match-sync deliberately does not classify
-            // milestones (they are not reliably marked in Cricbuzz's commText), so consulting a
-            // verdict that is FOUR or WICKET here could only ever hide a fifty, never find one.
-            // The words themselves survive the rewrite — a century is a fact, not a phrasing.
-            CommentaryFilter.MILESTONES ->
-                TimelineEventExtractor.detectBallType(entry.text) == TimelineEventType.MILESTONE
             CommentaryFilter.ALL -> true
         }
     }

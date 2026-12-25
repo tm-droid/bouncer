@@ -197,7 +197,7 @@ class BouncerLockScreenWidget : GlanceAppWidget() {
                     Text(
                         text = "LIVE",
                         style = TextStyle(
-                            color = WidgetColorScheme.textPrimary,
+                            color = WidgetColorScheme.inkOnLive,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )

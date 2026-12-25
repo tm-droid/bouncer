@@ -1,22 +1,20 @@
 package com.tanush.bouncer.ui.screens.news
 
-import androidx.compose.material.icons.outlined.Newspaper
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -25,30 +23,36 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tanush.bouncer.R
 import com.tanush.bouncer.models.NewsArticleData
 import com.tanush.bouncer.ui.components.v2.BouncerCard
 import com.tanush.bouncer.ui.components.v2.BouncerTopBarV2
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
 import com.tanush.bouncer.ui.components.v2.DelayedSkeleton
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.components.v2.NewsImage
 import com.tanush.bouncer.ui.components.v2.NewsRowSkeleton
 import com.tanush.bouncer.ui.components.v2.NewsRowV2
 import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
+import com.tanush.bouncer.ui.components.v2.ShimmerBox
+import com.tanush.bouncer.ui.components.v2.cardItems
+import com.tanush.bouncer.ui.components.v2.cardPart
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.viewmodels.NewsViewModel
 import com.tanush.bouncer.viewmodels.StaleHeadlines
 
 /**
- * NewsScreenV2 — News tab with featured article hero + list.
+ * The News tab: the lead story as a card of its own, then every other story as a row of one card.
  */
 @Composable
 fun NewsScreenV2(
@@ -66,9 +70,10 @@ fun NewsScreenV2(
 
     // Refresh failed while headlines are on screen: keep the stale list, say so.
     val snackbarHostState = remember { SnackbarHostState() }
+    val refreshFailed = stringResource(R.string.news_refresh_failed)
     LaunchedEffect(error) {
         if (error != null && articles.isNotEmpty()) {
-            snackbarHostState.showSnackbar("Couldn't refresh headlines — showing earlier stories.")
+            snackbarHostState.showSnackbar(refreshFailed)
         }
     }
 
@@ -82,16 +87,14 @@ fun NewsScreenV2(
             onRefresh = { viewModel.refreshNews() },
             modifier = Modifier.padding(innerPadding),
         ) {
-            val spacing = BouncerThemeV2.spacing
             val emptySubtitle = stringResource(R.string.news_pull_down_to_refresh_and_try)
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = BOTTOM_BAR_CLEARANCE),
+                contentPadding = PaddingValues(top = CARD_GAP, bottom = BOTTOM_BAR_CLEARANCE),
             ) {
                 newsItems(
                     state = NewsListState(articles, isLoading, error, staleHeadlines),
                     emptySubtitle = emptySubtitle,
-                    rowPadding = Modifier.padding(horizontal = spacing.lg),
                     onArticleClick = onArticleClick,
                     onRetry = { viewModel.refreshNews() },
                 )
@@ -125,7 +128,6 @@ private class NewsListState(
 private fun LazyListScope.newsItems(
     state: NewsListState,
     emptySubtitle: String,
-    rowPadding: Modifier,
     onArticleClick: (NewsArticleData) -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -135,7 +137,7 @@ private fun LazyListScope.newsItems(
     if (state.isLoading && articles.isEmpty()) {
         // News-shaped and still. These were match-row skeletons, so first paint jumped.
         item(key = "skeleton") {
-            DelayedSkeleton(isLoading = true) { Column { repeat(SKELETON_ROWS) { NewsRowSkeleton() } } }
+            DelayedSkeleton(isLoading = true) { NewsSkeleton() }
         }
         return
     }
@@ -155,7 +157,7 @@ private fun LazyListScope.newsItems(
     // Headlines are the server's cache because the live source was unreachable. Say how old they
     // are — presenting them as current is the failure this replaces.
     state.staleHeadlines?.let { stale ->
-        item(key = "stale_banner") { StaleHeadlinesBanner(ageMs = stale.ageMs, modifier = rowPadding) }
+        item(key = "stale_banner") { StaleHeadlinesBanner(ageMs = stale.ageMs) }
     }
 
     articleItems(articles, onArticleClick)
@@ -173,30 +175,16 @@ private fun LazyListScope.emptyNewsItem(hasError: Boolean, emptySubtitle: String
 }
 
 private fun LazyListScope.articleItems(articles: List<NewsArticleData>, onArticleClick: (NewsArticleData) -> Unit) {
-    // The lead story, then every other as a row. One background, split by dividers.
     val lead = articles.first()
-    item(key = "lead_${lead.id}") {
-        LeadStory(article = lead, onClick = { onArticleClick(lead) })
-        NewsDivider()
-    }
-    items(articles.drop(1), key = { "article_${it.id}" }) { article ->
+    item(key = "lead_${lead.id}") { LeadStory(article = lead, onClick = { onArticleClick(lead) }) }
+    cardItems(articles.drop(1), key = { _, article -> "article_${article.id}" }, titleKey = "article") { _, article ->
         NewsRowV2(
             headline = article.headline,
-            byline = article.byline,
+            age = newsAgeText(article),
             imageUrl = article.imageUrlAt(THUMBNAIL_W_PX, THUMBNAIL_H_PX),
             onClick = { onArticleClick(article) },
-            kicker = listOfNotNull(article.storyType.takeIf { it.isNotBlank() }, article.context).joinToString(" · "),
         )
-        NewsDivider()
     }
-}
-
-@Composable
-private fun NewsDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = BouncerThemeV2.spacing.lg),
-        color = BouncerThemeV2.colors.divider,
-    )
 }
 
 /**
@@ -207,22 +195,17 @@ private fun NewsDivider() {
  * headlines looking live.
  */
 @Composable
-private fun StaleHeadlinesBanner(
-    ageMs: Long?,
-    modifier: Modifier = Modifier,
-) {
+private fun StaleHeadlinesBanner(ageMs: Long?) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-
-    BouncerCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(spacing.lg)) {
+    val age = ageMs?.let(::newsAgeOf)?.takeIf { it.unit != NewsAgeUnit.Now }
+    BouncerCard(modifier = Modifier.fillMaxWidth().padding(start = CARD_GAP, end = CARD_GAP, bottom = CARD_GAP)) {
+        Column(modifier = Modifier.padding(horizontal = CARD_INSET, vertical = 12.dp)) {
             Text(
-                text = ageMs?.let { "Headlines from ${describeAge(it)}" } ?: "Showing saved headlines",
-                style = typography.bodyMedium,
+                text = age?.let { stringResource(R.string.news_saved_from, newsAgeText(it)) } ?: stringResource(R.string.news_saved),
+                style = typography.titleSmall,
                 color = colors.onSurface,
             )
-            Spacer(Modifier.height(spacing.xs))
             Text(
                 text = stringResource(R.string.news_the_live_news_source_is_unavailable),
                 style = typography.bodySmall,
@@ -232,63 +215,59 @@ private fun StaleHeadlinesBanner(
     }
 }
 
-private const val MINUTE_MS = 60_000L
-private const val HOUR_MS = 60 * MINUTE_MS
-private const val DAY_MS = 24 * HOUR_MS
-
-private fun describeAge(ageMs: Long): String {
-    val minutes = ageMs / MINUTE_MS
-    val hours = ageMs / HOUR_MS
-    val days = ageMs / DAY_MS
-    return when {
-        minutes < 1 -> "moments ago"
-        minutes < 60 -> "$minutes ${plural(minutes, "minute")} ago"
-        hours < 24 -> "$hours ${plural(hours, "hour")} ago"
-        else -> "$days ${plural(days, "day")} ago"
-    }
-}
-
-private fun plural(count: Long, unit: String) = if (count == 1L) unit else "${unit}s"
-
-/** The first story: its photograph at full width, then the headline. Not a card. */
+/** The first story: its photograph to the card's own edges, then the headline and when it was written. */
 @Composable
 private fun LeadStory(article: NewsArticleData, onClick: () -> Unit) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = spacing.lg, vertical = spacing.lg),
+            .cardPart(first = true, last = true)
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
         if (article.imageUrl != null) {
             NewsImage(
                 url = article.imageUrlAt(HERO_PX_WIDTH, HERO_PX_HEIGHT),
                 modifier = Modifier.fillMaxWidth().aspectRatio(HERO_ASPECT),
+                shape = RectangleShape,
             )
-            Spacer(Modifier.height(spacing.md))
         }
-        Text(
-            text = article.headline,
-            style = typography.headlineMedium,
-            color = colors.onSurface,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (article.byline.isNotBlank()) {
-            Spacer(Modifier.height(spacing.xs))
-            Text(text = article.byline, style = typography.bodySmall, color = colors.textSecondary)
+        Column(modifier = Modifier.padding(start = CARD_INSET, end = CARD_INSET, top = 14.dp, bottom = 16.dp)) {
+            Text(
+                text = article.headline,
+                style = typography.headlineMedium,
+                color = colors.onSurface,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val age = newsAgeText(article)
+            if (age.isNotBlank()) {
+                Text(age, style = typography.labelMedium, color = colors.textSecondary, modifier = Modifier.padding(top = 4.dp))
+            }
         }
     }
 }
 
-// A 72dp thumbnail at 4x density. The stored URL asks for 2048x1152.
-private const val THUMBNAIL_W_PX = 384
+/** The lead story and the rows under it, before either has arrived. */
+@Composable
+private fun NewsSkeleton() {
+    Column(Modifier.padding(horizontal = CARD_GAP), verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
+        BouncerCard {
+            NewsImage(url = null, modifier = Modifier.fillMaxWidth().aspectRatio(HERO_ASPECT), shape = RectangleShape)
+            Column(Modifier.padding(CARD_INSET), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ShimmerBox(modifier = Modifier.fillMaxWidth(), height = 20.dp)
+                ShimmerBox(modifier = Modifier.fillMaxWidth(0.6f), height = 20.dp)
+            }
+        }
+        BouncerCard { repeat(SKELETON_ROWS) { NewsRowSkeleton() } }
+    }
+}
+
+// An 88dp thumbnail at 4x density. The stored URL asks for 2048x1152.
+private const val THUMBNAIL_W_PX = 352
 private const val THUMBNAIL_H_PX = 288
 internal const val HERO_PX_WIDTH = 1080
 internal const val HERO_PX_HEIGHT = 608
 internal const val HERO_ASPECT = 16f / 9f
-private const val SKELETON_ROWS = 6
+private const val SKELETON_ROWS = 5
 private val BOTTOM_BAR_CLEARANCE = 80.dp

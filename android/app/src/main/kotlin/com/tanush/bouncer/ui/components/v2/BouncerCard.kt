@@ -6,7 +6,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
@@ -22,14 +21,14 @@ import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 private const val PRESSED_SCALE = 0.98f
 
 /**
- * Base grouping container for Bouncer V2: 12dp corners, `surface` fill, hairline border, **no
+ * Base grouping container for Bouncer V2: 22dp corners, `surface` fill, **no border and no
  * shadow**. Clickable cards get a subtle press-scale (disabled when reduced motion is on).
  *
  * A card here means "these things belong together and are separate from what is around them" —
  * nothing more. It is not a level of importance and not a way to add depth. The 2dp drop shadow
  * it used to carry made every section of every screen float by the same amount, which reads as a
- * dashboard of equal tiles rather than a page with a hierarchy; a hairline does the same
- * separating job without lifting anything.
+ * dashboard of equal tiles rather than a page with a hierarchy; the step from page
+ * grey to white does the same separating job without lifting or outlining anything.
  *
  * Do **not** use this for the items of a homogeneous list — those are rows on one surface with
  * dividers (see `MatchCardV2`). A card per row is the tell this design system is built to avoid.
@@ -44,7 +43,6 @@ fun BouncerCard(
 ) {
     val colors = BouncerThemeV2.colors
     val shapes = BouncerThemeV2.shapes
-    val border = BorderStroke(1.dp, colors.divider)
 
     val longPressMod = if (onLongClick != null) {
         Modifier.pointerInput(onLongClick) {
@@ -72,19 +70,17 @@ fun BouncerCard(
                     scaleY = scale
                 }
                 .then(longPressMod),
-            shape = shapes.medium,
+            shape = shapes.large,
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = border,
             content = content,
         )
     } else {
         Card(
             modifier = modifier.then(longPressMod),
-            shape = shapes.medium,
+            shape = shapes.large,
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-            border = border,
             content = content,
         )
     }

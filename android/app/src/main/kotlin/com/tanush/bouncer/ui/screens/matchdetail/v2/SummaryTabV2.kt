@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SportsCricket
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -19,22 +17,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.tanush.bouncer.R
 import com.tanush.bouncer.data.remote.MatchContextStore
+import com.tanush.bouncer.managers.TeamAcronymManager
 import com.tanush.bouncer.models.BatsmanStats
 import com.tanush.bouncer.models.BowlerStats
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.Innings
 import com.tanush.bouncer.models.MatchContext
 import com.tanush.bouncer.models.Scorecard
-import com.tanush.bouncer.ui.components.v2.BouncerRowGroup
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
-import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
- * What happened, once it is over: the server's summary, then who made the difference in each
- * innings. The result and every innings total are the header's ("99 & 156/4" for a Test); the
- * full tables are Scorecard's; the probability arc is on Graphs. A finished match's
- * win-probability bar is not shown here, because 100/0 is the result restated.
+ * What happened, once it is over: who won it, the best with bat and ball, then the server's words. The result
+ * and every innings total are the header's; the full tables are Scorecard's; the probability arc is on Graphs.
  */
 @Composable
 fun SummaryTabV2(
@@ -44,23 +40,27 @@ fun SummaryTabV2(
     cardAnswered: Boolean,
     hasCommentary: Boolean,
     onOpenCommentary: () -> Unit,
+    playersOfTheMatch: List<String> = emptyList(),
 ) {
-    val spacing = BouncerThemeV2.spacing
     // First = loaded. Until the context file answers, an empty tab is not yet known to be empty.
     val context by produceState<Pair<Boolean, MatchContext?>>(initialValue = false to null, match.id) {
         value = true to MatchContextStore.get(match.id, finished = true)
     }
     val surface = matchSurfaceFor(context.second, isCompleted = true)
     val innings = scorecard?.innings.orEmpty()
-    val summaryResult = remember(match, scorecard) { summaryResultOf(match, scorecard) }
+    val featured = remember(playersOfTheMatch, innings) { featuredPlayersOf(playersOfTheMatch, innings) }
+    val best = remember(innings, match.teams, featured) { bestPerformancesOf(innings, match, featured) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        contentPadding = PaddingValues(horizontal = CARD_GAP),
+        verticalArrangement = Arrangement.spacedBy(CARD_GAP),
     ) {
-        summaryResult?.let { item(key = "summary_result") { SummaryResultCard(it, match) } }
+        // Always first, as on Live: the list holds the first row it showed, and that was the commentary
+        // link at the end, so the innings loaded above it and the tab opened scrolled past them.
+        item(key = "top") { Spacer(Modifier) }
+        if (featured.isNotEmpty()) item(key = "player_of_match") { PlayerOfTheMatchCard(featured) }
+        if (best.isNotEmpty()) item(key = "best") { BestPerformancesCard(best) }
         overviewMatchSurface(surface)
-        innings.forEachIndexed { idx, inn -> topPerformerItems(idx, inn) }
         if (cardAnswered && surface == null && innings.isEmpty() && context.first) {
             item(key = "summary_empty") {
                 EmptyStateV2(
@@ -71,13 +71,9 @@ fun SummaryTabV2(
             }
         }
         if (hasCommentary) {
-            item(key = "all_commentary") {
-                TextButton(onClick = onOpenCommentary) {
-                    Text(stringResource(R.string.live_all_commentary), color = BouncerThemeV2.colors.primaryText)
-                }
-            }
+            item(key = "all_commentary") { CommentaryLinkCard(onOpenCommentary) }
         }
-        item(key = "bottom") { Spacer(Modifier.height(spacing.xxl)) }
+        item(key = "bottom") { Spacer(Modifier.height(BouncerThemeV2.spacing.xxl)) }
     }
 }
 
@@ -96,23 +92,24 @@ internal fun topPerformers(innings: Innings): Pair<List<BatsmanStats>, List<Bowl
 
 private const val TOP_PER_INNINGS = 2
 
-private fun LazyListScope.topPerformerItems(index: Int, innings: Innings) {
-    val (batters, bowlers) = topPerformers(innings)
-    if (batters.isEmpty() && bowlers.isEmpty()) return
-    item(key = "top_header_$index") {
-        SectionHeaderV2(title = stringResource(R.string.summary_innings_title, innings.teamName))
+/** Which innings: the side in full, and its number when the side batted twice. */
+@Immutable
+internal data class InningsName(val team: String, val number: Int?)
+
+/**
+ * The scorecard's heading for an innings, read back into a side and a number. It is a code ("MLR"), with
+ * the number after it in a Test ("NZ 1st Innings"), and once made a title of "NZ 1st Innings innings".
+ */
+internal fun inningsNameOf(heading: String, match: CricketMatch): InningsName = inningsNameOf(heading, match.teams)
+
+internal fun inningsNameOf(heading: String, teams: List<CricketMatch.Team>): InningsName {
+    val numbered = NUMBERED_INNINGS.find(heading)
+    val side = (numbered?.groupValues?.get(1) ?: heading).trim()
+    val team = teams.firstOrNull { team ->
+        side.equals(team.name, ignoreCase = true) || side.equals(team.acronym, ignoreCase = true) ||
+            side.equals(TeamAcronymManager.getAcronym(team.name), ignoreCase = true)
     }
-    if (batters.isNotEmpty()) {
-        item(key = "top_bat_$index") { BouncerRowGroup(batters) { FallbackBatsmanRow(it) } }
-    }
-    bowlers.forEachIndexed { b, bowler ->
-        item(key = "top_bowl_${index}_$b") {
-            BowlerStatCard(
-                name = bowler.name,
-                figures = "${bowler.overs}-${bowler.maidens}-${bowler.runs}-${bowler.wickets}",
-                econ = computeEconomy(bowler.overs, bowler.runs, bowler.economy),
-                profileUrl = bowler.profileUrl,
-            )
-        }
-    }
+    return InningsName(team?.name ?: side, numbered?.groupValues?.get(2)?.toIntOrNull())
 }
+
+private val NUMBERED_INNINGS = Regex("""^(.+?)\s+(\d)(?:st|nd)\s+inn""", RegexOption.IGNORE_CASE)

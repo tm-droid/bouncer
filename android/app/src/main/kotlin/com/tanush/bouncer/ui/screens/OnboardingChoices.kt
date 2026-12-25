@@ -35,3 +35,13 @@ internal fun categoryLabelRes(key: String): Int =
  */
 internal fun previousOnboardingPage(current: Int): Int? = (current - 1).takeIf { it >= 0 }
 
+/** The pages, in order, and what each is called. */
+internal enum class OnboardingStep(@param:StringRes val title: Int) {
+    WELCOME(R.string.app_name),
+    YOUR_CRICKET(R.string.people_onboarding_teams_title),
+    ALERTS(R.string.people_onboarding_alerts_title),
+    READY(R.string.people_onboarding_ready_title),
+}
+
+/** What has been chosen so far. */
+internal data class OnboardingPicks(val teams: Set<String>, val category: String)

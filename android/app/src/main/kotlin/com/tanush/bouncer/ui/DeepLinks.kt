@@ -23,6 +23,7 @@ internal fun HandleDeepLink(
     viewModel: LiveActivityViewModel,
     navController: NavHostController,
     onMatchClick: (CricketMatch) -> Unit,
+    onCloseMatch: () -> Unit,
     onDeepLinkConsumed: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -38,8 +39,8 @@ internal fun HandleDeepLink(
             } else {
                 Toast.makeText(context, R.string.deep_link_match_unavailable, Toast.LENGTH_SHORT).show()
             }
-        } else {
-            handleExternalDeepLink(incomingLink, navController)
+        } else if (handleExternalDeepLink(incomingLink, navController)) {
+            onCloseMatch()
         }
         onDeepLinkConsumed()
     }

@@ -9,8 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import com.tanush.bouncer.utils.PreferencesHelper
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -112,16 +110,20 @@ private fun NavGraphBuilder.primaryTabDestinations(
 ) {
     // Home Tab
     tabDestination(BouncerScreen.Home.route) {
-        HomeScreenV2(
-            viewModel = liveActivityViewModel,
-            onMatchClick = onMatchClick,
-            onSearchClick = {
-                navController.navigateForward(BouncerScreen.Search.route)
-            },
-            onNotificationsClick = {
-                navController.navigateForward(BouncerScreen.Notifications.route)
-            },
-        )
+        // Remembered: every reader redraws when the opener is a new object.
+        val openRoute = remember(navController) { { route: String -> navController.navigateForward(route) } }
+        CompositionLocalProvider(LocalOpenRoute provides openRoute) {
+            HomeScreenV2(
+                viewModel = liveActivityViewModel,
+                onMatchClick = onMatchClick,
+                onSearchClick = {
+                    navController.navigateForward(BouncerScreen.Search.route)
+                },
+                onNotificationsClick = {
+                    navController.navigateForward(BouncerScreen.Notifications.route)
+                },
+            )
+        }
     }
 
     // Series Tab
@@ -133,6 +135,7 @@ private fun NavGraphBuilder.primaryTabDestinations(
             onSearchClick = {
                 navController.navigateForward(BouncerScreen.Search.createRoute(SearchTab.TOURNAMENTS.name))
             },
+            matches = liveActivityViewModel.currentLists,
         )
     }
 
@@ -296,7 +299,7 @@ private fun NavGraphBuilder.detailDestinations(
             playerImageUrl = null,
             isCaptain = false,
             isWicketKeeper = false,
-            onBackClick = { navController.popBackStack() },
+            onBackClick = rememberBack(navController),
             onCompareClick = { navController.navigateForward(BouncerScreen.PlayerComparison.createRoute(playerId, cricbuzzId)) },
             cricbuzzId = cricbuzzId,
             onHistoryCareerClick = { id, name -> navController.navigateToHistoryPlayer(id, name) },
@@ -390,7 +393,6 @@ private fun NavGraphBuilder.entityDestinations(
     ) { backStackEntry ->
         val seriesId = backStackEntry.arguments?.getString(BouncerScreen.SeriesDetail.ARG_SERIES_ID)
             ?.decodeUrlSafe() ?: return@composable
-        val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
         SeriesDetailScreen(
             seriesId = seriesId,
@@ -400,11 +402,7 @@ private fun NavGraphBuilder.entityDestinations(
                 navController.navigateForward(BouncerScreen.PlayerDetail.createRoute(name, cricbuzzId))
             },
             onTeamClick = { name -> navController.navigateForward(BouncerScreen.TeamDetail.createRoute(name)) },
-            // Through the dispatcher, not popBackStack: a series opened from a match's series link
-            // returns to that match, and the arrow must take the same path as the system back.
-            onBackClick = {
-                if (backDispatcher != null) backDispatcher.onBackPressed() else navController.popBackStack()
-            }
+            onBackClick = rememberBack(navController),
         )
     }
 
@@ -424,50 +422,7 @@ private fun NavGraphBuilder.entityDestinations(
             onPlayerClick = { name, cricbuzzId ->
                 navController.navigateForward(BouncerScreen.PlayerDetail.createRoute(name, cricbuzzId))
             },
-            onBackClick = { navController.popBackStack() },
+            onBackClick = rememberBack(navController),
         )
-    }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Navigation Extension Functions
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/**
- * Navigate to a primary tab, clearing the back stack to avoid deep stacking.
- */
-fun NavHostController.navigateToTab(route: String) {
-    navigate(route) {
-        // Pop up to the start destination to avoid building up a large stack
-        popUpTo(graph.startDestinationId) {
-            saveState = true
-        }
-        // Avoid multiple copies of the same destination
-        launchSingleTop = true
-        // Restore state when re-selecting a previously selected tab. Never Home's: what was opened on top
-        // of it is saved by the pop above under Home's own id, so restoring put the same page straight
-        // back, and a series opened from a match left the Home tab doing nothing.
-        restoreState = route != BouncerScreen.Home.route
-    }
-}
-
-/**
- * Navigate forward to a detail screen, adding to back stack.
- */
-fun NavHostController.navigateForward(route: String) {
-    navigate(route) {
-        launchSingleTop = true
-    }
-}
-
-/**
- * Navigate to a screen and clear everything above it in the back stack.
- */
-fun NavHostController.navigateAndClearStack(route: String) {
-    navigate(route) {
-        popUpTo(0) {
-            inclusive = true
-        }
-        launchSingleTop = true
     }
 }

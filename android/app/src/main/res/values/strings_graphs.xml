@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The match screen's Graphs tab. -->
+
+    <!-- Under a chart: its first over, and where a live match is. -->
+    <string name="graphs_axis_start">Start</string>
+    <string name="graphs_axis_now">Now</string>
+    <plurals name="graphs_axis_overs">
+        <item quantity="one">%1$d over</item>
+        <item quantity="other">%1$d overs</item>
+    </plurals>
+
+    <!-- Win chance. %1$s is a side; percentages are whole numbers. -->
+    <string name="graphs_win_title_won">How %1$s won</string>
+    <string name="graphs_win_title_nobody">How likely a win looked for %1$s</string>
+    <string name="graphs_win_from_chase">It was %1$d%% when the chase began</string>
+    <string name="graphs_win_from_over">It was %1$d%% after over %2$d</string>
+    <string name="graphs_win_from_start">It was %1$d%% at the start of this line</string>
+    <string name="graphs_win_lowest_start">Their lowest chance was %1$d%%, when the chase began</string>
+    <string name="graphs_win_lowest_over">Their lowest chance was %1$d%%, after over %2$d</string>
+    <!-- For TalkBack: what happened, then the chance after it. -->
+    <string name="graphs_win_spoken_up">%1$s, up to %2$d%%.</string>
+    <string name="graphs_win_spoken_down">%1$s, down to %2$d%%.</string>
+
+    <!-- What moved the win chance, written on the line. -->
+    <string name="graphs_moment_out">%1$s out</string>
+    <string name="graphs_moment_two_out">%1$s and %2$s out</string>
+    <string name="graphs_moment_runs">%1$d in one over</string>
+    <string name="graphs_moment_runs_two">%1$d in two overs</string>
+    <string name="graphs_moment_quiet">Only %1$d in one over</string>
+    <string name="graphs_moment_none">No runs in one over</string>
+
+    <!-- Both sides' runs as they came. The quantity is the overs. -->
+    <plurals name="graphs_pace_ahead">
+        <item quantity="one">%1$d ahead of %2$s after %3$d over</item>
+        <item quantity="other">%1$d ahead of %2$s after %3$d overs</item>
+    </plurals>
+    <plurals name="graphs_pace_behind">
+        <item quantity="one">%1$d behind %2$s after %3$d over</item>
+        <item quantity="other">%1$d behind %2$s after %3$d overs</item>
+    </plurals>
+    <!-- %1$d, the runs between them, is nought and is not said. -->
+    <plurals name="graphs_pace_level">
+        <item quantity="one">Level with %2$s after %3$d over</item>
+        <item quantity="other">Level with %2$s after %3$d overs</item>
+    </plurals>
+    <string name="graphs_pace_in_front_always">%1$s were ahead of %2$s all the way</string>
+    <string name="graphs_pace_in_front">%1$s were ahead of %2$s from over %3$d on</string>
+    <string name="graphs_pace_compared">How %1$s and %2$s compare</string>
+    <plurals name="graphs_pace_lately">
+        <item quantity="one">%1$d run in the last %2$d overs</item>
+        <item quantity="other">%1$d runs in the last %2$d overs</item>
+    </plurals>
+    <string name="graphs_pace_alone">How the total has grown</string>
+    <string name="graphs_pace_target_ahead" tools:ignore="PluralsCandidate">%1$d ahead of the pace they need to win</string>
+    <string name="graphs_pace_target_behind" tools:ignore="PluralsCandidate">%1$d behind the pace they need to win</string>
+    <string name="graphs_pace_target_level">Exactly on the pace they need to win</string>
+    <string name="graphs_pace_rate">They need %1$s runs an over from here</string>
+    <string name="graphs_pace_before" tools:ignore="PluralsCandidate">They made %1$d in the %2$d overs before that</string>
+    <string name="graphs_pace_same_stage">Each side\'s runs at the same stage</string>
+    <string name="graphs_pace_target">Target %1$d</string>
+    <!-- For TalkBack: the score at one stage. The quantity is the overs. -->
+    <plurals name="graphs_pace_spoken">
+        <item quantity="one">After %1$d over, %2$s %3$d.</item>
+        <item quantity="other">After %1$d overs, %2$s %3$d.</item>
+    </plurals>
+    <plurals name="graphs_pace_spoken_two">
+        <item quantity="one">After %1$d over, %2$s %3$d, %4$s %5$d.</item>
+        <item quantity="other">After %1$d overs, %2$s %3$d, %4$s %5$d.</item>
+    </plurals>
+
+    <!-- Runs in each over, as a bouncing ball. The W is the letter in the red circle. -->
+    <string name="graphs_overs_title">Runs in each over</string>
+    <string name="graphs_overs_title_many" tools:ignore="PluralsCandidate">Runs in every %1$d overs</string>
+    <string name="graphs_overs_fact">The higher the bounce, the more runs</string>
+    <string name="graphs_overs_fact_wickets">The higher the bounce, the more runs. W is a wicket.</string>
+    <string name="graphs_overs_second_innings">%1$s, second innings</string>
+    <string name="graphs_overs_spoken_live">Over %1$d so far</string>
+
+    <!-- The parts of an innings. -->
+    <string name="graphs_phases_title">Each part of the innings</string>
+    <string name="graphs_phases_first" tools:ignore="PluralsCandidate">First %1$d overs</string>
+    <string name="graphs_overs_range">Overs %1$d to %2$d</string>
+    <string name="graphs_phases_now">Being played now</string>
+    <string name="graphs_phases_no_figure">no figure</string>
+    <string name="graphs_phases_so_far">%1$s have scored faster so far</string>
+    <string name="graphs_phases_every">%1$s scored faster in every part</string>
+    <string name="graphs_phases_most" tools:ignore="PluralsCandidate">%1$s scored faster in %2$d of the %3$d parts</string>
+    <plurals name="graphs_phases_shared">
+        <item quantity="one">Each side scored faster in %1$d part</item>
+        <item quantity="other">Each side scored faster in %1$d parts</item>
+    </plurals>
+    <string name="graphs_phases_level">Both sides scored at about the same pace</string>
+    <string name="graphs_phases_figures">Runs, then wickets lost</string>
+
+    <!-- Where the runs went: a circle for each batter. -->
+    <string name="graphs_wagon_heading">Where %1$s hit their runs</string>
+    <string name="graphs_wagon_heading_second">Where %1$s hit their runs in the second innings</string>
+    <string name="graphs_wagon_fact">The stronger the colour, the more runs. The bowler is at the bottom.</string>
+
+    <!-- What the win chance looks at besides the score. -->
+    <string name="graphs_factors_title">Besides the score</string>
+    <string name="graphs_factors_fact">What else the win chance takes into account</string>
+    <string name="graphs_factors_neither">Helps neither side</string>
+    <string name="graphs_factors_little">Helps %1$s a little</string>
+    <string name="graphs_factors_lot">Helps %1$s a lot</string>
+</resources>

@@ -99,6 +99,28 @@ internal val CURATED_TEAM_COLORS: Map<String, Pair<Color, Color>> = mapOf(
     "dubai capitals" to (Color(0xFF0078BC) to Color(0xFFEF1C25)),
     "gulf giants" to (Color(0xFFFF822A) to Color(0xFF1A1A1A)),
     "sharjah warriorz" to (Color(0xFF0B4EA2) to Color(0xFFE31E24)),
+    // Indian state sides: the white-ball shirt. Kerala, Maharashtra and Uttarakhand are published
+    // values; Assam, Bengal and Tamil Nadu the side's stated colours, in a shirt's yellow; the rest matched by eye to a
+    // photograph of the shirt (2025 to 2026). A side with no source is absent on purpose: slate.
+    "andhra" to (Color(0xFF35A9E0) to Color(0xFF14304F)),
+    "assam" to (Color(0xFF006629) to Color(0xFFFFDD00)),
+    "baroda" to (Color(0xFF27348B) to Color(0xFFE0303F)),
+    "bengal" to (Color(0xFF27408B) to Color(0xFFFFDD00)),
+    "bihar" to (Color(0xFF1B2F5E) to Color(0xFF1F5FC0)),
+    "delhi" to (Color(0xFF1B2440) to Color(0xFFE8743B)),
+    "hyderabad" to (Color(0xFF2F4FC0) to Color(0xFFE8E020)),
+    "jharkhand" to (Color(0xFF5FB4DC) to Color(0xFF1B2A4A)),
+    "karnataka" to (Color(0xFF1FB0D8) to Color(0xFF1B2A5C)),
+    "kerala" to (Color(0xFF0055FF) to Color(0xFF011E3D)),
+    "maharashtra" to (Color(0xFFFFF100) to Color(0xFF0000FF)),
+    "mumbai" to (Color(0xFF1F3FB0) to Color(0xFFE0353B)),
+    "punjab" to (Color(0xFF7FD6DC) to Color(0xFF1E6FD0)),
+    "rajasthan" to (Color(0xFF22399B) to Color(0xFFD8323C)),
+    "saurashtra" to (Color(0xFF1F45B5) to Color(0xFFB8975A)),
+    "tamil nadu" to (Color(0xFFFFDD00) to Color(0xFF27408B)),
+    "uttar pradesh" to (Color(0xFF1E1B4B) to Color(0xFFD9468F)),
+    "uttarakhand" to (Color(0xFF0055FF) to Color(0xFF19197D)),
+    "vidarbha" to (Color(0xFF1FA5B5) to Color(0xFFE2463F)),
 )
 
 /**

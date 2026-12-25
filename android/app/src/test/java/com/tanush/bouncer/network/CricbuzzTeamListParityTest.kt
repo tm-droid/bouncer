@@ -90,4 +90,15 @@ class CricbuzzTeamListParityTest {
         assertTrue(!isCricbuzzPlaceholderLogo(cricbuzzTeamLogoUrl("776162")))
         assertTrue(!isCricbuzzPlaceholderLogo("https://r2.thesportsdb.com/images/media/team/badge/c174284/x.png"))
     }
+
+    @Test
+    fun `crests that are only lettering are no crest, in the app and in the script`() {
+        val listed = File("tools/text_crest_ids.json").takeIf { it.exists() } ?: File("../tools/text_crest_ids.json")
+        val ids = Regex("\\d+").findAll(listed.readText()).map { it.value }.toSet()
+        assertEquals(TEXT_ONLY_CREST_IDS, ids)
+        assertTrue(script.contains("text_crest_ids.json"))
+        assertTrue("Andhra's lettering", isCricbuzzPlaceholderLogo(cricbuzzTeamLogoUrl("172294", 72, 54)))
+        val shipped = File("src/main/assets/TeamLogos.json").readText()
+        TEXT_ONLY_CREST_IDS.forEach { assertTrue("$it is still in TeamLogos.json", !shipped.contains("/c$it/")) }
+    }
 }

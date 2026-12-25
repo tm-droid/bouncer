@@ -88,11 +88,10 @@ fun RecentBallsStrip(
 ) {
     Row(
         modifier = modifier
-            .background(WidgetColorScheme.surfaceElevated)
-            .cornerRadius(WidgetTheme.radiusSmall)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
     ) {
+        // Straight on the card: on a grey strip the grey balls could not be seen.
         val displayBalls = balls.takeLast(maxBalls)
         
         displayBalls.forEachIndexed { index, ball ->
@@ -157,10 +156,9 @@ private fun EmptyBallSlot(
 private fun getBallColors(ball: String): Pair<ColorProvider, ColorProvider> =
     when (ball.uppercase().trim()) {
         "W" -> WidgetColorScheme.wicket to ColorProvider(Color.White)
-        "6" -> WidgetColorScheme.six to ColorProvider(Color.White)
-        "4" -> WidgetColorScheme.four to ColorProvider(Color.White)
+        "6" -> WidgetColorScheme.six to WidgetColorScheme.inkOnGold
+        "4" -> WidgetColorScheme.four to WidgetColorScheme.textPrimary
         "0", "•" -> WidgetColorScheme.dotBall to WidgetColorScheme.textTertiary
-        "NB", "WD", "LB", "B" -> WidgetColorScheme.warning to ColorProvider(Color.Black)
         else -> WidgetColorScheme.surfaceHighest to WidgetColorScheme.textPrimary
     }
 

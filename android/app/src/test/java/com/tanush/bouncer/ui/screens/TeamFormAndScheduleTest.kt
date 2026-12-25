@@ -1,6 +1,7 @@
 package com.tanush.bouncer.ui.screens
 
 import com.tanush.bouncer.models.CricketMatch
+import com.tanush.bouncer.models.PointsTableEntry
 import com.tanush.bouncer.utils.Reminder
 import com.tanush.bouncer.utils.upcomingOf
 import org.junit.Assert.assertEquals
@@ -113,14 +114,16 @@ class TeamFormAndScheduleTest {
         assertEquals("Today", dayLabel(today, today))
         assertEquals("Tomorrow", dayLabel(today.plusDays(1), today))
         assertEquals("Yesterday", dayLabel(today.minusDays(1), today))
-        assertEquals("Fri 2 Oct", dayLabel(today.plusDays(2), today, java.util.Locale.UK))
+        assertEquals("Friday", dayLabel(today.plusDays(2), today, java.util.Locale.UK))
+        assertEquals("Tuesday", dayLabel(today.plusDays(6), today, java.util.Locale.UK))
+        assertEquals("a week on would name today's own weekday", "Wed 7 Oct", dayLabel(today.plusDays(7), today, java.util.Locale.UK))
     }
 
     @Test
     fun `a day in another year says which, unless it is tomorrow`() {
         val newYearsEve = LocalDate.of(2026, 12, 31)
         assertEquals("Thu 15 Feb 2024", dayLabel(LocalDate.of(2024, 2, 15), newYearsEve, java.util.Locale.UK))
-        assertEquals("Sat 2 Jan 2027", dayLabel(LocalDate.of(2027, 1, 2), newYearsEve, java.util.Locale.UK))
+        assertEquals("Fri 15 Jan 2027", dayLabel(LocalDate.of(2027, 1, 15), newYearsEve, java.util.Locale.UK))
         assertEquals("Tomorrow", dayLabel(LocalDate.of(2027, 1, 1), newYearsEve))
     }
 
@@ -128,5 +131,46 @@ class TeamFormAndScheduleTest {
     fun `reminders already past are dropped and the rest sorted soonest first`() {
         val r = listOf(Reminder(1, "a", "", 300), Reminder(2, "b", "", 100), Reminder(3, "c", "", 200))
         assertEquals(listOf(3, 1), upcomingOf(r, nowMs = 150).map { it.id })
+    }
+
+    @Test
+    fun `a team's matches are split by where they stand, each in reading order`() {
+        val day = 86_400_000L
+        val all = listOf(
+            match("next2", "Upcoming", "", startDateMs = 9 * day),
+            match("old", "Complete", "India won by 5 wkts", startDateMs = 1 * day),
+            match("on", "In Progress", "India opt to bat", startDateMs = 5 * day),
+            match("next1", "Upcoming", "", startDateMs = 7 * day),
+            match("new", "Complete", "India won by 5 wkts", startDateMs = 3 * day),
+            match("other", "Upcoming", "", startDateMs = 6 * day, teams = listOf("Kent", "Essex")),
+        )
+        val matches = teamMatchesOf(all + all.first(), "india")
+        assertEquals(listOf("on"), matches.live.map { it.id })
+        assertEquals(listOf("next1", "next2"), matches.upcoming.map { it.id })
+        assertEquals(listOf("new", "old"), matches.results.map { it.id })
+        assertEquals("on", matches.current?.id)
+        assertEquals("next1", matches.copy(live = emptyList()).current?.id)
+        assertEquals(true, teamMatchesOf(all, "Fiji").isEmpty)
+    }
+
+    @Test
+    fun `a match is told from the team's own side`() {
+        val match = match("1", "Upcoming", "")
+        assertEquals(1, sideIndexOf(match, "west indies"))
+        assertEquals(0, sideIndexOf(match, "India"))
+        assertEquals("not in it: the first side", 0, sideIndexOf(match, "Kent"))
+    }
+
+    @Test
+    fun `the table row is the team's own, once it has played`() {
+        fun row(position: Int, team: String, played: Int) = PointsTableEntry(
+            position = position, teamName = team, teamAcronym = "", matches = played, won = 1, lost = 0,
+            netRunRate = 0.0, points = 2,
+        )
+        val table = listOf(row(1, "Australia", 2), row(2, "India", 2), row(3, "Kenya", 0))
+        assertEquals(2, standingOf(table, "India")?.position)
+        assertNull(standingOf(table, "Kenya"))
+        assertNull(standingOf(table, "Pakistan"))
+        assertNull(standingOf(emptyList(), "India"))
     }
 }

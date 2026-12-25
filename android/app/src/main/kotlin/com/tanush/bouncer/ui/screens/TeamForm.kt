@@ -1,6 +1,7 @@
 package com.tanush.bouncer.ui.screens
 
 import com.tanush.bouncer.models.CricketMatch
+import com.tanush.bouncer.models.PointsTableEntry
 
 enum class FormResult(val letter: String) { WON("W"), LOST("L"), DRAWN("D"), TIED("T"), NO_RESULT("NR") }
 
@@ -47,3 +48,36 @@ internal fun resultsFor(matches: List<CricketMatch>, team: String): List<Cricket
     matches.filter { m -> m.isCompleted && m.teams.any { it.name.equals(team, ignoreCase = true) } }
         .distinctBy { it.id }
         .sortedByDescending { it.startDateMs ?: Long.MIN_VALUE }
+
+/** A side's matches by where they stand, each list in the order it is read. */
+internal data class TeamMatches(
+    val live: List<CricketMatch>,
+    /** Soonest first. */
+    val upcoming: List<CricketMatch>,
+    /** Newest first. */
+    val results: List<CricketMatch>,
+) {
+    val isEmpty: Boolean get() = live.isEmpty() && upcoming.isEmpty() && results.isEmpty()
+
+    /** The match that says what the side is playing in now: the one on, else the next, else the last. */
+    val current: CricketMatch? get() = live.firstOrNull() ?: upcoming.firstOrNull() ?: results.firstOrNull()
+}
+
+internal fun teamMatchesOf(matches: List<CricketMatch>, team: String): TeamMatches {
+    val undecided = matches
+        .filter { match -> !match.isCompleted && match.teams.any { it.name.equals(team, ignoreCase = true) } }
+        .distinctBy { it.id }
+        .sortedBy { it.startDateMs ?: Long.MAX_VALUE }
+    val (upcoming, live) = undecided.partition { !it.isLive }
+    return TeamMatches(live, upcoming, resultsFor(matches, team).take(MAX_RESULTS))
+}
+
+/** 0 or 1: which side of [match] the page is about, for a sentence told from its end. */
+internal fun sideIndexOf(match: CricketMatch, team: String): Int =
+    match.teams.indexOfFirst { it.name.equals(team, ignoreCase = true) }.coerceAtLeast(0)
+
+/** [team]'s own row, or null when the table has no such side. */
+internal fun standingOf(table: List<PointsTableEntry>, team: String): PointsTableEntry? =
+    table.firstOrNull { sameTeamName(it.teamName, team) }?.takeIf { it.position > 0 && it.matches > 0 }
+
+private const val MAX_RESULTS = 10

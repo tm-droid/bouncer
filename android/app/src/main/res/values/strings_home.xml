@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Home -->
+    <string name="home_tab_for_you">For you</string>
+    <string name="home_menu">Alerts and filters</string>
+    <plurals name="home_menu_unread">
+        <item quantity="one">Alerts and filters, %1$d unread alert</item>
+        <item quantity="other">Alerts and filters, %1$d unread alerts</item>
+    </plurals>
+    <string name="home_menu_alerts_new" tools:ignore="PluralsCandidate">Alerts, %1$d new</string>
+    <!-- "Showing women's league T20 matches" -->
+    <string name="home_filters_shown">Showing %1$s matches</string>
+    <string name="home_empty_quiet">Pull down to check again</string>
+
+    <!-- A live match in one line: "Mumbai need 33 from 90 v Hyderabad" -->
+    <string name="live_row_need_from" tools:ignore="PluralsCandidate">need %1$d from %2$d</string>
+    <string name="live_row_need_to_win">need %1$d to win</string>
+    <string name="live_row_lead">lead by %1$d</string>
+    <string name="live_row_trail">trail by %1$d</string>
+    <string name="live_row_target">%1$s, target %2$d</string>
+    <string name="live_row_against">v %1$s</string>
+
+    <!-- Search, when the query is one team: its matches without repeating its name -->
+    <string name="search_match_next">Next v %1$s</string>
+    <string name="search_match_beat">Beat %1$s</string>
+    <string name="search_match_lost">Lost to %1$s</string>
+</resources>

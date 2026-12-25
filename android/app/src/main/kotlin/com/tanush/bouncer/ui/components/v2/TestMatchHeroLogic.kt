@@ -35,32 +35,6 @@ fun splitInningsScore(raw: String): List<InningsScore> =
         )
     }
 
-/** Lead or trail from each side's innings totals; null before anyone has scored. */
-fun testLeadLine(match: CricketMatch): HeroLine? {
-    val (first, second) = match.teams.take(2).takeIf { it.size == 2 } ?: return null
-    if (first.score.isBlank() && second.score.isBlank()) return null
-    val diff = splitInningsScore(first.score).sumOf { it.runs } - splitInningsScore(second.score).sumOf { it.runs }
-    return when {
-        diff > 0 -> HeroLine.Lead(match.teams[0].name, diff)
-        diff < 0 -> HeroLine.Trail(match.teams[0].name, -diff)
-        else -> HeroLine.Level
-    }
-}
-
-private val STATED_LEAD = Regex("""lead by|trail by|\bneeds?\b""", RegexOption.IGNORE_CASE)
-
-/**
- * The hero's Test line, or null when the status text already states a lead, trail or target: the
- * status ("Day 2: Stumps - India lead by 207") is shown in full, so the sentence appears once.
- * Null too until both sides have batted: on day one nobody leads, and the side in the field is not
- * "trailing by 250".
- */
-fun testHeroLine(match: CricketMatch): HeroLine? {
-    if (STATED_LEAD.containsMatchIn(match.currentStatus)) return null
-    val bothBatted = match.teams.size >= 2 && match.teams.take(2).all { splitInningsScore(it.score).isNotEmpty() }
-    return if (bothBatted) testLeadLine(match) else null
-}
-
 /** `"Day 2: Stumps"` → day 2, Stumps. Null when the status names no day. */
 fun testDayFor(match: CricketMatch): TestDay? {
     val found = listOf(match.currentStatus, match.status).firstNotNullOfOrNull { DAY_STATUS.find(it) } ?: return null

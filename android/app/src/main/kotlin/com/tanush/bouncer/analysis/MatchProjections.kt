@@ -1,8 +1,6 @@
 package com.tanush.bouncer.analysis
 
 import com.tanush.bouncer.analysis.CricketConstants.BALLS_PER_OVER
-import com.tanush.bouncer.models.CricketMatch
-import com.tanush.bouncer.utils.parseScore
 import kotlin.math.roundToInt
 
 /**
@@ -81,34 +79,5 @@ object MatchProjections {
         val wicketFraction = wicketsInHand.coerceIn(0, MAX_WICKETS).toDouble() / MAX_WICKETS
         val damping = WICKET_DAMPING_FLOOR + WICKET_DAMPING_RANGE * wicketFraction
         return (currentRuns + runRatePerBall * ballsRemaining * damping).roundToInt()
-    }
-
-    /**
-     * The batting side's projected final total for [match], or its current total when a projection
-     * would be meaningless.
-     *
-     * Exists because the "Projected: N" label on the live scoring card was being fed the score the
-     * team was already on, so it announced a projection while displaying the present — while
-     * [projectedScore] sat here with no callers in main source at all.
-     *
-     * Returns the current total rather than null for the cases a projection cannot cover: a format
-     * with no fixed innings length (Test), an unparseable score, or no balls bowled yet.
-     */
-    fun projectedTotalFor(match: CricketMatch, cumulativeScores: List<Int>): Int {
-        val current = cumulativeScores.lastOrNull() ?: 0
-        val batting = match.teams.firstOrNull { it.isBatting } ?: return current
-        val parsed = parseScore(batting.score).takeIf { it.isValid } ?: return current
-        // All out: the total is the total, though the list can keep the side marked as batting.
-        if (parsed.wickets >= MAX_WICKETS) return current
-        val ballsBowled = CricketConstants.ballsFromOvers(batting.overs) ?: return current
-        val totalBalls = CricketConstants.inningsBalls(
-            CricketConstants.formatFromMatchType(match.matchType)
-        ) ?: return current
-        return projectedScore(
-            currentRuns = parsed.runs,
-            ballsBowled = ballsBowled,
-            totalBalls = totalBalls,
-            wicketsInHand = MAX_WICKETS - parsed.wickets,
-        ) ?: current
     }
 }

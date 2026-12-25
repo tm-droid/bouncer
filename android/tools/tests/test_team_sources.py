@@ -239,6 +239,14 @@ class CrestInkTest(unittest.TestCase):
     def test_a_mid_tone_mark_reads_on_both(self):
         self.assertIsNone(ts.crest_ink(self.crest((0xE0, 0x30, 0x30))))
 
+    def test_a_strip_of_lettering_is_not_a_crest(self):
+        # The canvas is square; only the mark inside it is a strip, as Melbourne Renegades' was.
+        from PIL import Image, ImageDraw
+
+        image = Image.new("RGBA", (40, 40), (0, 0, 0, 0))
+        ImageDraw.Draw(image).rectangle((0, 15, 39, 24), fill=(0xE0, 0x30, 0x30, 255))
+        self.assertEqual("unreadable", ts.crest_ink(image))
+
     def test_an_empty_image_is_none(self):
         from PIL import Image
 

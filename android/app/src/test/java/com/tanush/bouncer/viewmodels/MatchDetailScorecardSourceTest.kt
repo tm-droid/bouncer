@@ -1,18 +1,23 @@
 package com.tanush.bouncer.viewmodels
 
 import com.tanush.bouncer.data.MatchRepository
+import com.tanush.bouncer.data.history.PastMatchSource
 import com.tanush.bouncer.data.remote.CommentaryEntry
 import com.tanush.bouncer.data.remote.CommentaryEvent
 import com.tanush.bouncer.data.remote.LiveDetailSnapshot
 import com.tanush.bouncer.data.remote.LiveMatchDetailSource
 import com.tanush.bouncer.data.remote.MatchLiveDetailPayload
 import com.tanush.bouncer.data.remote.ScorecardSnapshot
+import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.Innings
+import com.tanush.bouncer.models.OverPoint
 import com.tanush.bouncer.models.Scorecard
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -171,5 +176,17 @@ class MatchDetailScorecardSourceTest {
         ) { reported = it }
         assertEquals(truncated, resolved)
         assertEquals("no network", reported?.message)
+    }
+
+    @Test
+    fun `a match that just ended keeps the overs its charts are drawn from`() = runTest {
+        val points = listOf(OverPoint(innings = 1, over = 1, score = 7), OverPoint(innings = 1, over = 2, score = 19))
+        val match = mockk<CricketMatch>(relaxed = true) { every { isCompleted } returns true }
+        val state = MutableStateFlow(MatchDetailViewModel.UiState(scorecard = complete))
+
+        state.loadPastOvers(match, PastMatchSource.None, ScorecardSource(truncated.copy(overs = points)))
+
+        assertEquals("the finished card stays", complete.innings, state.value.scorecard?.innings)
+        assertEquals(points, state.value.scorecard?.overs)
     }
 }

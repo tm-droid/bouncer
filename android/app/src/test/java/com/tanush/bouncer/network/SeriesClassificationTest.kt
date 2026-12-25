@@ -86,7 +86,7 @@ class SeriesClassificationTest {
 
     @Test
     fun `the label carries both axes`() {
-        assertEquals("League · Women", seriesLabelOf(womensT20))
+        assertEquals("League, women", seriesLabelOf(womensT20))
         assertEquals("League", seriesLabelOf(mensLeague))
         assertEquals("Domestic", seriesLabelOf(domestic))
     }

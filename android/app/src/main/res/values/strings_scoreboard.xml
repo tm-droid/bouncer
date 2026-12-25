@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- One match as a sentence: "India beat Sri Lanka", "by 5 wickets", "Renegades play Thunder". -->
+    <string name="match_line_beat">%1$s beat %2$s</string>
+    <string name="match_line_by">by %1$s</string>
+    <string name="match_line_play">%1$s play %2$s</string>
+    <string name="match_line_undecided">Teams to be decided</string>
+    <string name="match_line_versus">%1$s v %2$s</string>
+
+    <!-- The two-badge scoreboard: the match header and Home\'s leading match. -->
+    <string name="board_batting">batting</string>
+    <string name="board_bowling">bowling</string>
+    <string name="board_overs_of" tools:ignore="PluralsCandidate">%1$s of %2$d overs</string>
+    <string name="board_first_time">%1$s first time</string>
+    <!-- The scroll-away bar and list rows: overs bowled, "17.4 ov". -->
+    <string name="overs_short">%1$s ov</string>
+    <plurals name="board_need_from">
+        <item quantity="one">Need %1$d from %2$d ball</item>
+        <item quantity="other">Need %1$d from %2$d balls</item>
+    </plurals>
+    <string name="board_need_to_win">Need %1$d to win</string>
+    <string name="board_lead">Lead by %1$d</string>
+    <string name="board_trail">Trail by %1$d</string>
+    <string name="board_heading_for">Heading for about %1$d</string>
+    <string name="board_short_need" tools:ignore="PluralsCandidate">%1$d from %2$d</string>
+    <string name="board_chance">%1$d%% to win</string>
+    <string name="board_chance_named">%1$s %2$d%% to win</string>
+    <string name="board_chance_draw">draw %1$d%%</string>
+    <string name="board_target">target %1$d</string>
+    <string name="board_target_revised">revised target %1$d</string>
+    <string name="board_day">Day %1$d</string>
+    <string name="board_day_stumps">Day %1$d, stumps</string>
+    <string name="board_day_lunch">Day %1$d, lunch</string>
+    <string name="board_day_tea">Day %1$d, tea</string>
+    <string name="board_day_drinks">Day %1$d, drinks</string>
+    <string name="board_short_to_win">%1$d to win</string>
+    <string name="match_more_actions">More options</string>
+    <string name="tab_preview">Preview</string>
+    <string name="board_after_rain">after rain</string>
+    <string name="board_won">%1$s won</string>
+
+    <!-- The feed\'s headings: "Over 5  Zampa, 8 so far", "Over 4  Webster, 5 runs, 1 wicket". -->
+    <string name="feed_so_far">%1$d so far</string>
+    <string name="feed_maiden">maiden</string>
+    <string name="feed_none_loaded">None in the commentary loaded so far.</string>
+    <plurals name="feed_wickets">
+        <item quantity="one">%1$d wicket</item>
+        <item quantity="other">%1$d wickets</item>
+    </plurals>
+    <plurals name="feed_fours">
+        <item quantity="one">%1$d four</item>
+        <item quantity="other">%1$d fours</item>
+    </plurals>
+    <plurals name="feed_sixes">
+        <item quantity="one">%1$d six</item>
+        <item quantity="other">%1$d sixes</item>
+    </plurals>
+</resources>

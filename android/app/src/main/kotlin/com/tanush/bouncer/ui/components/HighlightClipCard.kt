@@ -5,15 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +27,7 @@ import coil.compose.AsyncImagePainter
 import coil.compose.SubcomposeAsyncImage
 import coil.compose.SubcomposeAsyncImageContent
 import com.tanush.bouncer.data.local.entities.HighlightEntity
+import com.tanush.bouncer.ui.components.v2.BouncerCard
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 @Composable
@@ -36,74 +36,64 @@ fun HighlightClipCard(
     onClick: (HighlightEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val spacing = BouncerThemeV2.spacing
     val colors = BouncerThemeV2.colors
     val errorLogged = remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .width(180.dp)
-            .clickable { onClick(highlight) },
-        verticalArrangement = Arrangement.spacedBy(spacing.xs)
-    ) {
-        GlassCard(modifier = Modifier.width(180.dp)) {
-            SubcomposeAsyncImage(
-                model = highlight.imgUrl,
-                contentDescription = highlight.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(100.dp),
-                contentScale = ContentScale.Crop,
-            ) {
-                when (val state = painter.state) {
-                    is AsyncImagePainter.State.Error -> {
-                        LaunchedEffect(highlight.imgUrl) {
-                            if (!errorLogged.value && isReportableThumbnailFailure(state.result.throwable)) {
-                                errorLogged.value = true
-                                io.sentry.Sentry.captureMessage(
-                                    "Highlight image URL failed: ${highlight.imgUrl}",
-                                    io.sentry.SentryLevel.WARNING
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(100.dp)
-                                .background(colors.surface),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.VideoLibrary,
-                                contentDescription = null,
-                                modifier = Modifier.size(32.dp),
-                                tint = colors.textSecondary,
+    BouncerCard(modifier.fillMaxWidth().clickable { onClick(highlight) }) {
+        SubcomposeAsyncImage(
+            model = highlight.imgUrl,
+            contentDescription = highlight.title,
+            modifier = Modifier.fillMaxWidth().aspectRatio(VIDEO_RATIO),
+            contentScale = ContentScale.Crop,
+        ) {
+            when (val state = painter.state) {
+                is AsyncImagePainter.State.Error -> {
+                    LaunchedEffect(highlight.imgUrl) {
+                        if (!errorLogged.value && isReportableThumbnailFailure(state.result.throwable)) {
+                            errorLogged.value = true
+                            io.sentry.Sentry.captureMessage(
+                                "Highlight image URL failed: ${highlight.imgUrl}",
+                                io.sentry.SentryLevel.WARNING
                             )
                         }
                     }
-                    else -> SubcomposeAsyncImageContent()
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(colors.surfaceVariant),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VideoLibrary,
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp),
+                            tint = colors.textSecondary,
+                        )
+                    }
                 }
+                else -> SubcomposeAsyncImageContent()
             }
         }
-
-        Text(
-            text = highlight.title,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = spacing.xs)
-        )
-
-        Text(
-            text = highlight.channel,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = spacing.xs)
-        )
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Two lines kept for the title, so the clips in one row end level.
+            Text(
+                text = highlight.title,
+                style = BouncerThemeV2.typography.bodyMedium,
+                color = colors.onSurface,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = highlight.channel,
+                style = BouncerThemeV2.typography.bodySmall,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
+
+private const val VIDEO_RATIO = 16f / 9f
 
 /**
  * Offline, and a thumbnail its host has taken down (a 404 on `i.ytimg.com`), are both expected: the

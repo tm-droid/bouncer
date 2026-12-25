@@ -124,19 +124,6 @@ class CommentaryFilterTest {
         assertEquals(1, filterCommentary(listOf(entry), CommentaryFilter.WICKETS).size)
     }
 
-    // ── Milestones read the text on purpose ──────────────────────────────────
-
-    @Test
-    fun `Milestones reads the words, which survive the rewrite`() {
-        // match-sync deliberately does not classify milestones, so the chip must not consult the
-        // event column — a fifty scored off a four would otherwise be invisible under Milestones.
-        val entry = CommentaryEntry(
-            "31.3: Burns pushes it away for a single and brings up a composed fifty at Hove.",
-            TimelineEventType.OTHER,
-        )
-        assertEquals(1, filterCommentary(listOf(entry), CommentaryFilter.MILESTONES).size)
-    }
-
     // ── Ball prefix ──────────────────────────────────────────────────────────
 
     @Test

@@ -1,16 +1,13 @@
 package com.tanush.bouncer.ui.components.premium
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.tanush.bouncer.R
 import com.tanush.bouncer.models.DrsReviewEvent
-import com.tanush.bouncer.ui.components.v2.BouncerCard
-import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import com.tanush.bouncer.ui.components.v2.StatRowV2
+import com.tanush.bouncer.ui.components.v2.TitledCard
 
 /** Which side asked for the review, as Cricinfo's match notes put it: "(Batting)" or "(Bowling)". */
 internal enum class ReviewSide { BATTING, BOWLING }
@@ -62,12 +59,9 @@ fun DRSReviewCard(
 ) {
     val facts = remember(review) { drsReviewFacts(review) }
     val rows = drsRows(facts)
-    Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeaderV2(title = stringResource(R.string.drs_latest_review))
-        BouncerCard(modifier = Modifier.fillMaxWidth()) {
-            rows.forEachIndexed { index, (label, value) ->
-                StatRowV2(label = label, value = value, showDivider = index < rows.lastIndex)
-            }
+    TitledCard(stringResource(R.string.drs_latest_review), modifier) {
+        rows.forEachIndexed { index, (label, value) ->
+            StatRowV2(label = label, value = value, showDivider = index < rows.lastIndex)
         }
     }
 }

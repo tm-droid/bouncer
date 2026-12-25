@@ -1,7 +1,9 @@
 package com.tanush.bouncer.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.tanush.bouncer.ui.components.v2.BallGlyphKind
 import com.tanush.bouncer.ui.components.v2.ballChipInk
+import com.tanush.bouncer.ui.components.v2.ballLook
 import com.tanush.bouncer.ui.theme.v2.BouncerColorsV2
 import com.tanush.bouncer.ui.theme.v2.DarkColors
 import com.tanush.bouncer.ui.theme.v2.DarkSurfaceVariant
@@ -32,6 +34,7 @@ class LightModeContrastTest {
         const val AA = 4.5f
         const val AA_LARGE = 3.0f
         const val VISIBLE_HAIRLINE = 1.4f
+        const val FAINT_HAIRLINE = 1.2f
     }
 
     private fun assertContrast(fg: Color, bg: Color, min: Float, what: String) {
@@ -114,7 +117,7 @@ class LightModeContrastTest {
     fun `dark event colours are legible as ink`() = assertEventInk(DarkColors, "dark", AA_LARGE)
 
     /**
-     * `onEvent` is the label written over a filled ball pill (see `components/v2/RecentBallsStrip`).
+     * `onEvent` is the label written over a filled ball pill (see `components/v2/BallChip`).
      * Only light is asserted, deliberately: the dark palette pairs white with fills chosen to be
      * bright on a dark ground, and white over the composited dark `four` pill measures 2.99:1. No
      * single ink clears AA across the dark set — #1A1A1A would fix `four` and break `six` — so that
@@ -162,21 +165,31 @@ class LightModeContrastTest {
         assertContrast(DarkColors.primaryText, DarkSurfaceVariant, AA_LARGE, "dark primaryText on surfaceContainerHigh")
     }
 
+    /** The gold bat is the only mark, besides weight, of who is batting: an icon that carries meaning. */
+    @Test
+    fun `the batting mark is visible on a card in both palettes`() {
+        for ((mode, palette) in listOf("light" to LightColors, "dark" to DarkColors)) {
+            assertContrast(palette.batting, palette.surface, AA_LARGE, "$mode batting on surface")
+        }
+    }
+
+    /** "Rain stops play" is amber text on a card. */
+    @Test
+    fun `a stoppage is legible as text in both palettes`() {
+        for ((mode, palette) in listOf("light" to LightColors, "dark" to DarkColors)) {
+            assertContrast(palette.delayed, palette.surface, AA, "$mode delayed on surface")
+        }
+    }
+
     /**
-     * `primary` is a fill and `primaryText` is ink. On a light surface they cannot be the same
-     * value: the fill gold is deliberately bright enough to be unreadable as a glyph, which is the
-     * whole reason the second role exists.
+     * Rows inside a card are told apart by space first; the line only confirms it, so it sits under
+     * [VISIBLE_HAIRLINE]. Under [FAINT_HAIRLINE] it stops rendering on most screens.
      */
     @Test
-    fun `light separates the fill gold from the ink gold`() {
-        assertTrue(
-            "LightColors.primary and primaryText must differ — the fill gold is not readable as text",
-            LightColors.primary != LightColors.primaryText,
-        )
-        assertTrue(
-            "LightColors.primary is expected to fail AA as ink; if it now passes, collapse the roles",
-            LightColors.primary.contrastRatio(LightColors.surface) < AA,
-        )
+    fun `the line between rows of a card still renders`() {
+        for ((mode, palette) in listOf("light" to LightColors, "dark" to DarkColors)) {
+            assertContrast(palette.hairline, palette.surface, FAINT_HAIRLINE, "$mode hairline on surface")
+        }
     }
 
     /**
@@ -197,7 +210,7 @@ class LightModeContrastTest {
         assertContrast(dark.textMuted, dark.surface2, AA, "dark legacy textMuted on surface2")
     }
 
-    /** What the over strip draws: a solid event fill and the ink [ballChipInk] picks for it. */
+    /** What an alert's mark draws: a solid event fill and the ink [ballChipInk] picks for it. */
     @Test
     fun `ball chips carry their glyph in both palettes`() {
         for ((mode, palette) in listOf("light" to LightColors, "dark" to DarkColors)) {
@@ -209,27 +222,32 @@ class LightModeContrastTest {
         }
     }
 
+    /** The delivery chips in the feed, the header and Home. */
+    @Test
+    fun `every kind of delivery is legible on its own chip`() {
+        for ((mode, palette) in listOf("light" to LightColors, "dark" to DarkColors)) {
+            BallGlyphKind.entries.forEach { kind ->
+                val look = ballLook(kind, palette)
+                assertContrast(look.ink, look.fill, AA, "$mode $kind chip")
+            }
+        }
+    }
+
     @Test
     fun `palettes declare their own mode`() {
         assertTrue("LightColors.isDark must be false", !LightColors.isDark)
         assertTrue("DarkColors.isDark must be true", DarkColors.isDark)
     }
 
-    /**
-     * `hierarchy.secondary.primary` is read as text in ~110 places across match detail. The theme
-     * never provided the hierarchy, so light mode drew the dark default's #AF8327 on white.
-     */
+    /** `hierarchy.secondary.primary` is read as text in ~110 places across match detail. */
     @Test
-    fun `the color hierarchy's ink clears AA on light surfaces`() {
-        val h = colorHierarchyFor(LightColors, isDark = false)
-        assertContrast(h.secondary.primary, LightColors.surface, AA, "light hierarchy.secondary.primary on surface")
-        assertContrast(h.secondary.primary, LightColors.background, AA, "light hierarchy.secondary.primary on background")
-        assertContrast(h.dominant.textPrimary, h.dominant.surface, AA, "light hierarchy textPrimary on surface")
-        assertContrast(h.dominant.textSecondary, h.dominant.surface, AA, "light hierarchy textSecondary on surface")
-    }
-
-    @Test
-    fun `dark mode keeps the hierarchy it always had`() {
-        assertTrue(colorHierarchyFor(DarkColors, isDark = true) === colorHierarchyFor(LightColors, isDark = true))
+    fun `the color hierarchy's ink clears AA in both palettes`() {
+        for ((mode, palette) in listOf("light" to LightColors, "dark" to DarkColors)) {
+            val h = colorHierarchyFor(palette)
+            assertContrast(h.secondary.primary, palette.surface, AA, "$mode hierarchy.secondary.primary on surface")
+            assertContrast(h.secondary.primary, palette.background, AA, "$mode hierarchy.secondary.primary on background")
+            assertContrast(h.dominant.textPrimary, h.dominant.surface, AA, "$mode hierarchy textPrimary on surface")
+            assertContrast(h.dominant.textSecondary, h.dominant.surface, AA, "$mode hierarchy textSecondary on surface")
+        }
     }
 }

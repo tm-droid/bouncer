@@ -2,16 +2,13 @@ package com.tanush.bouncer.ui.components.v2
 
 import android.content.Context
 import android.text.format.DateFormat
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.screens.dayLabel
@@ -30,9 +26,9 @@ import java.time.ZoneId
 import java.util.Date
 
 /**
- * Inline, flat banner for content plus a failure: "You're offline · Showing scores saved at 4:12 pm"
- * and Retry. A fill and a hairline, no colour: the failure is stated in words, and red/gold keep
- * their jobs (live / interactive).
+ * One line for content plus a failure, on the page above the first card: "You're offline. Showing scores
+ * saved at 4:12 pm." and Retry. No fill and no colour: the failure is stated in words, and red and gold keep
+ * their jobs.
  */
 @Composable
 fun StaleDataBanner(
@@ -50,40 +46,26 @@ fun StaleDataBanner(
         offline -> stringResource(R.string.state_offline_cause)
         else -> stringResource(R.string.state_server_cause)
     }
-    NoticeBanner("$title · $cause", onRetry, modifier)
+    NoticeBanner(stringResource(R.string.state_notice, title, cause), onRetry, modifier)
 }
 
-/** [StaleDataBanner]'s row with its own words, for a page that is not scores. */
+/** [StaleDataBanner]'s line with its own words, for a page that is not scores. */
 @Composable
 fun NoticeBanner(text: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
-    Column(modifier.fillMaxWidth().background(colors.surfaceVariant)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = spacing.xxl)
-                .padding(start = spacing.lg, end = spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
-            Text(
-                text = text,
-                modifier = Modifier.weight(1f),
-                style = typography.bodySmall,
-                color = colors.onBackground,
-            )
-            TextButton(onClick = onRetry) {
-                Text(
-                    text = stringResource(R.string.action_retry),
-                    style = typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primaryText,
-                )
-            }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .padding(start = CARD_GAP + CARD_INSET, end = CARD_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(BouncerThemeV2.spacing.sm),
+    ) {
+        Text(text, modifier = Modifier.weight(1f), style = typography.bodySmall, color = colors.onBackground)
+        TextButton(onClick = onRetry) {
+            Text(stringResource(R.string.action_retry), style = typography.labelLarge, color = colors.primaryText)
         }
-        HorizontalDivider(color = colors.divider)
     }
 }
 
@@ -108,7 +90,7 @@ fun SavedListLine(savedAtMs: Long, modifier: Modifier = Modifier) {
         text = stringResource(R.string.state_saved_updating, savedAtLabel(LocalContext.current, savedAtMs)),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = BouncerThemeV2.spacing.lg, vertical = BouncerThemeV2.spacing.sm),
+            .padding(horizontal = CARD_GAP + CARD_INSET, vertical = BouncerThemeV2.spacing.sm),
         style = BouncerThemeV2.typography.bodySmall,
         color = BouncerThemeV2.colors.textSecondary,
     )

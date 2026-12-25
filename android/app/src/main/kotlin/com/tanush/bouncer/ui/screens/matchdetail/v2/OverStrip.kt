@@ -2,6 +2,8 @@ package com.tanush.bouncer.ui.screens.matchdetail.v2
 
 import androidx.compose.runtime.Immutable
 import com.tanush.bouncer.data.remote.CommentaryEntry
+import com.tanush.bouncer.ui.components.v2.countsInOver
+import com.tanush.bouncer.ui.components.v2.glyphRuns
 
 /** The over strip's placeholder for a delivery nothing can name: quiet, and never a scoring shot. */
 internal const val UNKNOWN_BALL_GLYPH = "\u2013"
@@ -32,11 +34,11 @@ internal fun buildOverStrip(
     summaryOver: Int?,
 ): OverStrip? {
     val live = newestOver(commentary)
-    val payloadCurrent = summaryOver != null && (live == null || summaryOver >= live.overNumber)
+    val payloadCurrent = summaryOver != null && (live == null || summaryOver >= (live.overNumber ?: 0))
     return when {
-        summary.isNotEmpty() && payloadCurrent -> OverStrip(summaryOver, summary)
-        live != null -> OverStrip(live.overNumber, live.glyphs)
-        summary.isNotEmpty() -> OverStrip(summaryOver, summary)
+        summary.isNotEmpty() && payloadCurrent -> summaryStrip(summary, summaryOver)
+        live != null -> live
+        summary.isNotEmpty() -> summaryStrip(summary, summaryOver)
         else -> null
     }
 }
@@ -50,9 +52,22 @@ data class OverStrip(
      */
     val overNumber: Int?,
     val balls: List<String>,
+    /** Runs off the over so far, or null when a delivery's are not known. */
+    val runs: Int? = null,
+    /** Deliveries still to come; a wide or a no-ball does not use one up. 0 with no over to number. */
+    val toCome: Int = 0,
 )
 
-private class LiveOver(val overNumber: Int, val glyphs: List<String>)
+private fun summaryStrip(balls: List<String>, over: Int?): OverStrip {
+    val runs = balls.map(::glyphRuns)
+    return OverStrip(over, balls, runs.sumOrNull(), if (over == null) 0 else toComeAfter(balls.count(::countsInOver)))
+}
+
+private fun List<Int?>.sumOrNull(): Int? = if (any { it == null }) null else sumOf { it ?: 0 }
+
+private fun toComeAfter(bowled: Int): Int = (BALLS_IN_OVER - bowled).coerceAtLeast(0)
+
+private const val BALLS_IN_OVER = 6
 
 /**
  * The newest over in the feed, read the way [buildCommentaryBlocks] groups it.
@@ -60,15 +75,17 @@ private class LiveOver(val overNumber: Int, val glyphs: List<String>)
  * The feed is newest-first, so the run at its head is the latest over. [ParsedBall.overNumber]
  * counts COMPLETED overs (ball `48.4` gives 48), so the over's own number is one more.
  */
-private fun newestOver(commentary: List<CommentaryEntry>): LiveOver? {
+private fun newestOver(commentary: List<CommentaryEntry>): OverStrip? {
     val balls = commentary.take(OVER_STRIP_SCAN)
         .map { it.parseBall() }
         // Session notes and weather lines sit above the deliveries; walk past them.
         .dropWhile { it.ballLabel == null || it.overNumber <= 0f }
     val head = balls.firstOrNull() ?: return null
     val run = balls.takeWhile { sameBlock(head, it) }
-    return LiveOver(
+    return OverStrip(
         overNumber = head.overNumber.toInt() + 1,
-        glyphs = run.asReversed().map { it.toBallString() ?: UNKNOWN_BALL_GLYPH },
+        balls = run.asReversed().map { it.toBallString() ?: UNKNOWN_BALL_GLYPH },
+        runs = run.map { it.runs }.sumOrNull(),
+        toCome = toComeAfter(run.count { !it.isWide && !it.isNoBall }),
     )
 }

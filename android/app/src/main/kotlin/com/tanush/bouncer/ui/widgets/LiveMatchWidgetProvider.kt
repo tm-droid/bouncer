@@ -306,11 +306,11 @@ class LiveMatchWidgetProvider : AppWidgetProvider() {
     private fun getBallStyle(ball: String, colors: WidgetRemoteViewsColors): Pair<Int, Int> {
         try {
             return when (ball.uppercase().trim()) {
-                "W" -> Pair(R.drawable.bg_widget_ball_wicket, colors.textPrimary)
-                "6" -> Pair(R.drawable.bg_widget_ball_six, colors.textPrimary)
+                "W" -> Pair(R.drawable.bg_widget_ball_wicket, colors.inkOnRed)
+                "6" -> Pair(R.drawable.bg_widget_ball_six, colors.inkOnGold)
                 "4" -> Pair(R.drawable.bg_widget_ball_four, colors.textPrimary)
                 "0", "•" -> Pair(R.drawable.bg_widget_ball_neutral, colors.textTertiary)
-                "NB", "WD" -> Pair(R.drawable.bg_widget_ball_extra, colors.textOnPrimary)
+                "NB", "WD" -> Pair(R.drawable.bg_widget_ball_extra, colors.textPrimary)
                 else -> Pair(R.drawable.bg_widget_ball_neutral, colors.textPrimary)
             }
         } catch (e: Exception) {

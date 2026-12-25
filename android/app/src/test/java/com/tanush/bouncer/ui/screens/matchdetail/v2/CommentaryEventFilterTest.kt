@@ -80,7 +80,5 @@ class CommentaryEventFilterTest {
         assertEquals(listOf("WICKET"), CommentaryFilter.WICKETS.eventKind?.events)
         assertEquals(listOf("FOUR", "SIX"), CommentaryFilter.BOUNDARIES.eventKind?.events)
         assertEquals(null, CommentaryFilter.ALL.eventKind)
-        // match-sync writes no MILESTONE event, so there is nothing to ask for.
-        assertEquals(null, CommentaryFilter.MILESTONES.eventKind)
     }
 }

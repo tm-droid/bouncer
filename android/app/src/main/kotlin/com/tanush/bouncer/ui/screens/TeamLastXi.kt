@@ -5,22 +5,31 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.network.MatchSquads
 import com.tanush.bouncer.network.SquadPlayer
-import com.tanush.bouncer.ui.components.v2.BouncerRowGroup
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
+import com.tanush.bouncer.ui.components.v2.CardRow
+import com.tanush.bouncer.ui.components.v2.CardTitle
 import com.tanush.bouncer.ui.components.v2.PersonAvatar
-import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
+import com.tanush.bouncer.ui.components.v2.RowArrow
+import com.tanush.bouncer.ui.components.v2.cardPart
+import com.tanush.bouncer.ui.components.v2.teamShortName
+import com.tanush.bouncer.ui.screens.player.playerRoleRes
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
@@ -47,13 +56,18 @@ internal fun LazyListScope.teamLastXiItems(
     if (match == null || players.isEmpty()) return
     val opponent = match.teams.firstOrNull { !it.name.equals(teamName, ignoreCase = true) }
     item(key = "last_xi_header") {
-        SectionHeaderV2(
-            title = stringResource(R.string.teams_last_xi, opponent?.acronym?.ifBlank { null } ?: opponent?.name.orEmpty()),
+        CardTitle(
+            title = stringResource(R.string.teams_last_xi, teamShortName(opponent?.name.orEmpty())),
+            modifier = Modifier.cardPart(first = true, last = false),
         )
     }
-    item(key = "last_xi") {
-        Column(Modifier.padding(horizontal = BouncerThemeV2.spacing.lg)) {
-            BouncerRowGroup(players) { player -> ElevenRow(player) { onPlayerClick(player.name, player.id.ifBlank { null }) } }
+    itemsIndexed(
+        players,
+        key = { index, player -> "xi_${index}_${player.id}" },
+        contentType = { _, _ -> "last_xi" },
+    ) { index, player ->
+        CardRow(first = false, last = index == players.lastIndex) {
+            ElevenRow(player) { onPlayerClick(player.name, player.id.ifBlank { null }) }
         }
     }
 }
@@ -62,26 +76,42 @@ internal fun LazyListScope.teamLastXiItems(
 private fun ElevenRow(player: SquadPlayer, onClick: () -> Unit) {
     val colors = BouncerThemeV2.colors
     val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.cd_open_player, player.name), onClick = onClick)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
+            .clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(R.string.cd_open_player, player.name),
+                onClick = onClick,
+            )
+            .heightIn(min = 52.dp)
+            .padding(horizontal = CARD_INSET, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PersonAvatar(name = player.name, imageUrl = player.imageUrl, id = player.id, size = 28.dp)
-        Spacer(Modifier.width(spacing.sm))
+        PersonAvatar(name = player.name, imageUrl = player.imageUrl, id = player.id, size = 34.dp)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             val marks = listOfNotNull(
                 stringResource(R.string.squads_captain_mark).takeIf { player.captain },
                 stringResource(R.string.squads_keeper_mark).takeIf { player.keeper },
             )
             val name = if (marks.isEmpty()) player.name else "${player.name} (${marks.joinToString(", ")})"
-            Text(name, style = typography.bodyMedium, color = colors.onSurface, maxLines = 1)
+            Text(
+                text = name,
+                style = if (player.role.isBlank()) typography.bodyMedium else typography.titleSmall,
+                color = colors.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (player.role.isNotBlank()) {
-                Text(player.role, style = typography.labelMedium, color = colors.textSecondary, maxLines = 1)
+                Text(
+                    text = playerRoleRes(player.role)?.let { stringResource(it) } ?: player.role,
+                    style = typography.bodySmall,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                )
             }
         }
+        RowArrow()
     }
 }

@@ -61,7 +61,7 @@ internal object PlayerProfileRsc {
             battingStyle = player.stringOrNull("bat").orEmpty(),
             bowlingStyle = player.stringOrNull("bowl").orEmpty(),
             imageUrl = player.stringOrNull("faceImageId")
-                ?.let { "https://www.cricbuzz.com/a/img/v1/152x152/i1/c$it/player.jpg" },
+                ?.let(PlayerImageRegistry::headshotUrl),
             bio = player.stringOrNull("bio").orEmpty(),
             teams = player.stringOrNull("teams")
                 ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),

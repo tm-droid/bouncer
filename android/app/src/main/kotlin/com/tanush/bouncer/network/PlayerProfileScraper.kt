@@ -260,7 +260,7 @@ object PlayerProfileScraper {
     ): PlayerProfile {
         val imageId = playerData.optString("faceImageId", "")
         val imageUrl = if (imageId.isNotEmpty()) {
-            "https://www.cricbuzz.com/a/img/v1/152x152/i1/c$imageId/player.jpg"
+            PlayerImageRegistry.headshotUrl(imageId)
         } else null
 
         val stats = mutableMapOf<String, FormatStats>()

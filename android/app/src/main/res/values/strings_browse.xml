@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Series list: what one series is doing. -->
+    <string name="series_live_count" tools:ignore="PluralsCandidate">%1$d live</string>
+    <string name="series_live_need_from" tools:ignore="PluralsCandidate">%1$s need %2$d from %3$d</string>
+    <string name="series_live_need">%1$s need %2$d to win</string>
+    <string name="series_live_lead">%1$s lead by %2$d</string>
+    <string name="series_live_trail">%1$s trail by %2$d</string>
+    <string name="series_live_score">%1$s %2$s</string>
+    <string name="series_live_score_overs">%1$s %2$s, %3$s ov</string>
+    <!-- "Tomorrow, Sixers v Heat", "Today, 3:00 PM, 2nd T20I" -->
+    <string name="series_next">%1$s, %2$s</string>
+    <string name="series_next_today">%1$s, %2$s, %3$s</string>
+    <string name="series_coming_up">Coming up</string>
+
+    <!-- One series. -->
+    <string name="series_tab_matches">Matches</string>
+    <string name="series_tab_table">Table</string>
+    <!-- The other side of a live score: "Renegades" over "need 73 from 68". -->
+    <string name="series_need_from" tools:ignore="PluralsCandidate">need %1$d from %2$d</string>
+    <string name="series_need">need %1$d to win</string>
+    <string name="series_lead">lead by %1$d</string>
+    <string name="series_trail">trail by %1$d</string>
+    <string name="series_overs">%1$s overs</string>
+    <string name="series_first_time">%1$s, %2$s first time</string>
+    <string name="series_versus_short">v</string>
+
+    <!-- Points table. -->
+    <string name="points_played">P</string>
+    <string name="points_won">W</string>
+    <string name="points_lost">L</string>
+    <string name="points_no_result">T/NR</string>
+    <string name="points_points">Pts</string>
+    <string name="points_nrr">NRR</string>
+    <string name="points_last">Last %1$d</string>
+    <string name="points_nrr_title">Net run rate</string>
+    <string name="points_nrr_explained">The runs a team scores an over, less the runs it gives away an over, across all its matches. It separates teams level on points.</string>
+    <string name="points_nrr_open">Explain net run rate</string>
+
+    <!-- News. -->
+    <string name="news_refresh_failed">Couldn\'t refresh the news. These are earlier stories.</string>
+    <string name="news_saved_from">Headlines from %1$s</string>
+    <string name="news_saved">Saved headlines</string>
+    <string name="news_age_now">Just now</string>
+    <plurals name="news_age_minutes">
+        <item quantity="one">%1$d minute ago</item>
+        <item quantity="other">%1$d minutes ago</item>
+    </plurals>
+    <plurals name="news_age_hours">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="news_age_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+
+    <!-- More. -->
+    <string name="more_made_with">Made with ❤️ by Tanush</string>
+    <string name="more_alerts">Alerts</string>
+    <string name="more_alert_wickets">Wickets</string>
+    <string name="more_alert_boundaries">Fours and sixes</string>
+    <string name="more_alert_sounds">Alert sounds</string>
+    <string name="more_quiet_range">%1$s to %2$s</string>
+    <string name="more_off">Off</string>
+    <string name="more_theme">Theme</string>
+    <string name="more_theme_auto">Auto</string>
+    <string name="more_vibration">Vibration</string>
+    <string name="more_data_and_storage">Data and storage</string>
+    <string name="more_version_build">Version %1$s (%2$d)</string>
+</resources>

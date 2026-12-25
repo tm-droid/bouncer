@@ -66,7 +66,10 @@ object PlayerNameMatch {
         }
 
     private fun words(text: String): List<String> =
-        normalizeForSearch(text).split(' ').filter { it.isNotEmpty() }.map { if (it in MOHAMMAD) "mohammad" else it }
+        normalizeForSearch(text).split(' ').filter { it.isNotEmpty() }.map(::foldGivenName)
+
+    /** The one spelling of Mohammad; any other lower-case word as it is. */
+    internal fun foldGivenName(word: String): String = if (word in MOHAMMAD) "mohammad" else word
 
     /** Each query initial must be found in the player's initials, left to right. */
     private fun agrees(given: List<Char>, initials: List<Char>): Boolean {

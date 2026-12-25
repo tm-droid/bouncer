@@ -1,31 +1,6 @@
 package com.tanush.bouncer.ui.screens
 
-import com.tanush.bouncer.network.SquadPlayer
-
-import com.tanush.bouncer.network.MatchSquadsSource
-
-import com.tanush.bouncer.managers.FavouriteTeamsManager
-
-import androidx.compose.ui.platform.LocalContext
-
-import androidx.compose.runtime.produceState
-
-import androidx.compose.material.icons.outlined.StarBorder
-
-import androidx.compose.material.icons.filled.Star
-
 import android.widget.Toast
-
-import androidx.compose.foundation.layout.fillMaxHeight
-import com.tanush.bouncer.ui.components.v2.noticeItem
-import com.tanush.bouncer.ui.theme.rememberTeamInk
-import com.tanush.bouncer.ui.theme.rememberTeamColors
-import com.tanush.bouncer.ui.theme.TeamColorRegistry
-import com.tanush.bouncer.ui.components.v2.TeamCrest
-import com.tanush.bouncer.ui.components.v2.FormStrip
-import com.tanush.bouncer.managers.TeamAcronymManager
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -34,69 +9,72 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SportsCricket
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tanush.bouncer.R
 import com.tanush.bouncer.data.history.FormatRecord
 import com.tanush.bouncer.data.history.HistoryRecords
-import com.tanush.bouncer.ui.components.v2.HistoryCoverageNotice
 import com.tanush.bouncer.data.remote.archiveSideName
 import com.tanush.bouncer.data.remote.isWomensPair
-import com.tanush.bouncer.ui.components.v2.BouncerCard
-import com.tanush.bouncer.ui.components.v2.StatRowV2
+import com.tanush.bouncer.managers.FavouriteTeamsManager
+import com.tanush.bouncer.managers.TeamAcronymManager
 import com.tanush.bouncer.managers.TeamLogoManager
-import com.tanush.bouncer.services.MatchCacheService
 import com.tanush.bouncer.models.CricketMatch
+import com.tanush.bouncer.models.PointsTableEntry
+import com.tanush.bouncer.network.MatchSquadsSource
+import com.tanush.bouncer.network.SquadPlayer
+import com.tanush.bouncer.services.MatchCacheService
+import com.tanush.bouncer.ui.components.v2.BlackHeaderPage
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
 import com.tanush.bouncer.ui.components.v2.DelayedSkeleton
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.components.v2.FailedState
-import com.tanush.bouncer.ui.components.v2.MatchCardV2
+import com.tanush.bouncer.ui.components.v2.FormStrip
 import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
-import com.tanush.bouncer.ui.components.v2.ScreenState
-import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
-import com.tanush.bouncer.ui.components.v2.ShimmerMatchCard
 import com.tanush.bouncer.ui.components.v2.SavedListLine
+import com.tanush.bouncer.ui.components.v2.ScreenState
+import com.tanush.bouncer.ui.components.v2.ShimmerRowsCard
 import com.tanush.bouncer.ui.components.v2.StaleDataBanner
+import com.tanush.bouncer.ui.components.v2.TeamCrest
+import com.tanush.bouncer.ui.components.v2.noticeItem
+import com.tanush.bouncer.ui.components.v2.pageBottomPadding
 import com.tanush.bouncer.ui.components.v2.screenStateOf
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.utils.HapticsPreference
 import com.tanush.bouncer.utils.rememberHapticFeedback
 import com.tanush.bouncer.utils.shareText
 import com.tanush.bouncer.viewmodels.LiveActivityViewModel
+import com.tanush.bouncer.viewmodels.PointsTableViewModel
 import com.tanush.bouncer.viewmodels.STATUS_ALL
 import com.tanush.bouncer.viewmodels.statusesToFetch
 
-private const val MAX_RESULTS = 10
 private const val FORM_LENGTH = 5
-private const val SKELETON_ROWS = 3
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeamDetailScreen(
     teamName: String,
@@ -105,260 +83,151 @@ fun TeamDetailScreen(
     onPlayerClick: (name: String, cricbuzzId: String?) -> Unit,
     onBackClick: () -> Unit,
 ) {
-    val colors = BouncerThemeV2.colors
-
     // Every cached status, not Home's filtered list: a team page left on the Live filter showed
     // no results at all.
     val allMatches by liveActivityViewModel.allMatches.collectAsStateWithLifecycle()
     val savedLists by liveActivityViewModel.savedLists.collectAsStateWithLifecycle()
     val load by liveActivityViewModel.allStatuses.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { liveActivityViewModel.warmAllStatuses() }
-    val teamMatches = remember(allMatches, teamName) {
-        allMatches.filter { match ->
-            !match.isCompleted && match.teams.any { it.name.equals(teamName, ignoreCase = true) }
-        }.distinctBy { it.id }.sortedBy { it.startDateMs ?: Long.MAX_VALUE }
-    }
-    val results = remember(allMatches, teamName) { resultsFor(allMatches, teamName).take(MAX_RESULTS) }
-    // The curated code ("IND"), not the name's initials, which made "India" "I".
-    val acronym = remember(teamName) { TeamAcronymManager.getAcronym(teamName) }
-    val logoUrl = remember(teamName) { TeamLogoManager.getLogoUrl(teamName) }
-    // The eleven from the side's latest result: one Cricbuzz page, cached for the process.
-    val lastMatch = results.firstOrNull()
-    val lastXi by produceState(initialValue = emptyList<SquadPlayer>(), lastMatch?.id) {
-        value = lastMatch?.let { lastElevenOf(it, teamName, MatchSquadsSource.get(it.id)) }.orEmpty()
-    }
+    val matches = remember(allMatches, teamName) { teamMatchesOf(allMatches, teamName) }
 
     // The three lists' own state, not Home's: Home loads one status at a time, and offline with
     // nothing saved its "loaded" read here as a team with no matches.
     val savedAtMs = remember(load) { MatchCacheService.savedAtMs(statusesToFetch(STATUS_ALL)) }
     val state = screenStateOf(
-        hasContent = teamMatches.isNotEmpty() || results.isNotEmpty(),
+        hasContent = !matches.isEmpty,
         isLoading = load.isLoading || load.isRefreshing,
         failure = load.failure,
         savedAtMs = savedAtMs,
     )
+    val lastXi by lastElevenFor(matches.results.firstOrNull(), teamName)
+    val records by recordsFor(teamName)
+    val standing = standingFor(matches, teamName)
 
-    // Cricsheet's results by format; empty when it has none for the side or cannot be reached.
-    val records by produceState(initialValue = emptyList<FormatRecord>(), teamName) {
-        value = HistoryRecords.team(archiveSideName(teamName), isWomensPair(teamName, "")).orEmpty()
-    }
-
-    Scaffold(
-        containerColor = colors.background,
-        topBar = { TeamTopBar(teamName = teamName, onBackClick = onBackClick) },
-    ) { innerPadding ->
-        PullRefreshWrapperV2(
-            isRefreshing = load.isRefreshing,
-            onRefresh = liveActivityViewModel::refreshAllStatuses,
-            modifier = Modifier.padding(innerPadding),
-        ) {
-            TeamDetailContent(
+    BlackHeaderPage(
+        title = teamName,
+        onBack = onBackClick,
+        // Following a side is done here, on its page, rather than from a match's menu.
+        actions = {
+            val context = LocalContext.current
+            FavouriteAction(teamName)
+            IconButton(onClick = { context.shareText(teamName, subject = teamName) }) {
+                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.common_share))
+            }
+        },
+        name = { TeamHeaderBlock(teamName, matches.results.mapNotNull { formResult(it, teamName) }.take(FORM_LENGTH)) },
+    ) { listModifier ->
+        PullRefreshWrapperV2(isRefreshing = load.isRefreshing, onRefresh = liveActivityViewModel::refreshAllStatuses) {
+            TeamPageList(
                 state = state,
                 updatingSinceMs = savedLists.values.minOrNull(),
-                teamMatches = teamMatches,
-                results = results,
-                teamName = teamName,
-                logoUrl = logoUrl,
-                acronym = acronym,
-                records = records,
-                onMatchClick = onMatchClick,
-                onRetry = liveActivityViewModel::refreshAllStatuses,
-                lastXi = { teamLastXiItems(lastMatch, teamName, lastXi, onPlayerClick) },
+                page = TeamPage(teamName, matches, standing, records, lastXi),
+                actions = TeamPageActions(onMatchClick, onPlayerClick, liveActivityViewModel::refreshAllStatuses),
+                modifier = listModifier,
             )
         }
     }
 }
 
+/** The eleven from the side's latest result: one Cricbuzz page, cached for the process. */
 @Composable
-private fun TeamDetailContent(
+private fun lastElevenFor(match: CricketMatch?, teamName: String) =
+    produceState(initialValue = emptyList<SquadPlayer>(), match?.id) {
+        value = match?.let { lastElevenOf(it, teamName, MatchSquadsSource.get(it.id)) }.orEmpty()
+    }
+
+/** Cricsheet's results by format; empty when it has none for the side or cannot be reached. */
+@Composable
+private fun recordsFor(teamName: String) = produceState(initialValue = emptyList<FormatRecord>(), teamName) {
+    value = HistoryRecords.team(archiveSideName(teamName), isWomensPair(teamName, "")).orEmpty()
+}
+
+/** The side's row in the table of the series it is playing, or null for a tour, which has no table. */
+@Composable
+private fun standingFor(matches: TeamMatches, teamName: String): PointsTableEntry? {
+    val seriesId = matches.current?.seriesId?.takeIf { it.isNotBlank() && it != "0" } ?: return null
+    val table: PointsTableViewModel = viewModel(key = "team_table_$seriesId")
+    val entries by table.entries.collectAsStateWithLifecycle()
+    LaunchedEffect(seriesId) { table.load(seriesId) }
+    return remember(entries, teamName) { standingOf(entries, teamName) }
+}
+
+@Composable
+private fun TeamPageList(
     state: ScreenState,
     /** When the oldest list drawn on was saved, while it is a copy from hours ago. */
     updatingSinceMs: Long?,
-    teamMatches: List<CricketMatch>,
-    results: List<CricketMatch>,
-    teamName: String,
-    logoUrl: String?,
-    acronym: String,
-    records: List<FormatRecord>,
-    onMatchClick: (CricketMatch) -> Unit,
-    onRetry: () -> Unit,
-    lastXi: LazyListScope.() -> Unit,
+    page: TeamPage,
+    actions: TeamPageActions,
+    modifier: Modifier,
 ) {
-    val spacing = BouncerThemeV2.spacing
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = spacing.md),
-    ) {
+    val titles = rememberTeamPageTitles(page)
+    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = pageBottomPadding())) {
         noticeItem {
-            if (state is ScreenState.ContentWithBanner) {
-                StaleDataBanner(state.kind, state.savedAtMs, onRetry)
-            } else if (state is ScreenState.Content && updatingSinceMs != null) {
-                SavedListLine(updatingSinceMs)
+            Column {
+                Spacer(Modifier.height(CARD_GAP))
+                if (state is ScreenState.ContentWithBanner) {
+                    StaleDataBanner(state.kind, state.savedAtMs, actions.onRetry)
+                } else if (state is ScreenState.Content && updatingSinceMs != null) {
+                    SavedListLine(updatingSinceMs)
+                }
             }
         }
-        item(key = "team_header") {
-            val form = results.mapNotNull { formResult(it, teamName) }.take(FORM_LENGTH)
-            TeamHeaderRow(logoUrl = logoUrl, teamName = teamName, acronym = acronym, form = form)
-            TeamBand(teamName)
-        }
-
         when (state) {
-            ScreenState.Loading -> item(key = "shimmer") { TeamMatchesSkeleton() }
-            is ScreenState.Failed -> item(key = "failed") { FailedState(state.kind, onRetry) }
+            ScreenState.Loading -> item(key = "shimmer") {
+                DelayedSkeleton(isLoading = true) {
+                    ShimmerRowsCard(Modifier.padding(start = CARD_GAP, end = CARD_GAP, bottom = CARD_GAP))
+                }
+            }
+            is ScreenState.Failed -> item(key = "failed") { FailedState(state.kind, actions.onRetry) }
             ScreenState.Empty -> item(key = "no_matches") {
                 EmptyStateV2(
                     icon = Icons.Outlined.SportsCricket,
                     title = stringResource(R.string.teams_no_current_matches),
-                    subtitle = stringResource(R.string.teams_matches_will_appear, teamName),
+                    subtitle = stringResource(R.string.people_team_no_matches, page.name),
                 )
             }
-            ScreenState.Content, is ScreenState.ContentWithBanner -> teamMatchSections(teamMatches, results, onMatchClick)
+            ScreenState.Content, is ScreenState.ContentWithBanner -> teamMatchItems(page, titles, actions.onMatch)
         }
-        teamRecordItems(records)
-        lastXi()
-
-        item(key = "bottom") { Spacer(Modifier.height(80.dp)) }
+        teamStandingItem(page.standing)
+        teamLastXiItems(page.matches.results.firstOrNull(), page.name, page.lastXi, actions.onPlayer)
+        teamRecordItems(page.records, titles.records)
     }
 }
 
+/** The badge on its white disc, the name, and how the last five went. */
 @Composable
-private fun TeamMatchesSkeleton() {
-    val spacing = BouncerThemeV2.spacing
-    DelayedSkeleton(isLoading = true) {
-        Column {
-            repeat(SKELETON_ROWS) {
-                ShimmerMatchCard(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.xs))
-            }
-        }
-    }
-}
-
-/** "Live and upcoming", then "Results" headed by the side's last five results as letters. */
-private fun LazyListScope.teamMatchSections(
-    teamMatches: List<CricketMatch>,
-    results: List<CricketMatch>,
-    onMatchClick: (CricketMatch) -> Unit,
-) {
-    if (teamMatches.isNotEmpty()) {
-        item(key = "matches_header") { SectionHeaderV2(title = stringResource(R.string.teams_live_and_upcoming)) }
-        items(teamMatches, key = { "m_${it.id}" }) { match ->
-            MatchCardV2(match = match, onClick = { onMatchClick(match) }, modifier = Modifier.fillMaxWidth())
-        }
-    }
-    if (results.isEmpty()) return
-    // The form guide is drawn under the team's name in the header now, not spelled out here.
-    item(key = "results_header") { SectionHeaderV2(title = stringResource(R.string.teams_results)) }
-    items(results, key = { "r_${it.id}" }) { match ->
-        MatchCardV2(match = match, onClick = { onMatchClick(match) }, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-/** "Records": one row per format, played · won · lost, with tied and drawn only when there were any. */
-private fun LazyListScope.teamRecordItems(records: List<FormatRecord>) {
-    if (records.isEmpty()) return
-    item(key = "records_header") { SectionHeaderV2(title = stringResource(R.string.teams_records)) }
-    if (records.any { it.fromArchive }) {
-        item(key = "records_source") { HistoryCoverageNotice(stringResource(R.string.history_records_from_archive)) }
-    }
-    item(key = "records_card") {
-        BouncerCard(modifier = Modifier.padding(horizontal = BouncerThemeV2.spacing.lg)) {
-            records.forEachIndexed { i, r ->
-                val parts = buildList {
-                    add(stringResource(R.string.teams_record_played_won_lost, r.played, r.won, r.lost))
-                    if (r.tied > 0) add(stringResource(R.string.teams_record_tied, r.tied))
-                    if (r.drawn > 0) add(stringResource(R.string.teams_record_drawn, r.drawn))
-                }
-                StatRowV2(label = r.format, value = parts.joinToString(" · "), showDivider = i < records.lastIndex)
-            }
-        }
-    }
-}
-
-/**
- * The team: crest on a plate with a ring in its colour, its name in that colour, the code, and the
- * last five results as squares. The crest was circle-cropped, which cut the edges off shield crests
- * and flags.
- */
-@Composable
-private fun TeamHeaderRow(
-    logoUrl: String?,
-    teamName: String,
-    acronym: String,
-    form: List<FormResult>,
-) {
-    val colors = BouncerThemeV2.colors
-    val typography = BouncerThemeV2.typography
-    val spacing = BouncerThemeV2.spacing
+private fun TeamHeaderBlock(teamName: String, form: List<FormResult>) {
+    val logoUrl = remember(teamName) { TeamLogoManager.getLogoUrl(teamName) }
+    // The curated code ("IND"), not the name's initials, which made "India" "I".
+    val acronym = remember(teamName) { TeamAcronymManager.getAcronym(teamName) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = spacing.lg, vertical = spacing.lg),
+            .padding(start = CARD_GAP + CARD_INSET, end = CARD_GAP + CARD_INSET, top = 4.dp, bottom = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TeamCrest(teamName = teamName, logoUrl = logoUrl, size = 64.dp, ring = true, acronym = acronym)
-        Spacer(Modifier.width(spacing.lg))
-        Column {
+        TeamCrest(
+            teamName = teamName,
+            logoUrl = logoUrl,
+            size = 84.dp,
+            acronym = acronym,
+            plated = true,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
             Text(
-                teamName,
-                style = typography.headlineMedium,
-                color = rememberTeamInk(teamName),
-                fontWeight = FontWeight.Bold,
+                text = teamName,
+                style = BouncerThemeV2.typography.displayMedium,
+                color = BouncerThemeV2.colors.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
             )
-            if (!acronym.equals(teamName, ignoreCase = true)) {
-                Text(acronym, style = typography.labelLarge, color = colors.textSecondary)
-            }
-            if (form.isNotEmpty()) {
-                Spacer(Modifier.height(spacing.sm))
-                FormStrip(results = form)
-            }
+            if (form.isNotEmpty()) FormStrip(results = form, modifier = Modifier.padding(top = 6.dp))
         }
     }
-}
-
-/** A band of the team's colour under the header, for a side the registry knows; a hairline otherwise. */
-@Composable
-private fun TeamBand(teamName: String) {
-    if (TeamColorRegistry.isKnown(teamName)) {
-        val teamColors = rememberTeamColors(teamName)
-        Row(Modifier.fillMaxWidth().height(4.dp)) {
-            Box(Modifier.weight(2f).fillMaxHeight().background(teamColors.primary))
-            Box(Modifier.weight(1f).fillMaxHeight().background(teamColors.secondary))
-        }
-    } else {
-        HorizontalDivider(color = BouncerThemeV2.colors.divider)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TeamTopBar(teamName: String, onBackClick: () -> Unit) {
-    val colors = BouncerThemeV2.colors
-    TopAppBar(
-        title = { Text(teamName, style = BouncerThemeV2.typography.titleMedium, color = colors.onSurface) },
-        navigationIcon = {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.common_back),
-                    tint = colors.onSurface,
-                )
-            }
-        },
-        // Following a side is done here, on its page, rather than from a match's menu.
-        actions = {
-            val context = LocalContext.current
-            IconButton(onClick = { context.shareText(teamName, subject = teamName) }) {
-                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.common_share))
-            }
-            FavouriteAction(teamName)
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = colors.topBar,
-            titleContentColor = colors.onTopBar,
-            navigationIconContentColor = colors.onTopBarMuted,
-            actionIconContentColor = colors.onTopBarMuted,
-        ),
-    )
 }
 
 @Composable
@@ -379,7 +248,7 @@ private fun FavouriteAction(teamName: String) {
         Icon(
             imageVector = if (isFavourite) Icons.Filled.Star else Icons.Outlined.StarBorder,
             contentDescription = stringResource(if (isFavourite) R.string.teams_favourite_remove else R.string.teams_favourite_add),
-            tint = if (isFavourite) BouncerThemeV2.colors.primaryText else BouncerThemeV2.colors.onSurface,
+            tint = if (isFavourite) BouncerThemeV2.colors.gold else BouncerThemeV2.colors.onSurface,
         )
     }
 }

@@ -3,45 +3,52 @@ package com.tanush.bouncer.ui
 import com.tanush.bouncer.models.CricketMatch
 import java.util.concurrent.TimeUnit
 
-enum class FeaturedKind { Live, Upcoming }
-
-data class Featured(val match: CricketMatch, val kind: FeaturedKind)
-
-data class FeaturedSplit(val featured: Featured?, val rows: List<CricketMatch>)
-
-private val UPCOMING_WINDOW_MS = TimeUnit.HOURS.toMillis(24)
+// The match Home leads with. No Compose, so it is tested.
 
 /**
- * Picks the hero: a followed team's live match (best-ranked favourite first), else the soonest
- * followed match starting within 24 h, else any live match. The rows put followed teams on top.
- * [favouritesOrdered] must already be trimmed and lower-cased, most-wanted team first.
+ * The match the reader most likely opened the app for: a followed team's, live (best-ranked favourite
+ * first) or starting within a day; else the biggest live match; else a followed team's next within the
+ * week; else the next match of note. Null only when there is nothing to come.
  */
-fun featuredFor(
-    matches: List<CricketMatch>,
-    favouritesOrdered: List<String>,
-    nowMs: Long,
-    allowUpcoming: Boolean = true,
-): FeaturedSplit {
+internal fun heroMatchFor(matches: List<CricketMatch>, favouritesOrdered: List<String>, nowMs: Long): CricketMatch? {
     val names = favouritesOrdered.toSet()
     val followed = matches.filter { it.hasFavouriteTeam(names) }
-    val featured = followed.filter { it.isLive }.minByOrNull { it.bestRank(favouritesOrdered) }
-        ?.let { Featured(it, FeaturedKind.Live) }
-        ?: soonestFollowed(followed, nowMs).takeIf { allowUpcoming }?.let { Featured(it, FeaturedKind.Upcoming) }
-        ?: matches.firstOrNull { it.isLive }?.let { Featured(it, FeaturedKind.Live) }
-    val (followedRows, others) = matches
-        .filterNot { it.id == featured?.match?.id }
-        .partition { it.hasFavouriteTeam(names) }
-    return FeaturedSplit(featured, followedRows + others)
+    return followed.filter { it.isLive }.minByOrNull { it.bestRank(favouritesOrdered) }
+        // One held up past its start time is still the one being waited for.
+        ?: nextWithin(followed, nowMs, FOLLOWED_SOON_MS, LATE_MS)
+        ?: biggestFirst(matches.filter { it.isLive }).firstOrNull()
+        ?: nextWithin(followed, nowMs, FOLLOWED_WEEK_MS)
+        ?: nextOfNote(matches, nowMs)
 }
 
-/** The soonest dated fixture still ahead of [nowMs], for the "no live matches" empty state. */
-fun nextUpcomingMatch(matches: List<CricketMatch>, nowMs: Long): CricketMatch? =
-    matches.filter { it.isUpcoming && (it.startDateMs ?: 0L) > nowMs }.minByOrNull { it.startDateMs!! }
+/** The soonest dated fixture still ahead of [nowMs]. */
+fun nextUpcomingMatch(matches: List<CricketMatch>, nowMs: Long): CricketMatch? = nextWithin(matches, nowMs, Long.MAX_VALUE)
 
-private fun soonestFollowed(followed: List<CricketMatch>, nowMs: Long): CricketMatch? =
-    followed
-        .filter { it.isUpcoming && (it.startDateMs ?: Long.MAX_VALUE) <= nowMs + UPCOMING_WINDOW_MS }
-        .minByOrNull { it.startDateMs ?: Long.MAX_VALUE }
+private fun nextWithin(matches: List<CricketMatch>, nowMs: Long, windowMs: Long, lateMs: Long = 0L): CricketMatch? =
+    fixturesFrom(matches, nowMs, lateMs).firstOrNull { it.startsIn(nowMs) <= windowMs }
+
+/** An international over the next two days before a club match in the next hour. */
+private fun nextOfNote(matches: List<CricketMatch>, nowMs: Long): CricketMatch? {
+    val fixtures = fixturesFrom(matches, nowMs)
+    return biggestFirst(fixtures.filter { it.startsIn(nowMs) <= NEAR_MS }).firstOrNull() ?: fixtures.firstOrNull()
+}
+
+/** Dated and still to start, soonest first; at most [lateMs] past the time they were due. */
+internal fun fixturesFrom(matches: List<CricketMatch>, nowMs: Long, lateMs: Long = 0L): List<CricketMatch> =
+    matches.filter { it.isUpcoming && it.startsIn(nowMs) > -lateMs }.sortedBy { it.startsIn(nowMs) }
+
+/** Milliseconds until it is due; one with no date never is. */
+internal fun CricketMatch.startsIn(nowMs: Long): Long = startDateMs?.let { it - nowMs } ?: Long.MIN_VALUE
+
+internal fun CricketMatch.hasFavouriteTeam(favouriteNames: Set<String>): Boolean =
+    favouriteNames.isNotEmpty() && teams.any { it.name.trim().lowercase() in favouriteNames }
 
 private fun CricketMatch.bestRank(favouritesOrdered: List<String>): Int =
     teams.minOf { t -> favouritesOrdered.indexOf(t.name.trim().lowercase()).let { if (it < 0) Int.MAX_VALUE else it } }
+
+private val FOLLOWED_SOON_MS = TimeUnit.HOURS.toMillis(24)
+private val FOLLOWED_WEEK_MS = TimeUnit.DAYS.toMillis(7)
+private val LATE_MS = TimeUnit.HOURS.toMillis(6)
+
+/** Near enough to fill a quiet page with. */
+internal val NEAR_MS = TimeUnit.HOURS.toMillis(48)

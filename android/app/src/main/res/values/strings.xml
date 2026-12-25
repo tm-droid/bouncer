@@ -1,11 +1,10 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Bouncer</string>
     <string name="live_match_widget_description">Real-time cricket updates and live match scores.</string>
     <string name="bouncer_glance_widget_description">Live cricket scores at a glance</string>
     <string name="bouncer_lock_widget_description">Quick cricket score updates on your lock screen</string>
     <string name="widget_configuration_title">Configure Widget</string>
     <string name="countdown_widget_description">Upcoming match countdown and schedule highlights.</string>
-    <string name="onboarding_title">Welcome to Bouncer</string>
 
     <!-- Tab Titles -->
     <string name="tab_scorecard">Scorecard</string>
@@ -14,7 +13,6 @@
     <!-- Actions -->
 
     <!-- Accessibility -->
-    <string name="cd_notifications">Manage notifications</string>
 
     <!-- Notification Settings -->
 
@@ -24,17 +22,15 @@
     <string name="live_update_action_stop">Stop</string>
     <string name="live_update_placeholder">Getting the latest score\u2026</string>
     <string name="live_update_settings_title">Live score updates</string>
-    <string name="live_update_settings_subtitle">Show a live scorecard on your lock screen and status bar for matches you follow.</string>
-    <string name="live_update_settings_blocked">Live updates are turned off for Bouncer in system settings.</string>
+    <string name="live_update_settings_subtitle">A live scorecard on your lock screen</string>
+    <string name="live_update_settings_blocked">Turned off in system settings</string>
 
     <!-- ── Home ─────────────────────────────────────────────────────────── -->
     <string name="home_title" translatable="false">Bouncer</string>
     <string name="home_empty_title">No matches found</string>
     <string name="deep_link_match_unavailable">That match is no longer available</string>
-    <string name="home_empty_subtitle">Try changing your filters or pull to refresh</string>
     <string name="section_matches">Matches</string>
     <string name="cd_search">Search</string>
-    <string name="cd_filter_category">Filter by competition</string>
     <string name="home_empty_filtered_title">No %1$s matches here</string>
     <string name="home_empty_filtered_subtitle">This list is filtered</string>
     <string name="home_show_all">Show all</string>
@@ -44,9 +40,8 @@
     <string name="home_filter_teams">Teams</string>
     <string name="home_filter_my_teams">Only my teams</string>
     <string name="home_filter_clear">Clear filters</string>
-    <string name="home_status_all">All</string>
     <string name="home_status_upcoming">Upcoming</string>
-    <string name="home_status_recent">Recent</string>
+    <string name="home_status_recent">Results</string>
     <string name="home_filter_all">All</string>
     <string name="home_filter_international">International</string>
     <string name="home_filter_league">League</string>
@@ -59,7 +54,6 @@
     <string name="home_format_first_class">First Class</string>
     <string name="home_filter_label_possessive">%1$s\'s</string>
     <string name="home_filter_label_my_teams">your teams\'</string>
-    <string name="match_title_vs">%1$s vs %2$s</string>
     <string name="commentary_jump_latest">Latest</string>
     <string name="share_card_preparing">Preparing share card</string>
     <string name="match_starts_today">Starts today, %1$s</string>
@@ -77,7 +71,6 @@
     <string name="match_follow_milestones_subtitle">Fifties and hundreds</string>
     <string name="match_follow_start_result">Start and result</string>
     <string name="match_alert_action_stop">Stop alerts</string>
-    <string name="home_unread_badge_overflow" translatable="false">9+</string>
 
     <!-- ── Search ───────────────────────────────────────────────────────── -->
     <string name="search_error_title">Search interrupted</string>
@@ -95,7 +88,6 @@
     <string name="history_bio_wikipedia">Wikipedia</string>
     <string name="history_bio_photo_credit">Photo: %1$s, %2$s</string>
     <string name="history_bio_photo_credit_licence">Photo: %1$s</string>
-    <string name="history_career_link">Match-by-match career (Cricsheet)</string>
     <string name="history_career_recent">Recent matches</string>
     <string name="history_missing_afghanistan">Afghanistan matches come from Bouncer\'s own archive (scorecards from 2009, ball-by-ball where available), not Cricsheet, which withholds them. Their records are counted from those scorecards.</string>
     <string name="history_career_missing_afghanistan">Cricsheet withholds Afghanistan matches, so this career leaves out the games played for Afghanistan.</string>
@@ -117,38 +109,13 @@
     <string name="search_see_all">See all (%1$d)</string>
     <string name="search_players_searching">Searching all players…</string>
     <string name="search_players_unavailable">Online player search is unavailable right now</string>
-    <plurals name="search_team_fixtures">
-        <item quantity="one">%1$s · %2$d match</item>
-        <item quantity="other">%1$s · %2$d matches</item>
-    </plurals>
     <string name="cd_remove_recent">Remove %1$s from recent searches</string>
     <string name="search_placeholder">Search matches, players, teams, tournaments\u2026</string>
 
     <!-- ── Onboarding ───────────────────────────────────────────────────── -->
     <string name="action_skip">Skip</string>
     <string name="action_next">Next</string>
-    <string name="onboarding_get_started">Get Started</string>
-    <string name="onboarding_welcome_subtitle">Live scores, ball-by-ball commentary and match stats.</string>
-    <string name="onboarding_feature_ball_by_ball">Live ball-by-ball updates</string>
-    <string name="onboarding_feature_win_probability">Win-probability insights</string>
-    <string name="onboarding_feature_follow_teams">Follow your teams</string>
-    <string name="onboarding_teams_title">Your Cricket</string>
-    <string name="onboarding_teams_subtitle">Pick your teams and preferred cricket.</string>
-    <string name="onboarding_preferred_matches">Preferred matches</string>
-    <string name="onboarding_notifications_title">Stay in the Loop</string>
-    <string name="onboarding_notifications_subtitle">Enable notifications for wickets, milestones, and match starts for your followed teams.</string>
-    <string name="onboarding_allow_notifications">Allow Notifications</string>
-    <string name="onboarding_not_now">Not Now</string>
-    <string name="onboarding_complete_title">You\'re All Set</string>
-    <string name="onboarding_complete_generic">Start exploring matches, squads, and insights.</string>
-    <string name="onboarding_add_widget">Add Widget to Home Screen</string>
     <!-- "Following 2 teams." — the count is grammatical, so it is a plural, not a concatenated "s". -->
-    <plurals name="onboarding_following_teams">
-        <item quantity="one">Following %1$d team.</item>
-        <item quantity="other">Following %1$d teams.</item>
-    </plurals>
-    <string name="onboarding_showing_category">Showing %1$s matches.</string>
-    <string name="onboarding_start_exploring">Start exploring!</string>
 
     <!-- ── Match detail ─────────────────────────────────────────────────── -->
     <string name="tab_live">Live</string>
@@ -158,8 +125,7 @@
     <string name="tab_highlights">Highlights</string>
     <string name="commentary_filter_all">All</string>
     <string name="commentary_filter_wickets">Wickets</string>
-    <string name="commentary_filter_boundaries">Boundaries</string>
-    <string name="commentary_filter_milestones">Milestones</string>
+    <string name="commentary_filter_boundaries">Fours and sixes</string>
     <!-- Innings boundary inside the commentary feed, which is ordered by time and so can span innings. -->
     <string name="commentary_innings">Innings %1$d</string>
     <string name="commentary_innings_change">Earlier innings</string>
@@ -167,21 +133,12 @@
     <string name="commentary_loading_older">Loading…</string>
     <string name="action_retry">Retry</string>
     <!-- Current and required run rate. Standard cricket abbreviations, said the same in Hindi. -->
-    <string name="stat_crr" translatable="false">CRR</string>
-    <string name="stat_rrr" translatable="false">RRR</string>
 
-    <string name="match_info_title">Match Information</string>
     <string name="match_info_series">Series</string>
     <string name="match_info_format">Format</string>
-    <string name="match_info_date">Date</string>
-    <string name="match_info_time">Time</string>
-    <string name="match_info_venue">Venue</string>
     <string name="match_info_toss">Toss</string>
-    <string name="match_info_umpire_1">Umpire 1</string>
-    <string name="match_info_umpire_2">Umpire 2</string>
     <string name="match_info_umpires">Umpires</string>
     <string name="match_info_officials">Officials</string>
-    <string name="match_info_head_to_head">Head to head</string>
     <string name="match_info_tv_umpire">TV umpire</string>
     <string name="match_info_player_of_match">Player of the match</string>
     <string name="match_info_squad_lists">Squad lists</string>
@@ -200,7 +157,6 @@
     <string name="match_info_forecast_wind">Wind</string>
     <string name="match_info_forecast_cloud">Cloud cover</string>
     <string name="match_info_weather">Weather on the day</string>
-    <string name="match_info_weather_line">Max %1$s°C · %2$s mm rain · wind %3$d km/h · humidity %4$d%% · cloud %5$d%%</string>
     <string name="match_info_weather_source">Weather data: Open-Meteo.com</string>
     <string name="match_info_forecast_source">Open-Meteo forecast, fetched %1$s</string>
     <string name="match_info_ground_record">This ground</string>
@@ -217,25 +173,11 @@
     <string name="match_info_ground_scoring_level">In line with the format\'s average</string>
 
     <string name="overview_key_moments">Key moments</string>
-    <string name="overview_recent_commentary">Recent Commentary</string>
-    <string name="overview_at_the_crease">At the Crease</string>
-    <string name="overview_last_batsmen">Last Batsmen</string>
-    <string name="overview_current_bowler">Current Bowler</string>
-    <string name="overview_best_bowler">Best Bowler</string>
     <!-- Cricbuzz's own over numbering: ball 48.4 is in over 49. -->
     <string name="over_number">Over %1$d</string>
-    <string name="overview_last_wicket">Last Wicket</string>
-    <string name="live_partnership">Partnership</string>
-    <string name="scorecard_wides">%1$d wd</string>
-    <string name="scorecard_no_balls">%1$d nb</string>
-    <string name="scorecard_yet_to_bat">Yet to bat</string>
-    <string name="scorecard_did_not_bat">Did not bat</string>
     <string name="squads_on_debut">On debut</string>
     <string name="cd_open_player">Open %1$s\'s profile</string>
     <string name="cd_open_team">Open %1$s</string>
-    <string name="player_recent_form">Recent form</string>
-    <string name="player_recent_form_summary">%1$s runs an innings over the last %2$d. Trend: %3$s</string>
-    <string name="player_versus">v %1$s</string>
     <string name="player_about">About</string>
     <string name="favourite_add_team">Add %1$s to favourites</string>
     <string name="favourite_remove_team">Remove %1$s from favourites</string>
@@ -243,12 +185,10 @@
     <string name="teams_favourite_add">Add to favourites</string>
     <string name="teams_favourite_remove">Remove from favourites</string>
     <string name="teams_favourites_full">Favourites are full. Remove a team first.</string>
-    <string name="live_partnership_value">%1$d (%2$d)</string>
+    <string name="live_commentary">Commentary</string>
     <string name="live_all_commentary">All commentary</string>
-    <string name="summary_innings_title">%1$s innings</string>
     <string name="summary_empty_title">Nothing more to show</string>
     <string name="summary_empty_subtitle">The result above is all there is for this match.</string>
-    <string name="graphs_wagon_title">Where the runs went, %1$s</string>
 
     <string name="commentary_action_copy">Copy text</string>
     <string name="commentary_action_share">Share</string>
@@ -270,9 +210,7 @@
     <string name="commentary_empty_rain_subtitle">Commentary will resume when play restarts</string>
     <string name="commentary_empty_complete_title">Match Complete</string>
     <string name="commentary_empty_complete_subtitle">No more commentary available</string>
-    <string name="commentary_filter_empty_title">Nothing here yet</string>
     <string name="commentary_filter_none_subtitle">None in this match so far.</string>
-    <string name="commentary_filter_empty_subtitle">No matching deliveries in the commentary loaded so far. Load earlier commentary, or switch back to All.</string>
 
     <string name="highlights_empty_title">No highlights yet</string>
     <string name="highlights_empty_subtitle">Clips appear here once key moments are available for this match.</string>
@@ -282,7 +220,6 @@
 
     <!-- Extracted UI strings -->
     <string name="about_changelog">What\'s new</string>
-    <string name="about_changelog_on_play">On Google Play</string>
     <string name="about_privacy_policy">Privacy policy</string>
     <string name="commentary_source_archive_deliveries">Lines are built from the ball-by-ball record in Bouncer\'s archive, not written commentary.</string>
     <string name="commentary_source_partial">The source is missing some deliveries in innings %1$s.</string>
@@ -290,31 +227,18 @@
     <string name="update_required_title">Update Bouncer</string>
     <string name="update_required_body">This version no longer works with Bouncer\'s servers. Update to keep following matches.</string>
     <string name="update_required_action">Update</string>
-    <string name="about_made_with_by_tanush">Made with ❤️ by Tanush</string>
     <string name="notification_channel_live_events_desc">Notifications for live match events</string>
     <string name="appearance_dark">Dark</string>
     <string name="appearance_light">Light</string>
-    <string name="appearance_system">System</string>
-    <string name="commentary_maiden">MAIDEN</string>
     <string name="common_about">About</string>
-    <string name="common_appearance">Appearance</string>
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
-    <string name="common_current_over">Current Over</string>
-    <string name="common_favorite_teams">Favorite Teams</string>
     <string name="common_head_to_head">Head to head</string>
     <string name="common_no_live_matches">No live matches</string>
-    <string name="common_no_scorecard_available">No scorecard available</string>
-    <string name="scorecard_wagon_covers">%1$s off %2$s</string>
     <plurals name="scorecard_wagon_runs">
         <item quantity="one">%d run</item>
         <item quantity="other">%d runs</item>
     </plurals>
-    <plurals name="scorecard_wagon_balls">
-        <item quantity="one">%d ball</item>
-        <item quantity="other">%d balls</item>
-    </plurals>
-    <string name="scorecard_wagon_bowler_end">Bowler\'s end</string>
     <string name="scorecard_wagon_description">%1$s: runs by area of the ground. Most, %2$d, %3$s.</string>
     <string name="scorecard_wagon_source">Zones as scored by ESPNcricinfo</string>
     <string name="common_remove">Remove</string>
@@ -323,54 +247,33 @@
     <string name="common_undo">Undo</string>
     <string name="common_win_probability">Win probability</string>
     <string name="favorites_add">Add</string>
-    <string name="favorites_add_team">Add Team</string>
-    <string name="favorites_add_teams_to_quickly_access_fixtures">Add teams to quickly access fixtures and updates.</string>
-    <string name="favorites_favorites">Favorites</string>
     <string name="favorites_move_down">Move down</string>
     <string name="favorites_move_up">Move up</string>
-    <string name="favorites_no_favorite_teams_yet">No favorite teams yet</string>
-    <string name="favorites_quick_access_to_your_teams">Quick access to your teams</string>
     <string name="favorites_done">Done</string>
     <string name="favorites_edit">Edit</string>
-    <string name="favorites_drag_to_reorder">Drag to reorder</string>
-    <string name="favorites_saved_teams">Saved teams</string>
-    <string name="favorites_order_saved_hint">Your order is saved as you go</string>
-    <string name="favorites_edit_hint">Tap the edit button to reorder teams</string>
     <string name="series_none_for_filter">Nothing under %1$s in this list.</string>
     <string name="favorites_team_removed">%1$s removed</string>
-    <string name="favorites_search_teams">Search teams...</string>
-    <string name="h2h_draws">Draws</string>
-    <string name="h2h_ties">Ties</string>
-    <string name="h2h_no_result">No Result</string>
-    <string name="h2h_total">Total</string>
-    <string name="historical_at_this_venue">AT THIS VENUE</string>
-    <string name="historical_by_format">BY FORMAT</string>
-    <string name="historical_historical_statistics">Historical Statistics</string>
-    <string name="historical_recent_meetings">RECENT MEETINGS</string>
+    <string name="historical_recent_meetings">Last meetings</string>
+    <string name="h2h_drawn" tools:ignore="PluralsCandidate">%1$d drawn</string>
+    <string name="h2h_tied" tools:ignore="PluralsCandidate">%1$d tied</string>
+    <string name="h2h_without_result">%1$d no result</string>
+    <string name="h2h_won">%1$s won</string>
+    <string name="h2h_no_winner">No winner</string>
     <string name="moments_overs">overs</string>
-    <string name="live_current_score">Current Score</string>
-    <string name="live_required_rr">Required RR</string>
-    <string name="live_run_progression_by_over">Run progression by over</string>
-    <string name="match_balanced">Balanced</string>
     <string name="match_copy_match_id">Copy Match ID</string>
     <string name="match_following">Following</string>
-    <string name="match_key_factors">Key factors</string>
-    <string name="match_momentum_summary">Momentum summary</string>
     <string name="prediction_factor_teams">Team strength and form</string>
     <string name="prediction_factor_ground">Ground</string>
     <string name="prediction_factor_elevens">Playing elevens</string>
     <string name="match_preview_title">Preview</string>
     <string name="match_summary_title">Summary</string>
     <string name="match_share_score">Share Score</string>
-    <string name="match_yet_to_bat">Yet to bat</string>
     <string name="tip_jar_row_title">Support Bouncer</string>
-    <string name="tip_jar_row_subtitle">Tip the developer</string>
     <string name="tip_jar_intro">Bouncer is free with no ads. If it\'s useful, you can tip the developer.</string>
     <string name="tip_jar_small">Small tip</string>
     <string name="tip_jar_medium">Medium tip</string>
     <string name="tip_jar_large">Large tip</string>
     <!-- A tip button: its size, then Play's own formatted price. -->
-    <string name="tip_jar_tier" translatable="false">%1$s · %2$s</string>
     <string name="tip_jar_thanks">Thank you! Your tip helps keep Bouncer free.</string>
     <string name="tip_jar_again">Tip again</string>
     <string name="tip_jar_pending">Your tip is pending. Google Play will finish it once the payment clears.</string>
@@ -379,19 +282,13 @@
     <string name="tip_jar_not_supported">Tipping isn\'t available on this device.</string>
     <string name="tip_jar_no_products">Tips aren\'t available right now. Check back later.</string>
     <string name="tip_jar_not_connected">Couldn\'t reach Google Play.</string>
-    <string name="more_dev_tools">Dev Tools</string>
+    <string name="more_dev_tools">Dev tools</string>
     <string name="more_your_teams">Your teams</string>
     <string name="more_edit">Edit</string>
     <string name="more_add_favourites">Add favourite teams</string>
-    <string name="more_notifications">Notifications</string>
-    <string name="more_data_and_behaviour">Data and behaviour</string>
-    <string name="more_version">Version %1$s</string>
-    <string name="settings_refresh_interval_subtitle">How often widgets check for scores when push is unavailable: every %1$d min</string>
+    <string name="settings_refresh_interval_subtitle">For widgets, when push is unavailable</string>
     <string name="settings_minutes_short">%1$dm</string>
     <string name="settings_cache_cleared">Cache cleared</string>
-    <string name="more_diagnostics_and_debug">Diagnostics and debug</string>
-    <string name="more_version_licenses_and_credits">Version, licenses and credits</string>
-    <string name="news_article">Article</string>
     <string name="news_article_unavailable">Article unavailable</string>
     <string name="news_share">Share</string>
     <string name="news_open_original">Open on Cricbuzz</string>
@@ -400,29 +297,18 @@
     <string name="news_pull_down_to_refresh_and_try">Pull down to refresh and try again</string>
     <string name="news_the_live_news_source_is_unavailable">The live news source is unavailable. Pull down to try again.</string>
     <string name="news_this_story_may_have_expired_head">This story may have expired. Head back for the latest headlines.</string>
-    <string name="notifications_no_notifications_yet">No notifications yet</string>
-    <string name="notifications_subscribe_to_matches_with_the_bell">Subscribe to matches with the bell icon to get alerts</string>
     <string name="player_compare">Compare</string>
-    <string name="player_player">Player</string>
-    <string name="player_player_1">Player 1</string>
-    <string name="player_player_2">Player 2</string>
-    <string name="player_search_player">Search player…</string>
-    <string name="player_tap_to_search">Tap to search</string>
     <string name="compare_stats_unavailable">Couldn\'t load stats</string>
     <string name="compare_clear_player">Remove %1$s</string>
-    <string name="compare_format_heading">%1$s comparison</string>
     <string name="compare_no_record_title">%1$s has no %2$s record</string>
     <string name="compare_no_record_cause">Pick another format above to compare them.</string>
     <string name="compare_no_stats_title">No career stats to compare</string>
     <string name="compare_no_stats_cause">Cricbuzz lists no career figures for these players yet.</string>
     <string name="player_not_refreshed">Couldn\'t refresh this profile. Showing the saved copy.</string>
     <string name="player_couldn_t_load">Couldn\'t load %1$s</string>
-    <string name="player_the_profile_isn_t_available_right">The profile isn\'t available right now. Check your connection and try again.</string>
     <string name="points_no_standings_available">No standings available</string>
     <string name="points_no_table_for_series">This series has no points table.</string>
     <string name="premium_batter">Batter</string>
-    <string name="premium_batting">Batting</string>
-    <string name="premium_bowler">Bowler</string>
     <string name="squads_playing_xi">Playing XI</string>
     <string name="squads_squads">Squads</string>
     <string name="squads_show_bench">Show bench</string>
@@ -439,7 +325,6 @@
     <string name="alerts_following">Following</string>
     <string name="alerts_following_empty_title">Not following any match</string>
     <string name="alerts_following_empty_subtitle">Tap the bell on a match to follow it.</string>
-    <string name="alerts_following_unlisted">Match %1$s, no longer listed</string>
     <string name="reminders_delete">Cancel</string>
     <string name="reminders_no_reminders_set">No reminders set</string>
     <string name="reminders_empty_subtitle">Set one from an upcoming match\'s page.</string>
@@ -448,38 +333,25 @@
     <string name="series_current">Current</string>
     <string name="series_past">Past</string>
     <string name="series_no_archived_series_for_year">Cricbuzz has no series archived for %1$d</string>
-    <string name="series_schedule">Schedule</string>
     <string name="series_stats">Stats</string>
-    <string name="series_points_table">Points table</string>
     <string name="series_no_stats_yet">No stats yet</string>
     <string name="series_stats_appear_once_played">Stats appear once matches in this series have been played.</string>
     <string name="series_no_players_for_stat">No players qualify for this stat yet.</string>
     <string name="series_no_series_found">No series found</string>
     <string name="series_series">Series</string>
-    <string name="series_series_detail">Series Detail</string>
     <string name="settings_about_bouncer">About Bouncer</string>
-    <string name="settings_boundary_alerts">Boundary Alerts</string>
-    <string name="settings_celebrate_every_four_and_six">Fours and sixes, for matches whose bell has them on. Off here wins</string>
     <string name="settings_clear">Clear</string>
-    <string name="settings_clear_app_cache">Clear App Cache</string>
-    <string name="settings_clear_cache">Clear Cache?</string>
-    <string name="settings_feel_the_game_with_vibrations">Feel the game with vibrations</string>
-    <string name="settings_get_notified_when_your_favorite_team">Off here mutes every match, whatever its bell says</string>
-    <string name="settings_haptic_feedback">Haptic Feedback</string>
+    <string name="settings_clear_app_cache">Clear app cache</string>
+    <string name="settings_clear_cache">Clear cache?</string>
     <string name="settings_share_diagnostics">Share diagnostics</string>
-    <string name="settings_share_diagnostics_detail">Crash reports and usage data, sent to Sentry. Takes effect at once.</string>
-    <string name="settings_live_match_alerts">Live Match Alerts</string>
-    <string name="settings_never_miss_a_crucial_wicket">Wickets, for matches whose bell has them on. Off here wins</string>
-    <string name="settings_re_run_the_onboarding_flow_to">Re-run the onboarding flow to update your teams and preferences</string>
-    <string name="settings_redo_setup">Redo Setup</string>
-    <string name="settings_reduced_motion">Reduced Motion</string>
-    <string name="settings_refresh_interval">Refresh Interval</string>
+    <string name="settings_share_diagnostics_detail">Crash reports and usage data, sent to Sentry</string>
+    <string name="settings_re_run_the_onboarding_flow_to">Choose your teams and matches again</string>
+    <string name="settings_redo_setup">Redo setup</string>
+    <string name="settings_reduced_motion">Reduced motion</string>
+    <string name="settings_refresh_interval">Refresh interval</string>
     <string name="settings_remove_cached_match_data">Remove cached match data</string>
     <string name="settings_this_will_remove_all_cached_match">This will remove all cached match data. The app will re-fetch on next load.</string>
-    <string name="settings_use_simpler_transitions">Use simpler transitions</string>
-    <string name="settings_wicket_alerts">Wicket Alerts</string>
     <string name="teams_no_current_matches">No current matches</string>
-    <string name="toss_toss_result">Toss</string>
     <string name="widget_check_back_soon">Check back soon</string>
     <string name="widget_check_back_when_matches_are_scheduled">Check back when matches are scheduled</string>
     <string name="widget_check_the_app_for_schedule">Check the app for schedule</string>
@@ -489,6 +361,8 @@
     <string name="widget_no_upcoming_matches">No upcoming matches</string>
     <string name="widget_select_match">Select Match</string>
     <string name="widget_use_default">Use Default</string>
+    <string name="settings_notifications_off">Notifications are off</string>
+    <string name="settings_notifications_off_detail">Alerts and reminders won\'t arrive</string>
     <string name="notifications_off_notice">Notifications are off, so alerts and reminders won\'t arrive.</string>
     <string name="notifications_turn_on">Turn on</string>
     <string name="reminder_option_15">15 minutes before</string>
@@ -502,82 +376,25 @@
     <string name="reminder_set_before">Reminder set: %1$d min before</string>
     <string name="reminder_failed">Couldn\'t set that reminder. Try again</string>
     <string name="common_close">Close</string>
-    <string name="player_search_unavailable">Player search isn\'t available right now.</string>
-    <string name="scorecard_innings_first">%1$s 1st inns</string>
-    <string name="scorecard_innings_second">%1$s 2nd inns</string>
-    <plurals name="onboarding_permission_scope">
-        <item quantity="one">You follow %1$d team. We\'ll only ping you about it.</item>
-        <item quantity="other">You follow %1$d teams. We\'ll only ping you about them.</item>
-    </plurals>
-    <string name="onboarding_permission_scope_none">Follow your teams first. We\'ll only ping you about them.</string>
     <string name="share_failed">Couldn\'t share this match. Try again</string>
     <string name="home_empty_live_subtitle">Upcoming fixtures and recent results are a tab away.</string>
     <string name="home_see_upcoming">See upcoming</string>
-    <plurals name="day_match_count">
-        <item quantity="one">%1$s · %2$d match</item>
-        <item quantity="other">%1$s · %2$d matches</item>
-    </plurals>
     <string name="matches_filter_format">Format</string>
     <string name="news_none_yet">No news yet</string>
     <string name="winprob_over_label">Over %1$s</string>
     <string name="winprob_innings_over_label">Innings %1$d, over %2$s</string>
-    <string name="winprob_draw_percent">Draw %1$d%%</string>
-    <string name="winprob_prematch">Pre-match estimate</string>
-    <string name="match_trend_rising">%1$s\'s chances improving</string>
-    <string name="scorecard_fall_of_wickets">Fall of wickets</string>
     <string name="scorecard_partnerships">Partnerships</string>
-    <string name="scorecard_bowling">Bowling</string>
     <string name="scorecard_extras">Extras</string>
     <string name="scorecard_total">Total</string>
     <string name="scorecard_not_out">not out</string>
-    <string name="scorecard_batting">batting</string>
-    <string name="scorecard_crr">CRR %1$s</string>
-    <string name="scorecard_req">Req %1$s</string>
-    <string name="toss_chose_to_bat">won the toss and chose to bat</string>
-    <string name="toss_chose_to_bowl">won the toss and chose to bowl</string>
-    <plurals name="commentary_over_runs">
-        <item quantity="one">%d run</item>
-        <item quantity="other">%d runs</item>
-    </plurals>
-    <string name="points_team">Team</string>
+    <string name="scorecard_rate">%1$s an over</string>
     <string name="points_qualification_note">Teams above the line have qualified.</string>
-    <string name="series_state_running">Live now</string>
-    <string name="series_state_tomorrow">Starts tomorrow</string>
-    <plurals name="series_state_starts_in">
-        <item quantity="one">Starts in %d day</item>
-        <item quantity="other">Starts in %d days</item>
-    </plurals>
-    <string name="series_state_ended">Ended %1$s</string>
-    <string name="teams_matches_will_appear">Live, upcoming and recent %1$s matches will appear here</string>
-    <string name="teams_live_and_upcoming">Live and upcoming</string>
     <string name="teams_results">Results</string>
-    <string name="teams_records">Records</string>
-    <string name="teams_record_played_won_lost">Played %1$d · Won %2$d · Lost %3$d</string>
-    <string name="teams_record_tied">Tied %d</string>
-    <string name="teams_record_drawn">Drawn %d</string>
     <string name="player_captain">Captain</string>
-    <string name="player_wicket_keeper">Wicket-keeper</string>
-    <string name="player_profile">Profile</string>
     <string name="player_born">Born</string>
     <string name="player_batting">Batting</string>
     <string name="player_bowling">Bowling</string>
-    <string name="player_teams">Teams</string>
     <string name="player_no_format_stats">No %1$s figures for this player yet</string>
-    <string name="player_batting_in">Batting in %1$s</string>
-    <string name="player_bowling_in">Bowling in %1$s</string>
-    <string name="player_runs">Runs</string>
-    <string name="player_average">Average</string>
-    <string name="player_strike_rate">Strike rate</string>
-    <string name="player_matches">Matches</string>
-    <string name="player_innings">Innings</string>
-    <string name="player_highest_score">Highest score</string>
-    <string name="player_hundreds_fifties">Hundreds / fifties</string>
-    <string name="player_fours_sixes">Fours / sixes</string>
-    <string name="player_catches">Catches</string>
-    <string name="player_wickets">Wickets</string>
-    <string name="player_economy">Economy</string>
-    <string name="player_best_bowling">Best bowling</string>
-    <string name="player_five_wickets">Five-wicket hauls</string>
 
     <!-- Design upgrade 2026-10 -->
     <!-- reuse: tab_live (LIVE), action_retry (Retry), stat_crr, stat_rrr, home_see_upcoming (See upcoming) -->
@@ -585,21 +402,12 @@
         <item quantity="one">%d run</item>
         <item quantity="other">%d runs</item>
     </plurals>
-    <plurals name="hero_balls">
-        <item quantity="one">%d ball</item>
-        <item quantity="other">%d balls</item>
-    </plurals>
-    <string name="hero_need_off">%1$s need %2$s off %3$s</string>
-    <string name="hero_need_to_win">%1$s need %2$s to win</string>
-    <string name="hero_lead_by">%1$s lead by %2$s</string>
-    <string name="hero_trail_by">%1$s trail by %2$s</string>
-    <string name="hero_scores_level">Scores level</string>
+    <string name="hero_overs">%1$s overs</string>
+    <string name="hero_batting">Batting</string>
     <string name="hero_expand_score">Expand score</string>
     <string name="event_moment_four">Four</string>
     <string name="event_moment_six">Six</string>
     <string name="event_moment_wicket">Wicket</string>
-    <string name="hero_vs">vs</string>
-    <string name="hero_next_up">Next up</string>
     <plurals name="freshness_updated_min_ago">
         <item quantity="one">Updated %d min ago</item>
         <item quantity="other">Updated %d min ago</item>
@@ -615,11 +423,6 @@
         <item quantity="one">in %d hr</item>
         <item quantity="other">in %d hr</item>
     </plurals>
-    <string name="result_won_by">Won by %s</string>
-    <string name="result_tied">Match tied</string>
-    <string name="result_no_result">No result</string>
-    <string name="result_drawn">Match drawn</string>
-    <string name="result_abandoned">Match abandoned</string>
     <string name="a11y_score_for">%1$s %2$s for %3$s, %4$s overs</string>
     <string name="a11y_score_all_out">%1$s %2$s all out, %3$s overs</string>
     <string name="a11y_yet_to_bat">%1$s yet to bat</string>
@@ -658,14 +461,13 @@
     <string name="settings_redo_setup_confirm">Go through setup again to update your teams and preferences?</string>
     <string name="settings_redo_setup_action">Redo</string>
     <string name="settings_quiet_hours">Quiet hours</string>
-    <string name="settings_quiet_hours_subtitle">Alerts in these hours make no sound and wait in your inbox</string>
+    <string name="settings_quiet_hours_subtitle">Alerts wait silently in your inbox</string>
     <string name="settings_quiet_from">From</string>
     <string name="settings_quiet_until">Until</string>
     <string name="settings_quiet_live_card">Keep live score card pinned</string>
-    <string name="settings_quiet_live_card_subtitle">Alerts stay muted. The Live Update card keeps its place on the lock screen and status bar.</string>
+    <string name="settings_quiet_live_card_subtitle">On the lock screen, with alerts still muted</string>
     <string name="settings_time_set">Set</string>
-    <string name="settings_sounds_vibration">Sounds and vibration</string>
-    <string name="settings_sounds_vibration_subtitle">Choose them in system notification settings</string>
+    <string name="settings_sounds_vibration_subtitle">In system notification settings</string>
     <plurals name="settings_refresh_every_minutes">
         <item quantity="one">Every %1$d minute</item>
         <item quantity="other">Every %1$d minutes</item>
@@ -683,13 +485,13 @@
     <string name="search_suggestion_click_label">Search for %1$s</string>
     <!-- Workstream D: alerts, reminders, follows and notification UX -->
     <string name="settings_team_match_alerts">Your teams\' matches</string>
-    <string name="settings_team_match_alerts_subtitle">Follow every match your favourite teams play: wickets, milestones, start and result</string>
+    <string name="settings_team_match_alerts_subtitle">Follow every match they play</string>
     <string name="notifications_rationale_title">Turn on notifications?</string>
     <string name="notifications_rationale_body">Bouncer only notifies you about the matches and teams you follow and the reminders you set. Android asks once more; after that, notifications can only be turned on in Settings.</string>
     <string name="notifications_rationale_not_now">Not now</string>
     <!-- End workstream D -->
     <!-- Workstream F: navigation labels, onboarding pager, widget picker -->
-    <string name="nav_tab_home">Home</string>
+    <string name="nav_tab_home">Matches</string>
     <string name="nav_tab_series">Series</string>
     <string name="nav_tab_news">News</string>
     <string name="nav_tab_more">More</string>
@@ -716,30 +518,8 @@
     </plurals>
     <string name="key_moments_show_all">Show all %1$d</string>
     <string name="key_moments_show_fewer">Show fewer</string>
-    <string name="match_phases_title">Match phases</string>
-    <string name="match_phase_overs">Overs %1$s</string>
-    <string name="match_phases_leader">%1$s won more phases</string>
     <!-- Graphs tab cards. -->
-    <string name="graph_projected_score">Projected: %1$d</string>
-    <string name="graph_of_overs">of %1$d</string>
-    <plurals name="graph_required_from">
-        <item quantity="one">%1$d from %2$d ball</item>
-        <item quantity="other">%1$d from %2$d balls</item>
-    </plurals>
-    <plurals name="graph_required_runs">
-        <item quantity="one">%1$d run needed</item>
-        <item quantity="other">%1$d runs needed</item>
-    </plurals>
-    <string name="run_rate_comparison_title">Run rate comparison</string>
-    <string name="run_rate_required_legend">Required (%1$s)</string>
-    <string name="run_rate_axis_overs">Overs</string>
-    <!-- Info tab head-to-head cards. -->
-    <string name="h2h_last_five">Last 5 matches</string>
-    <string name="h2h_highest_score">Highest score</string>
-    <string name="h2h_lowest_score">Lowest score</string>
-    <string name="h2h_wins_rate">wins (%1$d%%)</string>
-    <!-- NR is the scorecard abbreviation for no result. -->
-    <string name="h2h_no_result_short">NR %1$d</string>
+    <!-- Info tab head-to-head card. -->
     <plurals name="h2h_team_wins">
         <item quantity="one">%1$d win</item>
         <item quantity="other">%1$d wins</item>

@@ -162,7 +162,7 @@ private fun followRunsOf(text: String): Int? {
  * Wides and no-balls do not count towards the six, which is what makes this the ball COUNT test and
  * not a `size == 6` test.
  */
-private fun isCompleteOver(balls: List<ParsedBall>): Boolean =
+internal fun isCompleteOver(balls: List<ParsedBall>): Boolean =
     balls.count { !it.isWide && !it.isNoBall } >= CricketConstants.BALLS_PER_OVER
 
 /**

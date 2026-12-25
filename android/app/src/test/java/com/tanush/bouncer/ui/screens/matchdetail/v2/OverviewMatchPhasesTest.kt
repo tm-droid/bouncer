@@ -75,6 +75,21 @@ class OverviewMatchPhasesTest {
         assertTrue(phasesFor(MatchFormat.ODI, throughOver = 8).isEmpty())
     }
 
+    @Test
+    fun `a score noted before the end of the powerplay is not the powerplay's score`() {
+        val phases = buildMatchPhases(
+            listOf(5 to 50, 9 to 100), emptyList(), scorecard = null, isLive = false, format = MatchFormat.T20,
+        )
+        assertTrue(phases.isEmpty())
+    }
+
+    @Test
+    fun `without a scorecard the wickets are unknown, not none`() {
+        val powerplay = phasesFor(MatchFormat.T20, throughOver = 6).single()
+        assertEquals(36, powerplay.team1Runs)
+        assertNull(powerplay.team1Wickets)
+    }
+
     // --- Momentum thresholds ---------------------------------------------
 
     @Test

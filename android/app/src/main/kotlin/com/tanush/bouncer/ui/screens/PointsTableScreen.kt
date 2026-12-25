@@ -1,24 +1,29 @@
 package com.tanush.bouncer.ui.screens
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -26,23 +31,28 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tanush.bouncer.R
+import com.tanush.bouncer.managers.FavouriteTeamsManager
 import com.tanush.bouncer.models.PointsTableEntry
+import com.tanush.bouncer.ui.components.v2.BouncerCard
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
+import com.tanush.bouncer.ui.components.v2.CARD_INSET
+import com.tanush.bouncer.ui.components.v2.CardTitle
 import com.tanush.bouncer.ui.components.v2.DelayedSkeleton
 import com.tanush.bouncer.ui.components.v2.EmptyStateV2
 import com.tanush.bouncer.ui.components.v2.FailedState
 import com.tanush.bouncer.ui.components.v2.PullRefreshWrapperV2
 import com.tanush.bouncer.ui.components.v2.SavedListLine
 import com.tanush.bouncer.ui.components.v2.ScreenState
-import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
 import com.tanush.bouncer.ui.components.v2.ShimmerTableRows
 import com.tanush.bouncer.ui.components.v2.StaleDataBanner
+import com.tanush.bouncer.ui.components.v2.cardPart
 import com.tanush.bouncer.ui.components.v2.screenStateOf
 import com.tanush.bouncer.ui.theme.BouncerMotion
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 import com.tanush.bouncer.viewmodels.PointsTableViewModel
 
 /**
- * A series' standings, as the Points table tab of its series page. It used to be a screen of its
+ * A series' standings, as the Table tab of its series page. It used to be a screen of its
  * own that the tab only linked to — the tab looked like content and was a link — titled
  * "Tournament Standings" for every series, because the series name was never passed to it.
  *
@@ -94,7 +104,9 @@ private fun PointsTableBody(
 ) {
     when (state) {
         ScreenState.Loading -> DelayedSkeleton(isLoading = true) {
-            ShimmerTableRows(modifier = Modifier.fillMaxSize())
+            Column(Modifier.fillMaxSize().padding(CARD_GAP)) {
+                BouncerCard { ShimmerTableRows() }
+            }
         }
         is ScreenState.Failed -> FailedState(state.kind, onRetry, Modifier.fillMaxSize())
         // Fetched fine, but the series has no table (knockouts, bilateral tours): not a failure.
@@ -108,42 +120,84 @@ private fun PointsTableBody(
     }
 }
 
-/** Every table of the series. Each group of several has its own heading, ranks and qualification line. */
+/** Every table of the series, a card each. Each group of several has its own heading, ranks and qualification line. */
 @Composable
 private fun StandingsList(entries: List<PointsTableEntry>, onTeamClick: (String) -> Unit) {
     val groups = remember(entries) { standingsGroups(entries) }
-    // Tied and no-result columns only where a side has one: most tables would carry two of zeros.
-    val showDrawn = entries.any { it.drawOrNR > 0 }
+    val hasForm = remember(entries) { entries.any { lastResultsOf(it).isNotEmpty() } }
+    val noResults = remember(entries) { entries.any { it.drawOrNR > 0 } }
+    val favourites by FavouriteTeamsManager.favourites.collectAsStateWithLifecycle()
+    var explainNrr by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val layout = remember(maxWidth, fontScale, showDrawn) { standingsLayout(maxWidth, fontScale, showDrawn) }
+        val layout = remember(maxWidth, fontScale, hasForm, noResults) {
+            standingsLayout(maxWidth - CARD_GAP * 2, fontScale, hasForm, noResults)
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = BouncerThemeV2.spacing.sm),
+            contentPadding = PaddingValues(top = CARD_GAP, bottom = 80.dp),
         ) {
             groups.forEachIndexed { groupIndex, group ->
-                if (groups.size > 1) {
+                val titled = groups.size > 1 && group.name.isNotBlank()
+                if (titled) {
                     item(key = "group_$groupIndex") {
-                        SectionHeaderV2(title = group.name, modifier = Modifier.padding(top = BouncerThemeV2.spacing.sm))
+                        CardTitle(group.name, Modifier.cardPart(first = true, last = false))
                     }
                 }
-                item(key = "header_$groupIndex") { StandingsHeader(layout, scroll) }
-                itemsIndexed(group.entries, key = { index, e -> "row_${groupIndex}_${index}_${e.teamName}" }) { index, entry ->
-                    StandingsRow(
-                        entry = entry,
-                        rank = entry.position.takeIf { it > 0 } ?: (index + 1),
-                        cutoffBelow = index == group.cutoff,
-                        layout = layout,
-                        scroll = scroll,
-                        onClick = { onTeamClick(entry.teamName) },
-                    )
+                item(key = "header_$groupIndex") {
+                    StandingsHeader(layout, scroll, { explainNrr = true }, Modifier.cardPart(first = !titled, last = false))
                 }
+                standingsRows(groupIndex, group, favourites, layout, scroll, onTeamClick)
             }
             if (groups.any { it.cutoff >= 0 }) item(key = "note") { QualificationNote() }
-            item(key = "bottom") { Spacer(Modifier.height(80.dp)) }
         }
     }
+    if (explainNrr) NetRunRateDialog(onDismiss = { explainNrr = false })
+}
+
+private fun LazyListScope.standingsRows(
+    groupIndex: Int,
+    group: StandingsGroup,
+    favourites: List<String>,
+    layout: StandingsLayout,
+    scroll: ScrollState,
+    onTeamClick: (String) -> Unit,
+) {
+    fun followed(index: Int): Boolean {
+        val team = group.entries.getOrNull(index)?.teamName ?: return false
+        return favourites.any { sameTeamName(it, team) }
+    }
+    itemsIndexed(group.entries, key = { index, e -> "row_${groupIndex}_${index}_${e.teamName}" }) { index, entry ->
+        val last = index == group.entries.lastIndex
+        StandingsRow(
+            entry = entry,
+            rank = entry.position.takeIf { it > 0 } ?: (index + 1),
+            followed = followed(index),
+            cutoffBelow = index == group.cutoff,
+            hairline = !last && !followed(index) && !followed(index + 1),
+            last = last,
+            layout = layout,
+            scroll = scroll,
+            onClick = { onTeamClick(entry.teamName) },
+        )
+    }
+}
+
+@Composable
+private fun NetRunRateDialog(onDismiss: () -> Unit) {
+    val colors = BouncerThemeV2.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = { Text(stringResource(R.string.points_nrr_title), style = BouncerThemeV2.typography.titleLarge) },
+        text = { Text(stringResource(R.string.points_nrr_explained), style = BouncerThemeV2.typography.bodyMedium) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_close), style = BouncerThemeV2.typography.labelLarge, color = colors.primaryText)
+            }
+        },
+    )
 }
 
 @Composable
@@ -152,7 +206,7 @@ private fun QualificationNote() {
         text = stringResource(R.string.points_qualification_note),
         style = BouncerThemeV2.typography.bodySmall,
         color = BouncerThemeV2.colors.textSecondary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.padding(start = CARD_GAP + CARD_INSET, end = CARD_GAP + CARD_INSET, bottom = 12.dp),
     )
 }
 

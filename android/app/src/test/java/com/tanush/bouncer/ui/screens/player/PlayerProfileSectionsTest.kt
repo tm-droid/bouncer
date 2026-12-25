@@ -12,9 +12,9 @@ class PlayerProfileSectionsTest {
 
     @Test
     fun `cricbuzz's date of birth becomes a short date and an age`() {
-        assertEquals("5 Nov 1988 · 37", bornLine("November 05, 1988", today))
-        assertEquals("5 Nov 1988 · 37", bornLine("November 05, 1988 (36 years)", today))
-        assertEquals("17 Oct 2000 · 26", bornLine("October 17, 2000", today))
+        assertEquals("5 Nov 1988, 37", bornLine("November 05, 1988", today))
+        assertEquals("5 Nov 1988, 37", bornLine("November 05, 1988 (36 years)", today))
+        assertEquals("17 Oct 2000, 26", bornLine("October 17, 2000", today))
     }
 
     @Test

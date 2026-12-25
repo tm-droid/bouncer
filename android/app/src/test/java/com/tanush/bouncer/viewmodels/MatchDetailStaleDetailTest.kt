@@ -342,6 +342,21 @@ class MatchDetailStaleDetailTest {
     }
 
     @Test
+    fun `an old row that lands after the list does not take the score back`() {
+        val now = 1_000_000_000L
+        val old = now - DETAIL_STALE_MS - 1
+        fun listed(score: String) = live.copy(teams = live.teams.mapIndexed { i, t -> t.copy(score = if (i == 0) "371/9" else score) })
+        val row = MatchDetailViewModel.UiState(liveTeam1Score = "371/9", liveTeam2Score = "183/4")
+        assertEquals("209/4", row.unlessBehind(listed("209/4"), old, now).liveTeam2Score)
+        // A row still being written wins, and so does one that is ahead of a saved list.
+        assertEquals("183/4", row.unlessBehind(listed("209/4"), now - 60_000L, now).liveTeam2Score)
+        assertEquals("183/4", row.unlessBehind(listed("150/2"), old, now).liveTeam2Score)
+        val test = MatchDetailViewModel.UiState(liveTeam1Score = "312 & 145/3", liveTeam2Score = "290")
+        val further = live.copy(teams = listOf(live.teams[0].copy(score = "312 & 160/3"), live.teams[1].copy(score = "290")))
+        assertEquals("312 & 160/3", test.unlessBehind(further, old, now).liveTeam1Score)
+    }
+
+    @Test
     fun `re-seeding takes the list's figures and leaves the payload-only ones`() {
         val st = MatchDetailViewModel.UiState(
             liveTeam1Score = "120/4",

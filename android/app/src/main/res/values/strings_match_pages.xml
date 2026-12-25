@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The match screen under its header: Scorecard, Squads, Info, the preview of a fixture, and Summary. -->
+
+    <!-- Scorecard -->
+    <plurals name="scorecard_maidens">
+        <item quantity="one">%1$d maiden</item>
+        <item quantity="other">%1$d maidens</item>
+    </plurals>
+    <plurals name="scorecard_wides_count">
+        <item quantity="one">%1$d wide</item>
+        <item quantity="other">%1$d wides</item>
+    </plurals>
+    <plurals name="scorecard_byes_count">
+        <item quantity="one">%1$d bye</item>
+        <item quantity="other">%1$d byes</item>
+    </plurals>
+    <plurals name="scorecard_leg_byes_count">
+        <item quantity="one">%1$d leg bye</item>
+        <item quantity="other">%1$d leg byes</item>
+    </plurals>
+    <plurals name="scorecard_penalty_count">
+        <item quantity="one">%1$d penalty run</item>
+        <item quantity="other">%1$d penalty runs</item>
+    </plurals>
+    <plurals name="scorecard_no_balls_count">
+        <item quantity="one">%1$d no-ball</item>
+        <item quantity="other">%1$d no-balls</item>
+    </plurals>
+    <string name="scorecard_still_to_bat">Still to bat: %1$s</string>
+    <string name="scorecard_never_batted">Did not bat: %1$s</string>
+    <string name="scorecard_wickets">Wickets</string>
+    <!-- Under a partnership: "1st wicket". -->
+    <string name="scorecard_stand_wicket">%1$s wicket</string>
+    <string name="scorecard_first_innings">first innings</string>
+    <string name="scorecard_second_innings">second innings</string>
+    <!-- TalkBack: what a tap on an innings\' card does. -->
+    <string name="scorecard_open_innings">Show this innings</string>
+    <string name="scorecard_fold_innings">Hide this innings</string>
+
+    <!-- Summary: what a performance was, after the player\'s team. "South Africa, best bowling". -->
+    <string name="summary_highest_score">highest score</string>
+    <string name="summary_best_bowling">best bowling</string>
+    <string name="summary_in_the_chase">in the chase</string>
+    <string name="summary_spoken_bowling">%1$s for %2$s, overs %3$s</string>
+
+    <!-- Squads. TalkBack: what "c" and "wk" stand for. -->
+    <string name="squads_captain">captain</string>
+    <string name="squads_keeper">wicketkeeper</string>
+
+    <!-- Info -->
+    <string name="info_shorter_chase">Rain shortened the chase</string>
+    <string name="info_shorter_match">A shorter match</string>
+    <string name="info_new_target">A new target</string>
+    <string name="info_overs">Overs</string>
+    <string name="info_target">Target</string>
+    <!-- TalkBack: "16, was 20". -->
+    <string name="info_was">%1$d, was %2$d</string>
+    <string name="info_where">Where</string>
+    <string name="info_when">When</string>
+    <string name="info_match">Match</string>
+    <!-- "11th of the season". -->
+    <string name="info_of_the_season">%1$s of the season</string>
+    <string name="info_chose_to_bat">%1$s chose to bat</string>
+    <string name="info_chose_to_bowl">%1$s chose to bowl</string>
+    <string name="info_highest_temperature">Highest temperature</string>
+    <string name="info_rain">Rain</string>
+    <string name="info_in_the_table">In the table</string>
+    <!-- "won 1 of 2". -->
+    <string name="info_won_of">won %1$d of %2$d</string>
+    <string name="info_open_table">Open the series</string>
+
+    <!-- Before the match -->
+    <string name="preview_remind_me">Remind me</string>
+    <string name="preview_chance">chance to win</string>
+    <string name="preview_chance_draw">chance to win, draw %1$d%%</string>
+    <string name="preview_table_place">in the table</string>
+    <string name="preview_group_place">in their groups</string>
+    <string name="preview_matches_won">matches won</string>
+    <!-- "1 of 3". -->
+    <string name="preview_count_of">%1$d of %2$d</string>
+    <string name="preview_last_time_out">Last time out</string>
+    <!-- "Thunder lost to Strikers", beside match_line_beat. -->
+    <string name="preview_lost_to">%1$s lost to %2$s</string>
+</resources>

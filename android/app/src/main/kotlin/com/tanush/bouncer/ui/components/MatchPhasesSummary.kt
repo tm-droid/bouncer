@@ -1,29 +1,5 @@
 package com.tanush.bouncer.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.tanush.bouncer.R
-import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
-
 /** How many phases each side won, and who won more; null leader when level. */
 internal data class PhaseTally(val team1: Int, val team2: Int, val balanced: Int) {
     val total: Int = team1 + team2 + balanced
@@ -44,68 +20,36 @@ internal fun phaseTally(phases: List<MatchPhaseData>): PhaseTally {
     )
 }
 
-@Composable
-internal fun MomentumSummary(tally: PhaseTally, sides: PhaseSides) {
-    val colors = BouncerThemeV2.colors
-    val spacing = BouncerThemeV2.spacing
-    Surface(shape = BouncerThemeV2.shapes.medium, color = colors.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(spacing.md)) {
-            Text(
-                text = stringResource(R.string.match_momentum_summary),
-                style = BouncerThemeV2.typography.labelLarge,
-                color = colors.textSecondary,
-                modifier = Modifier.padding(bottom = spacing.sm),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(BouncerThemeV2.shapes.extraSmall),
-            ) {
-                TallySegment(tally.team1, sides.team1Color)
-                TallySegment(tally.balanced, colors.border)
-                TallySegment(tally.team2, sides.team2Color)
-            }
-            Spacer(modifier = Modifier.height(spacing.sm))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TallyCount(tally.team1, sides.team1Name, sides.team1Color)
-                TallyCount(tally.balanced, stringResource(R.string.match_balanced), colors.textSecondary)
-                TallyCount(tally.team2, sides.team2Name, sides.team2Color)
-            }
-            val leader = when (tally.leader) {
-                MomentumShift.TEAM1_STRONG -> sides.team1Name
-                MomentumShift.TEAM2_STRONG -> sides.team2Name
-                else -> null
-            }
-            if (leader != null) {
-                Spacer(modifier = Modifier.height(spacing.sm))
-                Text(
-                    text = stringResource(R.string.match_phases_leader, leader),
-                    style = BouncerThemeV2.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.onSurface,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-            }
-        }
+/** What the phases add up to, in one sentence. [first] is whether it is about the side in the first column. */
+internal sealed interface PhaseFact {
+    data class SoFar(val first: Boolean) : PhaseFact
+    data class Every(val first: Boolean) : PhaseFact
+    data class Most(val first: Boolean, val won: Int, val of: Int) : PhaseFact
+    /** Each side was faster in as many parts as the other. */
+    data class Shared(val each: Int) : PhaseFact
+    data object Level : PhaseFact
+    /** Too little to compare. */
+    data object Figures : PhaseFact
+}
+
+/** Only from the parts both sides have batted in. Against a par score neither is faster than the other. */
+internal fun phaseFactOf(phases: List<MatchPhaseData>): PhaseFact {
+    val tally = phaseTally(phases.filter { it.team1Runs != null && it.team2Runs != null })
+    if (tally.total == 0) return PhaseFact.Figures
+    val leader = tally.leader ?: return if (tally.team1 == 0) PhaseFact.Level else PhaseFact.Shared(tally.team1)
+    val first = leader == MomentumShift.TEAM1_STRONG
+    val won = maxOf(tally.team1, tally.team2)
+    return when {
+        tally.total == 1 -> PhaseFact.SoFar(first)
+        won == tally.total -> PhaseFact.Every(first)
+        else -> PhaseFact.Most(first, won, tally.total)
     }
 }
 
-/** Compose rejects a zero weight, so a side with no phases draws no segment. */
-@Composable
-private fun RowScope.TallySegment(count: Int, color: Color) {
-    if (count > 0) Box(modifier = Modifier.fillMaxHeight().weight(count.toFloat()).background(color))
+/** "7-15" as overs. Null for a range the feed wrote some other way. */
+internal fun phaseRange(overs: String): IntRange? {
+    val (from, to) = WHOLE_OVERS.matchEntire(overs.trim())?.destructured ?: return null
+    return (from.toInt()..to.toInt()).takeIf { !it.isEmpty() }
 }
 
-@Composable
-private fun TallyCount(count: Int, label: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = count.toString(),
-            style = BouncerThemeV2.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = color,
-        )
-        Text(text = label, style = BouncerThemeV2.typography.bodySmall, color = BouncerThemeV2.colors.textSecondary)
-    }
-}
+private val WHOLE_OVERS = Regex("""(\d{1,3})\s*[-–]\s*(\d{1,3})""")

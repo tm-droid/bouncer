@@ -31,7 +31,7 @@ class MatchSquadsRscTest {
             assertEquals(
                 SquadPlayer(
                     "576", "Rohit Sharma", "Batter", captain = false, keeper = false,
-                    imageUrl = "https://www.cricbuzz.com/a/img/v1/152x152/i1/c616514/player.jpg",
+                    imageUrl = "https://static.cricbuzz.com/a/img/v1/152x152/i1/c616514/player.jpg",
                 ),
                 playingXi.first(),
             )

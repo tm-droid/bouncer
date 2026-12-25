@@ -1,15 +1,12 @@
 package com.tanush.bouncer.ui.components.v2
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
@@ -18,22 +15,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
- * Centered icon + title + subtitle for empty/error screens.
+ * A page or section with nothing in it: a bare icon, one short title, one sentence, and at most one action.
  *
- * The icon sits on a soft circular plate so the state reads as deliberate rather than as a stray
- * glyph. It appears without an entrance animation: a page arriving at "nothing here" is not a state
- * change worth announcing. Pass a context-appropriate [icon] and, for errors, [onRetry] for a retry
- * action — a text button in the interactive gold, not a filled slab.
+ * It appears without an entrance animation: a page arriving at "nothing here" is not a state change worth
+ * announcing. Pass an [icon] that says what is missing and, for errors, [onRetry].
  */
 @Composable
 fun EmptyStateV2(
@@ -55,28 +50,16 @@ fun EmptyStateV2(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(PLATE_SIZE)
-                .clip(CircleShape)
-                .background(colors.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(ICON_SIZE),
-                tint = colors.textSecondary,
-            )
-        }
-        Spacer(Modifier.height(spacing.lg))
+        Icon(icon, contentDescription = null, modifier = Modifier.size(ICON_SIZE), tint = colors.textSecondary)
+        Spacer(Modifier.height(spacing.md))
         Text(
             text = title,
             style = typography.titleLarge,
             color = colors.onBackground,
             textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(spacing.sm))
+        Spacer(Modifier.height(spacing.xs))
         Text(
             text = subtitle,
             style = typography.bodyMedium,
@@ -84,12 +67,11 @@ fun EmptyStateV2(
             textAlign = TextAlign.Center,
         )
         if (onRetry != null) {
-            Spacer(Modifier.height(spacing.md))
+            Spacer(Modifier.height(spacing.sm))
             TextButton(onClick = onRetry) {
                 Text(
                     text = actionLabel ?: stringResource(R.string.action_retry),
                     style = typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
                     color = colors.primaryText,
                 )
             }
@@ -97,5 +79,4 @@ fun EmptyStateV2(
     }
 }
 
-private val PLATE_SIZE = 96.dp
-private val ICON_SIZE = 40.dp
+private val ICON_SIZE = 32.dp

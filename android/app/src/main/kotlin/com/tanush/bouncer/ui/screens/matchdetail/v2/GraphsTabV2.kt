@@ -8,28 +8,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.tanush.bouncer.R
 import com.tanush.bouncer.data.remote.LiveSituation
 import com.tanush.bouncer.models.CricketMatch
 import com.tanush.bouncer.models.Scorecard
+import com.tanush.bouncer.models.WagonWheel
 import com.tanush.bouncer.models.WinProbabilityPoint
-import com.tanush.bouncer.ui.components.HighlightMomentsCard
 import com.tanush.bouncer.ui.components.MatchPhasesCard
 import com.tanush.bouncer.ui.components.MatchPredictionCard
-import com.tanush.bouncer.ui.components.RunRateComparisonCard
-import com.tanush.bouncer.ui.components.premium.LiveScoringData
-import com.tanush.bouncer.ui.components.premium.LiveScoringGraphCard
+import com.tanush.bouncer.ui.components.premium.OverBounceCard
+import com.tanush.bouncer.ui.components.premium.RunPaceCard
 import com.tanush.bouncer.ui.components.premium.WinProbabilityChartCard
-import com.tanush.bouncer.ui.components.v2.SectionHeaderV2
+import com.tanush.bouncer.ui.components.v2.CARD_GAP
+import com.tanush.bouncer.ui.components.v2.teamShortName
 import com.tanush.bouncer.ui.theme.v2.BouncerThemeV2
 
 /**
- * Every chart the match has data for, and nothing else: the win-probability arc with the moments
- * that moved it and what the model weighed, the worm, the manhattan, the phases, and where each
- * batter's runs went. They used to sit between the batting pair and the commentary on Overview.
+ * Every chart the match has data for, and nothing else, the one that says most first: who is likely to win,
+ * how the two innings compare, the overs one by one, the parts of the innings, where the runs went, and what
+ * else the win chance takes into account.
  *
  * Offered only when [hasGraphs] is true, so it is never a tab of empty states.
  */
@@ -42,29 +42,35 @@ internal fun GraphsTabV2(
     situation: LiveSituation?,
     requiredRunRate: String?,
 ) {
-    val spacing = BouncerThemeV2.spacing
+    val win = remember(match, scorecard, derived, situation) { winChartOf(match, scorecard, derived.winWindow, situation) }
+    val pace = remember(match, scorecard, derived, situation, requiredRunRate) {
+        derived.worm?.let { paceChartOf(match, scorecard, it, situation, requiredRunRate) }
+            ?: milestonePaceOf(match, scorecard, derived.milestones).takeIf { derived.worm == null }
+    }
+    val overs = remember(match, scorecard, derived, situation) { bounceChartOf(match, scorecard, derived.bounces, situation) }
+    val wheels = remember(match, scorecard, situation) { inningsWheelsOf(match, scorecard, situation) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        contentPadding = PaddingValues(CARD_GAP),
+        verticalArrangement = Arrangement.spacedBy(CARD_GAP),
     ) {
-        graphsWinProbability(match, probabilityHistory, derived)
-        graphsScoring(match, derived, situation, requiredRunRate)
-        if (derived.matchPhases.isNotEmpty() && match.teams.size >= 2) {
-            item(key = "match_phases_card") {
-                val (first, second) = phaseSideLabels(match, derived.worm, scorecard)
-                val (team1Color, team2Color) = rememberChartColorsFor(match, first)
-                MatchPhasesCard(
-                    team1Color = team1Color,
-                    team2Color = team2Color,
-                    phases = derived.matchPhases,
-                    team1Name = first,
-                    team2Name = second,
-                )
-            }
+        if (win != null) item(key = "win_prob_chart") { WinProbabilityChartCard(win) }
+        if (pace != null) item(key = "scoring_graph") { RunPaceCard(pace) }
+        if (overs != null) item(key = "over_bounces") { OverBounceCard(overs) }
+        phases(match, scorecard, derived)
+        wagonWheels(wheels)
+        if (probabilityHistory.size >= 2 && match.teams.size >= 2) {
+            item(key = "prediction_card") { WinFactors(match, probabilityHistory) }
         }
-        graphsWagonWheels(scorecard)
-        item(key = "bottom") { Spacer(Modifier.height(spacing.xxl)) }
+        item(key = "bottom") { Spacer(Modifier.height(BouncerThemeV2.spacing.xxl)) }
+    }
+}
+
+private fun LazyListScope.phases(match: CricketMatch, scorecard: Scorecard?, derived: OverviewDerivedData) {
+    if (derived.matchPhases.isEmpty() || match.teams.size < 2) return
+    item(key = "match_phases_card") {
+        val (first, second) = sideNames(match, scorecard, derived.worm)
+        MatchPhasesCard(derived.matchPhases, first, second)
     }
 }
 
@@ -75,116 +81,52 @@ internal fun hasGraphs(
     derived: OverviewDerivedData,
     probabilityHistory: List<WinProbabilityPoint>,
 ): Boolean {
-    val wheels = scorecard?.innings.orEmpty().indices.any { wagonWheelsFor(scorecard?.wagon.orEmpty(), it + 1).isNotEmpty() }
     // Drawn only against two named sides.
-    val sided = listOf(
-        probabilityHistory.size >= 2,
-        derived.cumulativeScores.isNotEmpty(),
-        derived.perOverRuns.isNotEmpty(),
-        derived.matchPhases.isNotEmpty(),
-        // Each moment states the first side's chance, so it needs that side named.
-        derived.keyMoments.size >= KEY_MOMENTS_MIN,
+    val sided = listOf(probabilityHistory.size >= 2, derived.milestones.isNotEmpty(), derived.matchPhases.isNotEmpty())
+    val unsided = listOf(
+        derived.worm != null,
+        derived.bounces.isNotEmpty(),
+        scorecard?.innings.orEmpty().indices.any { wagonWheelsFor(scorecard?.wagon.orEmpty(), it + 1).isNotEmpty() },
     )
-    val unsided = listOf(derived.worm != null, wheels)
     return (match.teams.size >= 2 && sided.any { it }) || unsided.any { it }
 }
 
-/** One key moment is a point, not a story; the card needs two to say anything. */
-private const val KEY_MOMENTS_MIN = 2
-
-private fun LazyListScope.graphsWinProbability(
-    match: CricketMatch,
-    probabilityHistory: List<WinProbabilityPoint>,
-    derived: OverviewDerivedData,
-) {
-    if (probabilityHistory.size >= 2 && match.teams.size >= 2) {
-        item(key = "win_prob_chart") {
-            val (team1Color, team2Color) = rememberMatchChartColors(match)
-            WinProbabilityChartCard(
-                team1Color = team1Color,
-                team2Color = team2Color,
-                team1Name = match.teams[0].acronym.ifBlank { match.teams[0].name.take(3).uppercase() },
-                team2Name = match.teams[1].acronym.ifBlank { match.teams[1].name.take(3).uppercase() },
-                probabilityHistory = probabilityHistory,
-            )
-        }
-    }
-    // The moments are the chart's own key events, so they sit under it.
-    if (derived.keyMoments.size >= KEY_MOMENTS_MIN && match.teams.size >= 2) {
-        item(key = "key_moments_header") { SectionHeaderV2(title = stringResource(R.string.overview_key_moments)) }
-        item(key = "key_moments_card") { HighlightMomentsCard(moments = derived.keyMoments, team1Name = match.teams[0].name) }
-    }
-    if (probabilityHistory.size >= 2 && match.teams.size >= 2) {
-        item(key = "prediction_card") {
-            MatchPredictionCard(
-                predictionInfo = predictionInfoFor(
-                    match,
-                    probabilityHistory,
-                    factorLabels = mapOf(
-                        "teams" to stringResource(R.string.prediction_factor_teams),
-                        "ground" to stringResource(R.string.prediction_factor_ground),
-                        "elevens" to stringResource(R.string.prediction_factor_elevens),
-                    ),
-                ),
-            )
-        }
-    }
+@Composable
+private fun WinFactors(match: CricketMatch, history: List<WinProbabilityPoint>) {
+    val labels = mapOf(
+        "teams" to stringResource(R.string.prediction_factor_teams),
+        "ground" to stringResource(R.string.prediction_factor_ground),
+        "elevens" to stringResource(R.string.prediction_factor_elevens),
+    )
+    MatchPredictionCard(remember(match, history, labels) { predictionInfoFor(match, history, factorLabels = labels) })
 }
 
-/** The worm and manhattan from the server's over history, or from Cricinfo's milestones without it. */
-private fun LazyListScope.graphsScoring(
-    match: CricketMatch,
-    derived: OverviewDerivedData,
-    situation: LiveSituation?,
-    requiredRunRate: String?,
-) {
-    val worm = derived.worm
-    if (worm != null) {
-        wormCharts(match, worm, situation, requiredRunRate)
-        return
-    }
-    if (match.teams.size < 2) return
-    if (derived.cumulativeScores.isNotEmpty()) {
-        item(key = "scoring_graph") {
-            val (team1Color, team2Color) = rememberMatchChartColors(match)
-            LiveScoringGraphCard(
-                scoringData = LiveScoringData(
-                    team1Color = team1Color,
-                    team2Color = team2Color,
-                    team1Name = match.teams[0].acronym.ifBlank { match.teams[0].name.take(3).uppercase() },
-                    team2Name = match.teams[1].acronym.ifBlank { match.teams[1].name.take(3).uppercase() },
-                    team1Scores = derived.cumulativeScores,
-                    team2Scores = emptyList(),
-                    currentOver = derived.cumulativeScores.size,
-                    projectedScore = null,
-                ),
-            )
-        }
-    }
-    if (derived.perOverRuns.isNotEmpty()) {
-        item(key = "run_rate_card") {
-            val (team1Color, team2Color) = rememberMatchChartColors(match)
-            RunRateComparisonCard(
-                overData = derived.perOverRuns,
-                team1Color = team1Color,
-                team2Color = team2Color,
-                team1Name = match.teams[0].name,
-                team2Name = match.teams[1].name,
-                requiredRunRate = requiredRunRate?.toDoubleOrNull(),
-            )
-        }
-    }
-}
+/** The wheels of innings [number], and whose they are. */
+internal class InningsWheels(val number: Int, val name: String, val secondInnings: Boolean, val lead: Boolean, val wheels: List<WagonWheel>)
 
-/** One row of wheels per innings, newest first: during a chase the chase is what is being read. */
-private fun LazyListScope.graphsWagonWheels(scorecard: Scorecard?) {
+/** Newest first: during a chase the chase is what is being read. */
+internal fun inningsWheelsOf(match: CricketMatch, scorecard: Scorecard?, situation: LiveSituation?): List<InningsWheels> {
     val innings = scorecard?.innings.orEmpty()
-    for (idx in innings.indices.reversed()) {
-        val wheels = wagonWheelsFor(scorecard?.wagon.orEmpty(), idx + 1)
-        if (wheels.isEmpty()) continue
-        item(key = "wagon_header_$idx") {
-            SectionHeaderV2(title = stringResource(R.string.graphs_wagon_title, innings[idx].teamName))
+    val teams = innings.indices.map { teamOfInnings(match, scorecard, it + 1) }
+    val lead = leadTeamOf(match, scorecard, situation)
+    return innings.indices.reversed().mapNotNull { i ->
+        val wheels = wagonWheelsFor(scorecard?.wagon.orEmpty(), i + 1).ifEmpty { return@mapNotNull null }
+        val team = teams[i]
+        InningsWheels(
+            number = i + 1,
+            name = team?.let { sideName(match, it) } ?: teamShortName(innings[i].teamName),
+            secondInnings = team != null && team in teams.take(i),
+            lead = if (team == null || lead == null) i == innings.lastIndex else team == lead,
+            wheels = wheels,
+        )
+    }
+}
+
+private fun LazyListScope.wagonWheels(innings: List<InningsWheels>) {
+    innings.forEach { played ->
+        item(key = "wagon_wheels_${played.number}") {
+            val title = if (played.secondInnings) R.string.graphs_wagon_heading_second else R.string.graphs_wagon_heading
+            WagonWheelsCard(stringResource(title, played.name), played.wheels, played.lead)
         }
-        item(key = "wagon_wheels_$idx") { WagonWheelRow(wheels, edgePadding = 0.dp) }
     }
 }
