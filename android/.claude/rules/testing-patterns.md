@@ -92,3 +92,7 @@ cd appwrite/functions/match-sync && node --test     # each function directory ha
 ```
 
 CI runs every function's suite (`Function Tests` job) and the Play upload waits on it.
+
+## A view model test ends its view model
+
+Use `MainThreadRule` for a view model that works on other threads as well as Main: `main.run { … }` for the body and `main.end(vm)` in `finally`. `Dispatchers.setMain(Dispatchers.Unconfined)` ran `LiveActivityViewModel` on several threads at once, which the phone never does. And a coroutine still saving a list when `resetMain()` ran had no Main to return to, so it kept `MatchCacheService`'s lock and the next test's `clearCache()` waited for good (December 2026: CI stood still for 25 minutes with a release behind it). The unit test task stops after 5 minutes and each Gradle job in CI after 15.

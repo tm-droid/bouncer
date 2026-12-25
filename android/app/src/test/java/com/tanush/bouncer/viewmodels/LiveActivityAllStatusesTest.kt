@@ -12,44 +12,42 @@ import com.tanush.bouncer.services.MatchCacheService
 import com.tanush.bouncer.ui.components.v2.FailureKind
 import java.net.UnknownHostException
 import java.util.Collections
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 /**
  * A team page draws on all three lists while Home loads one. Offline with nothing saved it said the
  * team had no matches, and its pull-to-refresh fetched only the status Home happened to be on.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class LiveActivityAllStatusesTest {
+
+    @get:Rule
+    val main = MainThreadRule()
 
     @Volatile private var offline = false
     private val fetched = Collections.synchronizedList(mutableListOf<String>())
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
         runBlocking { MatchCacheService.clearCache() }
     }
 
     @After
     fun tearDown() {
         runBlocking { MatchCacheService.clearCache() }
-        Dispatchers.resetMain()
     }
 
     @Test
-    fun `offline with nothing saved is a failure, not an empty team, and a retry recovers`() = runBlocking {
+    fun `offline with nothing saved is a failure, not an empty team, and a retry recovers`() = main.run {
         offline = true
         val vm = LiveActivityViewModel(Repo(), readPublishedLive = { emptyPublished() })
         try {
@@ -61,23 +59,24 @@ class LiveActivityAllStatusesTest {
             withTimeout(TIMEOUT_MS) { vm.allStatuses.first { !it.isRefreshing && it.failure == null } }
             assertTrue(fetched.containsAll(listOf(MatchCacheService.UPCOMING, MatchCacheService.RECENT)))
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 
     @Test
-    fun `a refresh fetches every list whichever tab Home is on`() = runBlocking {
+    fun `a refresh fetches every list whichever tab Home is on`() = main.run {
         val vm = LiveActivityViewModel(Repo(), readPublishedLive = { emptyPublished() })
         try {
             withTimeout(TIMEOUT_MS) { vm.allStatuses.first { !it.isLoading } }
             assertEquals(MatchCacheService.LIVE, vm.selectedStatus.value)
             fetched.clear()
             vm.refreshAllStatuses()
+            withTimeout(TIMEOUT_MS) { while (fetched.size < 2) delay(5) }
             withTimeout(TIMEOUT_MS) { vm.allStatuses.first { !it.isRefreshing } }
             assertEquals(setOf(MatchCacheService.UPCOMING, MatchCacheService.RECENT), fetched.toSet())
             assertNull(vm.allStatuses.value.failure)
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 

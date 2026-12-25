@@ -14,13 +14,10 @@ import com.tanush.bouncer.services.MatchCacheService
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -28,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicInteger
@@ -42,11 +40,13 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class LiveActivityColdStartTest {
 
+    @get:Rule
+    val main = MainThreadRule()
+
     private val saved = listOf(match("a"), match("b"))
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
         runBlocking {
             MatchCacheService.clearCache()
             MatchCacheService.updateCache(saved, MatchCacheService.LIVE)
@@ -56,23 +56,22 @@ class LiveActivityColdStartTest {
     @After
     fun tearDown() {
         runBlocking { MatchCacheService.clearCache() }
-        Dispatchers.resetMain()
     }
 
     @Test
-    fun `the saved list is on screen before any request has answered`() = runBlocking<Unit> {
+    fun `the saved list is on screen before any request has answered`() = main.run {
         val vm = LiveActivityViewModel(Repo { awaitCancellation() }, readPublishedLive = { null })
         try {
             val shown = withTimeout(TIMEOUT_MS) { vm.currentMatches.first { it.isNotEmpty() } }
             assertEquals(listOf("a", "b"), shown.map { it.id })
             withTimeout(TIMEOUT_MS) { vm.isLoading.first { loading -> !loading } }
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 
     @Test
-    fun `a fetch that fails keeps the saved list, on screen and in the cache`() = runBlocking {
+    fun `a fetch that fails keeps the saved list, on screen and in the cache`() = main.run {
         val vm = LiveActivityViewModel(
             Repo { throw MatchListUnavailableException("No internet connection", UnknownHostException()) },
             // No server list either: the device is offline, so the fallback scrape is what fails.
@@ -85,12 +84,12 @@ class LiveActivityColdStartTest {
             // The failure used to arrive as an empty list and be stored as one.
             assertEquals(listOf("a", "b"), MatchCacheService.getOfflineMatches(MatchCacheService.LIVE)?.map { it.id })
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 
     @Test
-    fun `a list saved hours ago opens the app and says when it was saved, until a fetch replaces it`() = runBlocking<Unit> {
+    fun `a list saved hours ago opens the app and says when it was saved, until a fetch replaces it`() = main.run {
         val now = System.currentTimeMillis()
         saveToDisk(savedAtMs = now - 5 * HOUR_MS)
         val answer = CompletableDeferred<List<CricketMatch>>()
@@ -105,18 +104,18 @@ class LiveActivityColdStartTest {
             assertTrue(MatchCacheService.LIVE !in vm.savedLists.value)
             withTimeout(TIMEOUT_MS) { vm.currentLists.first { list -> list.map { it.id } == listOf("fresh") } }
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 
     @Test
-    fun `a list saved over a day ago is not shown`() = runBlocking {
+    fun `a list saved over a day ago is not shown`() = main.run {
         saveToDisk(savedAtMs = System.currentTimeMillis() - 25 * HOUR_MS)
         assertNull(MatchCacheService.getOfflineMatches(MatchCacheService.LIVE, MatchCacheService.LAUNCH_SEED_MAX_AGE_MS))
     }
 
     @Test
-    fun `a list still in memory is held to the same age rules as the one on disk`() = runBlocking<Unit> {
+    fun `a list still in memory is held to the same age rules as the one on disk`() = main.run {
         val now = System.currentTimeMillis()
         val started = match("started").copy(startDateMs = now - HOUR_MS)
         val ahead = match("ahead").copy(startDateMs = now + HOUR_MS)
@@ -143,13 +142,13 @@ class LiveActivityColdStartTest {
     }
 
     @Test
-    fun `the offline fallback still wants a list from the last hour`() = runBlocking {
+    fun `the offline fallback still wants a list from the last hour`() = main.run {
         saveToDisk(savedAtMs = System.currentTimeMillis() - 5 * HOUR_MS)
         assertNull(MatchCacheService.getOfflineMatches(MatchCacheService.LIVE))
     }
 
     @Test
-    fun `callers asking for one status together share one fetch`() = runBlocking<Unit> {
+    fun `callers asking for one status together share one fetch`() = main.run {
         val calls = AtomicInteger()
         val answer = CompletableDeferred<List<CricketMatch>>()
         val vm = LiveActivityViewModel(
@@ -161,11 +160,12 @@ class LiveActivityColdStartTest {
             withTimeout(TIMEOUT_MS) { while (calls.get() < 2) delay(5) }
             vm.warmAllStatuses()
             vm.warmAllStatuses()
+            delay(50) // Time for a second fetch to show itself, if warming started one.
             assertEquals("Upcoming once and Recent once", 2, calls.get())
             answer.complete(listOf(match("x")))
             withTimeout(TIMEOUT_MS) { vm.isLoading.first { !it } }
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 

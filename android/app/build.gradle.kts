@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 import org.gradle.api.tasks.PathSensitivity
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -226,6 +227,10 @@ android {
         // Every test in one JVM plus mockk's generated classes is what fills it, so the fix is the
         // heap and not the tests.
         maxHeapSize = "2g"
+
+        // The suite takes under a minute. One test waiting for good held a release for 25 minutes in CI, where only
+        // the job's own limit would have ended it.
+        timeout.set(Duration.ofMinutes(5))
 
         inputs.files(rootProject.file("appwrite/functions/match-sync/src/llm.js"))
             .withPropertyName("commentaryConstantParitySource")

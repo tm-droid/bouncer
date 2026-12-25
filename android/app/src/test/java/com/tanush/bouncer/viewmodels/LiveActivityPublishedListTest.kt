@@ -9,17 +9,15 @@ import com.tanush.bouncer.models.Scorecard
 import com.tanush.bouncer.network.CricBuzzScraper.ScrapedMatchDetails
 import com.tanush.bouncer.services.MatchCacheService
 import java.util.Collections
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -28,22 +26,23 @@ import org.junit.Test
  */
 class LiveActivityPublishedListTest {
 
+    @get:Rule
+    val main = MainThreadRule()
+
     private val scrapedStatuses = Collections.synchronizedList(mutableListOf<String>())
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(Dispatchers.Unconfined)
         runBlocking { MatchCacheService.clearCache() }
     }
 
     @After
     fun tearDown() {
         runBlocking { MatchCacheService.clearCache() }
-        Dispatchers.resetMain()
     }
 
     @Test
-    fun `the Live list is the server's and Cricbuzz is not scraped for it`() = runBlocking {
+    fun `the Live list is the server's and Cricbuzz is not scraped for it`() = main.run {
         val vm = LiveActivityViewModel(
             Repo { listOf(match("scraped")) },
             readPublishedLive = { PublishedLiveList(listOf(match("s1"), match("s2")), System.currentTimeMillis()) },
@@ -53,12 +52,12 @@ class LiveActivityPublishedListTest {
             assertEquals(listOf("s1", "s2"), shown.map { it.id })
             assertFalse("Live must not be scraped while the server list is fresh", MatchCacheService.LIVE in scrapedStatuses)
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 
     @Test
-    fun `with no server list the Live tab falls back to the scrape`() = runBlocking {
+    fun `with no server list the Live tab falls back to the scrape`() = main.run {
         val vm = LiveActivityViewModel(
             Repo { listOf(match("scraped")) },
             readPublishedLive = { null },
@@ -68,12 +67,12 @@ class LiveActivityPublishedListTest {
             assertEquals(listOf("scraped"), shown.map { it.id })
             assertTrue(MatchCacheService.LIVE in scrapedStatuses)
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 
     @Test
-    fun `a server list past its age falls back to the scrape`() = runBlocking {
+    fun `a server list past its age falls back to the scrape`() = main.run {
         val stale = System.currentTimeMillis() - PUBLISHED_LIST_MAX_AGE_MS - 60_000
         val vm = LiveActivityViewModel(
             Repo { listOf(match("scraped")) },
@@ -83,7 +82,7 @@ class LiveActivityPublishedListTest {
             val shown = withTimeout(TIMEOUT_MS) { vm.currentMatches.first { it.isNotEmpty() } }
             assertEquals(listOf("scraped"), shown.map { it.id })
         } finally {
-            vm.stopPolling()
+            main.end(vm)
         }
     }
 

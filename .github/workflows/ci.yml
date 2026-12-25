@@ -29,6 +29,7 @@
 # Lint and R8 are the two slow parts. In one job they competed for the same four cores; each has a
 # runner of its own now. A push still runs only what its changes call for, and one that changes
 # nothing checked here starts no run at all (paths-ignore).
+# Each takes four to seven minutes, so fifteen is a job that is stuck, not one that is slow.
 
 name: CI
 
@@ -244,7 +245,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.gradle == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
     # Job-level so a step's `if` can see it; a step `if` cannot read `secrets`.
@@ -340,7 +341,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.android == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
@@ -378,7 +379,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.android == 'yes' || needs.plan.outputs.bundle == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
