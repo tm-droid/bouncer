@@ -38,6 +38,15 @@ const Banner: React.FC<Props> = (p) => (
   </AbsoluteFill>
 );
 
+/** YouTube keeps the middle 1546 x 423 clear on every screen, so the words and the wicket sit inside it. */
+const Channel: React.FC<Props> = (p) => (
+  <AbsoluteFill style={{ background: "#000" }}>
+    <Picture {...p} />
+    <AbsoluteFill style={{ background: "linear-gradient(90deg, rgba(0,0,0,.7) 18%, rgba(0,0,0,0) 60%)" }} />
+    <div style={{ position: "absolute", left: 540, top: 570, ...TITLE, fontSize: 168, lineHeight: 0.92 }}>Every ball,<br />live</div>
+  </AbsoluteFill>
+);
+
 /** YouTube shows it as small as a stamp, and puts the length over the bottom right corner. The app's ring comes up like a sun behind the trailer's batter, his bat up. */
 // The bat's outline in the photo (1920 x 1080): the cut-out tool takes the batter and leaves the bat behind.
 const BAT = [[430, 0], [470, 143], [507, 280], [537, 393], [564, 480], [580, 567], [604, 672], [640, 700], [700, 720], [726, 700], [728, 645], [749, 637], [727, 553], [700, 427], [667, 267], [637, 140], [609, 0]];
@@ -73,6 +82,7 @@ const Store: React.FC = () => (
   <Folder name="Store">
     {SHOTS.map(([scene, title]) => <Still key={scene} id={scene} component={Shot} width={1080} height={1920} defaultProps={{ scene, title, exposures: 128, width: 1080, height: 1920, size: 136, top: 96 }} />)}
     <Still id="banner" component={Banner} width={1024} height={500} defaultProps={{ scene: "banner", title: "", exposures: 160, width: 1024, height: 500, size: 0, top: 0 }} />
+    <Still id="channel" component={Channel} width={2560} height={1440} defaultProps={{ scene: "channel", title: "", exposures: 96, width: 2560, height: 1440, size: 0, top: 0 }} />
     <Still id="thumb" component={Thumb} width={1920} height={1080} />
   </Folder>
 );

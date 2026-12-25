@@ -14,6 +14,7 @@ const MB = 1024 * 1024;
 const PICTURES = [
   ...SHOTS.map((id, i) => ({ id, file: `${i + 1}-${id}.png`, width: 1080, height: 1920, max: 8 * MB })),
   { id: "banner", file: "banner.png", width: 1024, height: 500, max: 15 * MB },
+  { id: "channel", file: "youtube-channel-banner.png", width: 2560, height: 1440, max: 6 * MB },
   { id: "thumb", file: "youtube-thumbnail.png", width: 1920, height: 1080, max: 50 * MB },
 ];
 

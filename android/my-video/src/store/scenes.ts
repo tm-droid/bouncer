@@ -100,4 +100,9 @@ export const scenes: Record<string, Scene> = {
     const shot = wicketShot(film, w / h, { x: 0, y: 0.4, dist: 1, fov: 40 });
     return from(shot, [-0.1, 0.24, -1.5], [0.24, 0.44, 0], 36, { aperture: 0.007, bloom: 0.09, beams: { from: turnGround(shot, 0, -0.36), strength: 0.2, tint: HAZE } }, () => new THREE.Vector3(0, 0.5, 0));
   } },
+  // The channel's banner: only the middle strip shows on phones and computers, all of it on a TV.
+  channel: { pages: [], clock: still(0.016), build: (film, w, h) => {
+    const shot = wicketShot(film, w / h, { x: 0, y: 0.4, dist: 1, fov: 40 });
+    return from(shot, [-0.1, 0.3, -3.3], [0.68, 0.4, 0], 50, { aperture: 0.012, bloom: 0.09, beams: { from: turnGround(shot, 0, -0.36), strength: 0.2, tint: HAZE } }, () => new THREE.Vector3(0, 0.5, 0));
+  } },
 };

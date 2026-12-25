@@ -1,11 +1,12 @@
 # YouTube trailer: what to publish
 
-Not published yet: the owner uploads it by hand (25 December 2026). Channel: Bouncer Cricket.
+Published 25 December 2026: https://youtu.be/tckSq7lUVRo (public). Channel: Bouncer Cricket, https://www.youtube.com/@bouncer_cricket.
 
 - **File:** `my-video/out/trailer.mp4`. **Thumbnail:** `my-video/out/store/youtube-thumbnail.png`
+- **Channel picture:** `distribution/play-icon-512.png`. **Channel banner:** `my-video/out/store/youtube-channel-banner.png` (`node scripts/render-screenshots.mjs channel`)
 - **Title:** Bouncer: live cricket scores, ball by ball | Official trailer
 - **Category:** Sports. **Made for kids:** no. **Visibility:** public. **Embedding:** on (Google Play needs it). **Ads:** off.
-- **Before publishing:** the app is on internal and closed testing only, so the Play page is "not found" for everyone else (checked 25 December 2026) and the description leaves the link out. Once https://play.google.com/store/apps/details?id=com.tanush.bouncer opens for the public, add it to the first line, and the end card can say "On Google Play" instead of "For Android" (`End` in `my-video/src/film/Trailer.tsx`).
+- **Play link:** the app is on internal and closed testing only, so the Play page is "not found" for everyone else (checked 25 December 2026) and the description leaves the link out. Once https://play.google.com/store/apps/details?id=com.tanush.bouncer opens for the public, add it to the first line, and the end card can say "On Google Play" instead of "For Android" (`End` in `my-video/src/film/Trailer.tsx`).
 - **Tags** (YouTube says they barely matter): cricket, live cricket score, cricket app, ball by ball commentary, win probability, cricket scorecard, T20 cricket, Android app, Bouncer cricket
 
 ## Description
