@@ -66,7 +66,7 @@ const finished = {
   status: "India won by 4 wkts",
   scorecard: { innings: [
     { teamName: "West Indies", score: "352/7", batsmen: [{ name: "Shai Hope", runs: "120", balls: "110" }, { name: "Keacy Carty", runs: "64", balls: "70" }], bowlers: [{ name: "Kuldeep Yadav", wickets: "3", runs: "55" }, { name: "Prasidh Krishna", wickets: "3", runs: "71" }] },
-    { teamName: "India", score: "353/6", batsmen: [{ name: "Virat Kohli", runs: "135", balls: "120" }], bowlers: [{ name: "Alzarri Joseph", wickets: "0", runs: "60" }] },
+    { teamName: "India", score: "353/6", batsmen: [{ name: "Virat Kohli (c & wk)", runs: "135", balls: "120" }], bowlers: [{ name: "Alzarri Joseph", wickets: "0", runs: "60" }] },
   ] },
 };
 

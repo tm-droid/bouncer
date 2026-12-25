@@ -93,13 +93,16 @@ const num = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** "Ishan Kishan" for the scorecard's "Ishan Kishan (wk)", which read as part of the name mid-sentence. */
+const plainName = (name) => String(name ?? "").replace(/\s*\(\s*(?:c|wk|vc)(?:\s*&\s*(?:c|wk|vc))*\s*\)/gi, "").trim();
+
 /** The pieces of a summary, from a finished match's scorecard. */
 function summaryPieces(detail, context) {
   const innings = detail?.scorecard?.innings ?? [];
   if (!detail?.status || innings.length === 0) return null;
   const list = innings.map((inn) => {
-    const batters = (inn.batsmen ?? []).map((b) => ({ name: b.name, runs: num(b.runs), balls: num(b.balls) })).filter((b) => b.name && b.runs !== null);
-    const bowlers = (inn.bowlers ?? []).map((b) => ({ name: b.name, wickets: num(b.wickets), runs: num(b.runs) })).filter((b) => b.name && b.wickets !== null && b.runs !== null);
+    const batters = (inn.batsmen ?? []).map((b) => ({ name: plainName(b.name), runs: num(b.runs), balls: num(b.balls) })).filter((b) => b.name && b.runs !== null);
+    const bowlers = (inn.bowlers ?? []).map((b) => ({ name: plainName(b.name), wickets: num(b.wickets), runs: num(b.runs) })).filter((b) => b.name && b.wickets !== null && b.runs !== null);
     const top = batters.sort((x, y) => y.runs - x.runs)[0] ?? null;
     const best = bowlers.sort((x, y) => y.wickets - x.wickets || x.runs - y.runs)[0] ?? null;
     return { team: inn.teamName, score: inn.score, top, best: best && best.wickets > 0 ? best : null };

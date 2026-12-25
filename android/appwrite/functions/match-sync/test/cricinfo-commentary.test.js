@@ -149,18 +149,19 @@ test("a refused page stops every Cricinfo request for an hour; another failure s
   let calls = 0;
   const failing = (status) => async () => { calls++; return { ok: false, reason: `http ${status}`, status, bytes: 10 }; };
   const ok = async () => { calls++; return { ok: true, status: 200, bytes: 10, ...page }; };
+  const MIN = 60_000;
   const step = (fetchMatch, now, matchId = "151565") => cricinfoMatchStep({ matchId, summary: SUMMARY, log: silent, error: silent, now, fetchMatch });
 
-  assert.equal((await step(ok, 1000)).balls.size, 8);
+  assert.equal((await step(ok, MIN)).balls.size, 8);
   // A 404 is that page's own: the balls already held stay usable and only this match waits.
-  assert.equal((await step(failing(404), 2000)).balls.size, 8);
-  await step(ok, 3000);
+  assert.equal((await step(failing(404), 2 * MIN)).balls.size, 8);
+  await step(ok, 3 * MIN);
   assert.equal(calls, 2, "the failed match is not asked again inside the hour");
-  await step(ok, 3000, "999");
+  await step(ok, 3 * MIN, "999");
   assert.equal(calls, 3, "another match still is");
 
-  await step(failing(403), 4000, "999");
-  await step(ok, 5000, "777");
+  await step(failing(403), 4 * MIN, "999");
+  await step(ok, 5 * MIN, "777");
   assert.equal(calls, 4, "a refusal stops everything");
   __resetCricinfoGate();
 });
@@ -194,6 +195,39 @@ test("a request that got no answer is asked again in five minutes, and only the 
   await step(ok, 113 * MIN);
   assert.equal(calls, 9);
   __resetCricinfoGate();
+});
+
+test("pages are asked for one at a time, not every run, and a refusal is one request", async () => {
+  __resetCricinfoGate();
+  __setCricinfoList([LISTED]);
+  let calls = 0;
+  let open = 0;
+  let most = 0;
+  const answering = (status) => async () => {
+    calls++;
+    most = Math.max(most, ++open);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    open--;
+    return status === 200 ? { ok: true, status, bytes: 10, ...page } : { ok: false, reason: `http ${status}`, status, bytes: 10 };
+  };
+  const all = (status, now) => Promise.all(["1", "2", "3"].map((matchId) =>
+    cricinfoMatchStep({ matchId, summary: SUMMARY, log: silent, error: silent, now, fetchMatch: answering(status) })));
+
+  await all(200, 60_000);
+  assert.deepEqual([calls, most], [3, 1]);
+  const soon = await all(200, 80_000);
+  assert.equal(calls, 3, "twenty seconds later the last page still serves");
+  assert.equal(soon[0].balls.size, 8);
+  await all(429, 120_000);
+  assert.equal(calls, 4, "the matches behind a refused one do not ask");
+  __resetCricinfoGate();
+});
+
+test("a match with a scorer and no commentator is Cricbuzz's alone", async () => {
+  __resetCricinfoGate();
+  __setCricinfoList([{ ...LISTED, ballByBallSource: "" }]);
+  const never = async () => { throw new Error("must not fetch"); };
+  assert.equal(await cricinfoMatchStep({ matchId: "1", summary: SUMMARY, log: silent, error: silent, fetchMatch: never }), null);
 });
 
 test("a match Cricinfo does not list, or has no commentary on, is left alone", async () => {

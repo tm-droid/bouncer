@@ -2476,12 +2476,42 @@ export async function cricinfoStep({ storage, log, error, now = Date.now(), fetc
 // 403 and 403 (2026-10-06). So the window is polled on every run and kept in memory, which is
 // what lets a ball one site published first still be there when the other catches up.
 const CRICINFO_BALLS_KEPT = 60;
+// Ask gently, and only where there is something to read. Every live match used to ask for its ~900 KB
+// page in the same instant, on every run, scorer-only leagues included, and one refusal turns every
+// request off for an hour. The stored files fit that (read from outside, without the logs): `wci-`
+// samples are an hour apart instead of five minutes from 2026-10-27, and the last ball from Cricinfo is
+// 2026-11-20. If `[CRICINFO] match` still logs 403 at this pace, the site refuses these pages outright.
+// About once a ball is enough: the page holds three overs.
+const CRICINFO_PAGE_EVERY_MS = 30_000;
+/** A match that has waited this long for its turn goes without the page this run. */
+const CRICINFO_TURN_WAIT_MS = 10_000;
+let cricinfoTurn = Promise.resolve();
+
+/** One Cricinfo page at a time across every match. Null when the turn came too late, or after a refusal. */
+async function inCricinfoTurn(now, ask) {
+  const queuedAt = performance.now();
+  const before = cricinfoTurn;
+  let done;
+  cricinfoTurn = new Promise((resolve) => { done = resolve; });
+  try {
+    await before;
+    if (now < cricinfoBlockedUntil || performance.now() - queuedAt > CRICINFO_TURN_WAIT_MS) return null;
+    const page = await ask();
+    // Set before the next match's turn, so one refusal is one request and not one a match.
+    if (page.status === 403 || page.status === 429) cricinfoBlockedUntil = now + CRICINFO_BLOCK_RETRY_MS;
+    return page;
+  } finally {
+    done();
+  }
+}
 /** The live page's matches, from the last poll that answered. */
 let cricinfoList = [];
 /** Cricbuzz match id -> ballKey -> Cricinfo's delivery. */
 const cricinfoBalls = new Map();
 /** Cricbuzz match id -> when its page may be asked again, after it failed for a reason of its own. */
 const cricinfoMatchRetryAt = new Map();
+/** Cricbuzz match id -> when its page was last asked for. */
+const cricinfoPageAt = new Map();
 /** Cricbuzz match id -> "innings|ball" of every legal delivery this container has stored or held. */
 const storedBalls = new Map();
 
@@ -2490,6 +2520,7 @@ export function __setCricinfoList(list) {
   cricinfoList = list;
   cricinfoBalls.clear();
   cricinfoMatchRetryAt.clear();
+  cricinfoPageAt.clear();
   cricinfoUnanswered.clear();
   storedBalls.clear();
   wagonByMatch.clear();
@@ -2505,12 +2536,16 @@ export function __setCricinfoList(list) {
 export async function cricinfoMatchStep({ matchId, summary, log, error, now = Date.now(), fetchMatch = fetchCricinfoMatch }) {
   try {
     const match = joinCricinfoMatch(summary, cricinfoList);
-    if (!match?.hasCommentary) return null;
+    // Only where a commentator is writing: a scorer-only match is Cricbuzz's alone.
+    if (!match?.hasCommentary || !match.ballByBallSource) return null;
     const held = cricinfoBalls.get(matchId) ?? new Map();
     cricinfoBalls.set(matchId, held);
     if (now < cricinfoBlockedUntil || now < (cricinfoMatchRetryAt.get(matchId) ?? 0)) return { balls: held, overs: [] };
+    if (now - (cricinfoPageAt.get(matchId) ?? -Infinity) < CRICINFO_PAGE_EVERY_MS) return { balls: held, overs: [] };
 
-    const page = await fetchMatch(match);
+    const page = await inCricinfoTurn(now, () => fetchMatch(match));
+    if (!page) return { balls: held, overs: [] };
+    cricinfoPageAt.set(matchId, now);
     if (!page.ok) {
       // A refusal is the site's answer to this container and stops every Cricinfo request; any
       // other failure is this page's own and stops only this match.
@@ -2520,8 +2555,7 @@ export async function cricinfoMatchStep({ matchId, summary, log, error, now = Da
         log(`[CRICINFO] match ${matchId} (${match.objectId}) no answer (${page.reason}) — next attempt in 5 min`);
         return { balls: held, overs: [] };
       }
-      if (refused) cricinfoBlockedUntil = now + CRICINFO_BLOCK_RETRY_MS;
-      else cricinfoMatchRetryAt.set(matchId, now + CRICINFO_BLOCK_RETRY_MS);
+      if (!refused) cricinfoMatchRetryAt.set(matchId, now + CRICINFO_BLOCK_RETRY_MS);
       log(`[CRICINFO] match ${matchId} (${match.objectId}) unavailable (${page.reason}) status=${page.status} bytes=${page.bytes} — next attempt in 60 min`);
       reportThrottled(
         refused ? "cricinfo-match-refused" : `cricinfo-match-unavailable:${matchId}`, STEADY_STATE_REPORT_MS,
@@ -2592,10 +2626,10 @@ export async function cricinfoWagonStep({ matchId, summary, log, error, now = Da
     if (!match?.ballByBallSource) return held;
     const blocked = now < cricinfoBlockedUntil || now < (cricinfoMatchRetryAt.get(matchId) ?? 0);
     if (blocked || now - (lastStatsAt.get(matchId) ?? 0) < CRICINFO_STATS_EVERY_MS) return held;
+    const page = await inCricinfoTurn(now, () => fetchStats(match));
+    if (!page) return held;
     lastStatsAt.set(matchId, now);
-    const page = await fetchStats(match);
     if (!page.ok) {
-      if (page.status === 403 || page.status === 429) cricinfoBlockedUntil = now + CRICINFO_BLOCK_RETRY_MS;
       log(`[CRICINFO] stats ${matchId} (${match.objectId}) unavailable (${page.reason}) status=${page.status} bytes=${page.bytes}`);
       reportThrottled(`cricinfo-stats-unavailable:${matchId}`, STEADY_STATE_REPORT_MS, "A Cricinfo statistics page could not be read", {
         matchId, cricinfoId: match.objectId, reason: page.reason, status: page.status ?? "none", bytes: page.bytes,
